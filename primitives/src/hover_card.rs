@@ -1,13 +1,8 @@
 //! Defines the [`HoverCard`] component and its subcomponents.
 
-use crate::hover_timers::{use_hover_dismiss, use_hover_timers, HoverTimers};
-use crate::state_attrs;
-use crate::{
-    merge_attributes, use_animated_open, use_controlled, use_id_or, use_unique_id, ContentAlign,
-    ContentSide,
-};
+use crate::hover_surface::{HoverSurface, HoverSurfaceContent, HoverSurfaceTrigger, HOVER_CARD};
+use crate::{ContentAlign, ContentSide};
 use dioxus::prelude::*;
-use dioxus_attributes::attributes;
 
 /// Default [`HoverCardProps::delay`], in milliseconds: how long the pointer
 /// must rest on the trigger before the card opens. Base UI's
@@ -20,17 +15,6 @@ pub const DEFAULT_HOVER_CARD_DELAY: u64 = 600;
 /// travel across the gap. Base UI's `PreviewCard.Trigger` `closeDelay` default
 /// (`CLOSE_DELAY = 300`, same file).
 pub const DEFAULT_HOVER_CARD_CLOSE_DELAY: u64 = 300;
-
-#[derive(Clone, Copy)]
-struct HoverCardCtx {
-    // State
-    open: Memo<bool>,
-    set_open: Callback<bool>,
-    timers: HoverTimers,
-
-    // ARIA attributes
-    content_id: Signal<String>,
-}
 
 /// The props for the [`HoverCard`] component
 #[derive(Props, Clone, PartialEq)]
@@ -141,47 +125,16 @@ pub struct HoverCardProps {
 /// - `data-disabled`: Indicates whether the item is disabled. Values are `true` or `false`.
 #[component]
 pub fn HoverCard(props: HoverCardProps) -> Element {
-    // See `Tooltip`'s identical call for why this must be at the root,
-    // installed well before the first open, rather than only from
-    // `use_anchor_position_fallback` (which only runs once `HoverCardContent`
-    // first mounts).
-    #[cfg(not(feature = "native"))]
-    use_effect(crate::top_layer::ensure_anchor_positioning_styles);
-
-    let (open, set_open) = use_controlled(props.open, props.default_open, props.on_open_change);
-    // Generate a unique ID for the hover card content
-    let content_id = use_unique_id();
-    let timers = use_hover_timers(
-        open,
-        set_open,
-        props.disabled,
-        props.delay,
-        props.close_delay,
-    );
-
-    use_hover_dismiss(content_id, timers);
-    use_context_provider(|| HoverCardCtx {
-        open,
-        set_open,
-        timers,
-        content_id,
-    });
-
-    // Owned by this component -- open/disabled state must win over a
-    // caller's own attributes (`dev-docs/backlog.md` row 93's
-    // duplicate-attribute hazard).
-    let attributes = merge_attributes(vec![
-        props.attributes,
-        attributes!(div {
-            ..state_attrs::open(open()),
-            ..state_attrs::presence(state_attrs::Flag::Disabled, (props.disabled)()),
-        }),
-    ]);
-
     rsx! {
-        div {
-            ..attributes,
-
+        HoverSurface {
+            config: HOVER_CARD,
+            open: props.open,
+            default_open: props.default_open,
+            on_open_change: props.on_open_change,
+            disabled: props.disabled,
+            delay: props.delay,
+            close_delay: props.close_delay,
+            attributes: props.attributes,
             {props.children}
         }
     }
@@ -240,64 +193,10 @@ pub struct HoverCardTriggerProps {
 /// ```
 #[component]
 pub fn HoverCardTrigger(props: HoverCardTriggerProps) -> Element {
-    let ctx: HoverCardCtx = use_context();
-
-    // Generate a unique ID for the trigger
-    let trigger_id = use_unique_id();
-
-    // Use use_id_or to handle the ID
-    let id = use_id_or(trigger_id, props.id);
-
-    // Ties this trigger to the content's `position-anchor` so its
-    // `[data-side]` CSS still resolves relative to this trigger once the
-    // content is promoted to the top layer -- see
-    // `crate::top_layer::anchor_name_style`/`anchored_trigger_attributes`.
-    // Not a bare `style: anchor_name_style(..)` literal directly
-    // alongside the `..props.attributes` spread below: a caller supplying
-    // their own `style` would then produce two `style` attributes on this
-    // same element (`dev-docs/conformance-harness.md` hydration-parity
-    // Rule 4; `scripts/check-attr-spread-collision.sh`). Folding it here
-    // first, like every other anchored trigger, avoids that and (unlike plain
-    // `merge_attributes`, which folds a plain `style` attribute but leaves
-    // shorthand style props -- `padding: ".."`, namespace `Some("style")`
-    // -- as separate attributes) renders exactly one `style` carrying the
-    // anchor binding plus whatever the caller supplied.
-    let attributes =
-        crate::top_layer::anchored_trigger_attributes(&ctx.content_id.cloned(), props.attributes);
-    // Owned by this component -- role/focusability/aria wiring must win
-    // over a caller's own attributes (`dev-docs/backlog.md` row 93's
-    // duplicate-attribute hazard).
-    let attributes = merge_attributes(vec![
-        attributes,
-        attributes!(div {
-            tabindex: "0", // Make the trigger focusable
-            role: "button",
-            aria_describedby: (ctx.open)().then(|| ctx.content_id.cloned()),
-            ..state_attrs::popup_open((ctx.open)()),
-        }),
-    ]);
-
     rsx! {
-        div {
-            id,
-            // Pointer events: delayed by `delay` / `close_delay`. Hover is a mouse's (and a pen's):
-            // a tap fires compatibility `mouseenter` events, so the open side reads
-            // `pointerenter` and ignores `touch` (Base UI `useHoverReferenceInteraction`, row 478).
-            onpointerenter: move |event: PointerEvent| {
-                if event.pointer_type() != "touch" {
-                    ctx.timers.pointer_enter();
-                }
-            },
-            onmouseleave: move |_| ctx.timers.pointer_leave(),
-
-            // Focus events: keyboard, so immediate
-            onfocus: move |_| ctx.timers.focus(),
-            onblur: move |_| ctx.timers.blur(),
-            onkeydown: move |event: KeyboardEvent| {
-                ctx.timers.escape(&event);
-            },
-
-            ..attributes,
+        HoverSurfaceTrigger {
+            id: props.id,
+            attributes: props.attributes,
             {props.children}
         }
     }
@@ -380,188 +279,14 @@ pub struct HoverCardContentProps {
 /// - `data-align`: Indicates the alignment of the hover card relative to the trigger. Values are `start`, `center`, or `end`.
 #[component]
 pub fn HoverCardContent(props: HoverCardContentProps) -> Element {
-    let ctx: HoverCardCtx = use_context();
-
-    let is_open = (ctx.open)();
-
-    // Use use_id_or to handle the ID
-    let id = use_id_or(ctx.content_id, props.id);
-
-    let render = use_animated_open(id, ctx.open);
-
-    // `HoverCardContentRendered` is a real component (not a plain fn) so it
-    // -- and the hooks it calls internally (`use_popover_shown_while_mounted`
-    // on the browser arm) -- get a fresh
-    // scope each time `render()` mounts/unmounts it, matching this
-    // element's actual DOM lifetime. See
-    // `tooltip.rs`'s identical `TooltipContentRendered` comment for why a
-    // plain fn here would be a conditional-hook-call hazard instead.
-    // `force_mount` keeps the card in the DOM while it is closed, as a dormant instance:
-    // `use_animated_open` still decides when the card is *shown* (open, and for its exit
-    // animation), and `shown` is the instance's key, so the card is remounted at each of those
-    // edges -- a card whose exit animation has finished leaves the top layer by being replaced,
-    // exactly as an unmounted one does, and never stays a closed card that is still painted.
-    let shown = render();
     rsx! {
-        if shown || props.force_mount {
-            HoverCardContentRendered {
-                key: "{shown}",
-                dormant: !shown,
-                id: id.cloned(),
-                open: ctx.open,
-                set_open: ctx.set_open,
-                is_open,
-                side: props.side,
-                align: props.align,
-                attributes: props.attributes,
-                children: props.children,
-            }
-        }
-    }
-}
-
-/// Browser arm (Phase 4.4, dev-docs/plan.md): promote to the top layer via
-/// `popover="manual"` (see `crate::top_layer::PopoverKind::Manual`'s doc for
-/// why `manual` and not `auto` — a `HoverCard`'s own mouseenter/mouseleave
-/// pair already owns its lifecycle, and MDN's own naming for this pattern
-/// ("hover card") does not imply light dismiss the way a click-triggered
-/// popover does).
-///
-/// Uses `crate::top_layer::use_popover_shown_while_mounted`, not
-/// `use_popover_sync` (dev-docs/backlog.md row 19) -- same reasoning as
-/// `tooltip.rs`'s identical `TooltipContentRendered`: this component is
-/// mounted by `render()` (`use_animated_open`) above for the whole CSS
-/// close animation, and `use_popover_sync` would call `hidePopover()` the
-/// instant `open` goes `false`, hiding the element via the UA's
-/// `[popover]:not(:popover-open) { display: none }` rule before that
-/// animation ever plays. `use_popover_shown_while_mounted` never calls
-/// `hidePopover()` from the closing path; only `render()` dropping to
-/// `false` and the real DOM removal that follows takes this element out of
-/// the top layer.
-#[cfg(not(feature = "native"))]
-#[component]
-fn HoverCardContentRendered(
-    /// Whether the card is only mounted because of `force_mount`: closed, and not in its exit animation. It is hidden.
-    dormant: bool,
-    /// The DOM id of the card element.
-    id: String,
-    /// Whether the card is open. In the browser arm, its popover is kept shown while this is true.
-    open: Memo<bool>,
-    /// Sets the open state. In the browser arm, it is called when the browser closes the card.
-    set_open: Callback<bool>,
-    /// Whether the card is open. Sets its `data-open` / `data-closed`.
-    is_open: bool,
-    /// The side of the trigger the card is placed on.
-    side: ContentSide,
-    /// The alignment of the card relative to the trigger.
-    align: ContentAlign,
-    /// Extra HTML attributes for the card element.
-    attributes: Vec<Attribute>,
-    /// The card's content.
-    children: Element,
-) -> Element {
-    // Entering the card holds it open (cancels a pending close); leaving it
-    // starts the same `close_delay` as leaving the trigger. Both share the
-    // root's timers, so a pointer crossing trigger -> card or card -> trigger
-    // always has exactly one close pending, never two.
-    let timers = use_context::<HoverCardCtx>().timers;
-    let handle_mouse_enter = move |_: Event<MouseData>| timers.hold();
-    let handle_mouse_leave = move |_: Event<MouseData>| timers.pointer_leave();
-
-    // The anchor is this content's own `id`: `HoverCardTrigger`'s `anchor-name` is keyed off
-    // `ctx.content_id`, which this component keeps synced to the same id.
-    let attributes = crate::top_layer::use_anchored_panel(
-        crate::top_layer::AnchoredPanel {
-            id: id.clone(),
-            open: open.into(),
-            set_open,
-            popover: crate::top_layer::PopoverKind::Manual,
-            sync: crate::top_layer::PanelSync::WhileMounted,
-            placement: crate::top_layer::AnchoredPlacement::Anchored {
-                anchor_id: id.clone(),
-                side,
-                align,
-                gap: 10,
-                kind: crate::top_layer::AnchorKind::HoverCard,
-            },
-            owned: attributes!(div {
-                role: "tooltip",
-                ..state_attrs::open(is_open),
-                "data-side": side.as_str(),
-                "data-align": align.as_str(),
-                hidden: dormant,
-            }),
-        },
-        attributes,
-    );
-
-    rsx! {
-        div {
-            id: id.clone(),
-            onmouseenter: handle_mouse_enter,
-            onmouseleave: handle_mouse_leave,
-            ..attributes,
-            {children}
-        }
-    }
-}
-
-/// Native (Blitz) arm -- see
-/// `dev-docs/reference/platform-rationale.md` Caveat 2.
-#[cfg(feature = "native")]
-#[component]
-fn HoverCardContentRendered(
-    /// Whether the card is only mounted because of `force_mount`: closed, and not in its exit animation. It is hidden.
-    dormant: bool,
-    /// The DOM id of the card element.
-    id: String,
-    // Unused on this arm -- kept as a same-named field so the shared,
-    // cfg-independent call site in `HoverCardContent` compiles unchanged on
-    // both arms.
-    /// Whether the card is open. In the browser arm, its popover is kept shown while this is true.
-    open: Memo<bool>,
-    /// Sets the open state. In the browser arm, it is called when the browser closes the card.
-    set_open: Callback<bool>,
-    /// Whether the card is open. Sets its `data-open` / `data-closed`.
-    is_open: bool,
-    /// The side of the trigger the card is placed on.
-    side: ContentSide,
-    /// The alignment of the card relative to the trigger.
-    align: ContentAlign,
-    /// Extra HTML attributes for the card element.
-    attributes: Vec<Attribute>,
-    /// The card's content.
-    children: Element,
-) -> Element {
-    let _ = (open, set_open);
-    // Entering the card holds it open (cancels a pending close); leaving it
-    // starts the same `close_delay` as leaving the trigger. Both share the
-    // root's timers, so a pointer crossing trigger -> card or card -> trigger
-    // always has exactly one close pending, never two.
-    let timers = use_context::<HoverCardCtx>().timers;
-    let handle_mouse_enter = move |_: Event<MouseData>| timers.hold();
-    let handle_mouse_leave = move |_: Event<MouseData>| timers.pointer_leave();
-
-    // Owned by this component -- see the browser arm's identical construction
-    // above (`dev-docs/backlog.md` row 93).
-    let attributes = merge_attributes(vec![
-        attributes,
-        attributes!(div {
-            role: "tooltip",
-            ..state_attrs::open(is_open),
-            "data-side": side.as_str(),
-            "data-align": align.as_str(),
-            hidden: dormant,
-        }),
-    ]);
-
-    rsx! {
-        div {
-            id,
-            onmouseenter: handle_mouse_enter,
-            onmouseleave: handle_mouse_leave,
-            ..attributes,
-            {children}
+        HoverSurfaceContent {
+            id: props.id,
+            side: props.side,
+            align: props.align,
+            force_mount: props.force_mount,
+            attributes: props.attributes,
+            {props.children}
         }
     }
 }
@@ -597,5 +322,31 @@ mod tests {
         assert!(html.contains("card body"), "{html}");
         assert!(html.contains("data-closed"), "{html}");
         assert!(html.contains("hidden=true"), "{html}");
+    }
+
+    #[component]
+    fn CardWithCallerTabindex() -> Element {
+        rsx! {
+            HoverCard { open: None::<bool>,
+                HoverCardTrigger { id: "hc-trigger".to_string(), tabindex: "-1", "trigger" }
+            }
+        }
+    }
+
+    #[test]
+    fn the_trigger_keeps_its_own_tabindex_over_the_callers() {
+        // The hover card's own attributes win a clash (row 93); the tooltip's trigger yields to the caller.
+        let mut dom = VirtualDom::new(CardWithCallerTabindex);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        let trigger = crate::test_support::find_element(&html, |a| {
+            a.get("id").map(String::as_str) == Some("hc-trigger")
+        })
+        .expect("trigger");
+        assert_eq!(
+            trigger.attrs.get("tabindex").map(String::as_str),
+            Some("0"),
+            "{html}"
+        );
     }
 }
