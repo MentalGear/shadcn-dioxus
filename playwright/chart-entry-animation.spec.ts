@@ -59,6 +59,7 @@ function installRecorder() {
   const seen = new WeakSet<object>();
   const t0 = performance.now();
   const onScreen = (el: Element) => {
+    // rest-ok: the per-frame recorder runs before page scripts and samples the entry motion itself, on every frame
     const r = el.getBoundingClientRect();
     // Vertical extent of the visible page; the scrollbar gutter is horizontal only (an allowlisted in-page read).
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
