@@ -20,6 +20,8 @@ import { BASE_URL } from "./base-url";
 import { gotoHydrated } from "./hydration";
 import { expectNoWebFont, noWebFonts } from "./web-fonts";
 import { gotoPrerendered } from "./page-kinds";
+import type { Page } from "@playwright/test";
+import { readStatic } from "./animations";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Card = { key: string; parts: Record<string, Box> };
@@ -28,39 +30,40 @@ const ROUTES = ["/charts/", ...["bar", "line", "pie", "radar", "radial", "toolti
 const WIDTHS = [1440, 390];
 const TOL = 0.5;
 
-const COLLECT = () => {
-  const r = (n: number) => Math.round(n * 100) / 100;
-  const cards: Card[] = [];
-  const root = document.getElementById("main-content")!;
-  const owners = new Set<Element>();
-  for (const svg of root.querySelectorAll('svg[data-slot="chart-svg"]')) {
-    const card = svg.closest('[data-slot="card"]') ?? svg.closest(".dx-chart")!.parentElement!;
-    owners.add(card);
-  }
-  const SELECTORS: Record<string, string> = {
-    chart: ".dx-chart",
-    svg: 'svg[data-slot="chart-svg"]',
-    legend: ".dx-chart-legend",
-    header: '[data-slot="card-header"]',
-    content: '[data-slot="card-content"]',
-    footer: '[data-slot="card-footer"]',
-    trigger: ".dx-select-trigger",
-  };
-  let i = 0;
-  for (const card of owners) {
-    const c = card.getBoundingClientRect();
-    const parts: Record<string, Box> = { card: { x: 0, y: 0, w: r(c.width), h: r(c.height) } };
-    for (const [name, sel] of Object.entries(SELECTORS)) {
-      card.querySelectorAll(sel).forEach((e, n) => {
-        const b = e.getBoundingClientRect();
-        parts[`${name}${n}`] = { x: r(b.x - c.x), y: r(b.y - c.y), w: r(b.width), h: r(b.height) };
-      });
+const collectCards = (page: Page): Promise<Card[]> =>
+  readStatic(page.locator("body"), () => {
+    const r = (n: number) => Math.round(n * 100) / 100;
+    const cards: Card[] = [];
+    const root = document.getElementById("main-content")!;
+    const owners = new Set<Element>();
+    for (const svg of root.querySelectorAll('svg[data-slot="chart-svg"]')) {
+      const card = svg.closest('[data-slot="card"]') ?? svg.closest(".dx-chart")!.parentElement!;
+      owners.add(card);
     }
-    const title = card.querySelector('[data-slot="card-title"]')?.textContent?.trim() ?? "";
-    cards.push({ key: `#${i++} ${title}`, parts });
-  }
-  return cards;
-};
+    const SELECTORS: Record<string, string> = {
+      chart: ".dx-chart",
+      svg: 'svg[data-slot="chart-svg"]',
+      legend: ".dx-chart-legend",
+      header: '[data-slot="card-header"]',
+      content: '[data-slot="card-content"]',
+      footer: '[data-slot="card-footer"]',
+      trigger: ".dx-select-trigger",
+    };
+    let i = 0;
+    for (const card of owners) {
+      const c = card.getBoundingClientRect();
+      const parts: Record<string, Box> = { card: { x: 0, y: 0, w: r(c.width), h: r(c.height) } };
+      for (const [name, sel] of Object.entries(SELECTORS)) {
+        card.querySelectorAll(sel).forEach((e, n) => {
+          const b = e.getBoundingClientRect();
+          parts[`${name}${n}`] = { x: r(b.x - c.x), y: r(b.y - c.y), w: r(b.width), h: r(b.height) };
+        });
+      }
+      const title = card.querySelector('[data-slot="card-title"]')?.textContent?.trim() ?? "";
+      cards.push({ key: `#${i++} ${title}`, parts });
+    }
+    return cards;
+  });
 
 for (const route of ROUTES) {
   test(`chart prehydration geometry == hydrated ${route}`, async ({ browser }) => {
@@ -75,7 +78,7 @@ for (const route of ROUTES) {
       await gotoPrerendered(p1, `${BASE_URL}${route}`, { waitUntil: "load" });
       await p1.waitForSelector('svg[data-slot="chart-svg"]');
       await expectNoWebFont(p1, `${route} ${width}px JavaScript off`);
-      const before: Card[] = await p1.evaluate(`(${COLLECT.toString()})()`);
+      const before: Card[] = await collectCards(p1);
       await noJs.close();
 
       const js = await browser.newContext({ viewport });
@@ -86,7 +89,7 @@ for (const route of ROUTES) {
       await p2.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
       await p2.waitForTimeout(800);
       await expectNoWebFont(p2, `${route} ${width}px hydrated`);
-      const after: Card[] = await p2.evaluate(`(${COLLECT.toString()})()`);
+      const after: Card[] = await collectCards(p2);
       await js.close();
 
       if (process.env.CHP_DUMP) console.log(`${width}px ${route}: ${before.length} cards`, before.filter((c) => c.parts.legend0 || c.parts.trigger0).map((c) => `${c.key} h=${c.parts.card.h}->${after[before.indexOf(c)]?.parts.card.h}${c.parts.legend0 ? ` legend ${c.parts.legend0.h}` : ""}`).join(" | "));

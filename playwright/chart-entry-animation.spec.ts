@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { gotoHydrated } from "./hydration";
 import { BASE_URL } from "./base-url";
 import { pageMetrics } from "./viewport-box";
+import { readStatic } from "./animations";
 
 /**
  * Backlog row 211: a chart must not flicker on load. The SSG paints the final
@@ -110,8 +111,9 @@ const rec = (page: Page): Promise<Rec> => page.evaluate(() => JSON.parse(JSON.st
 /** Indexes (document order) of the charts on screen right now. */
 const onScreenIndexes = async (page: Page): Promise<number[]> => {
   const vh = (await pageMetrics(page)).innerHeight;
-  return page.evaluate(
-    (vh) =>
+  return readStatic(
+    page.locator("body"),
+    (_body, vh) =>
       Array.from(document.querySelectorAll('[data-slot="chart-svg"]'))
         .map((svg, i) => ({ r: svg.getBoundingClientRect(), i }))
         .filter(({ r }) => r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh)
@@ -161,7 +163,7 @@ test.describe("Chart entry animation: a chart in the first paint never restarts"
 /** Scroll so the last chart of the page is centred; returns its index. */
 async function scrollLastChartIn(page: Page): Promise<number> {
   const vh = (await pageMetrics(page)).innerHeight;
-  return page.evaluate((vh) => {
+  return readStatic(page.locator("body"), (_body, vh) => {
     const svgs = Array.from(document.querySelectorAll('[data-slot="chart-svg"]'));
     const last = svgs.length - 1;
     const r = svgs[last].getBoundingClientRect();
