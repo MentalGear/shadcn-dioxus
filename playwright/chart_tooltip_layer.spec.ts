@@ -225,7 +225,7 @@ test.describe("motion", () => {
 });
 
 test.describe("an engine without CSS anchor positioning", () => {
-  test("it still escapes the chart box, beside its point, and jumps between points", async ({ page }) => {
+  test("it escapes the chart box, sits beside its point and jumps between points", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await gotoHydrated(page, URL, { timeout: 20 * 60 * 1000 });
     await stripAnchorSupportsBlock(page);
