@@ -380,8 +380,20 @@ for (const kind of MID_ENTRY_KINDS) {
     await kind.open(page);
     const panel = page.locator(kind.panel);
     await expect(panel).toHaveCount(1);
-    await expect.poll(() => panel.evaluate((el) => el.getAnimations().length), { timeout: 15_000 }).toBe(0);
-    const openRect = await panel.evaluate((el) => {
+    // Settled: the rect and the opacity have not changed for 20 frames.
+    const openRect = await panel.evaluate(async (el) => {
+      const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const read = () => {
+        const r = el.getBoundingClientRect();
+        return `${r.left} ${r.top} ${getComputedStyle(el).opacity}`;
+      };
+      let last = read();
+      for (let still = 0; still < 20; ) {
+        await nextFrame();
+        const now = read();
+        still = now === last ? still + 1 : 0;
+        last = now;
+      }
       const r = el.getBoundingClientRect();
       return { left: r.left, top: r.top };
     });

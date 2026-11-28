@@ -35,7 +35,8 @@ each takes the duration and curve of the state it goes to, and reduced motion sw
 outranks the recipe's zero-specificity one) and keeps the entry rule off `[data-dragging]`. The drawer and sheet
 `docs.md` and the module doc of `primitives/src/drawer.rs` describe the transition. `overlay-entry-motion.spec.ts` has
 a mid-entry case for the Sheet's right side, the Drawer and the modal Popover (the close lands when the panel is
-half-way in; the panel's distance from its open pose never shrinks by more than 15% of the travel afterwards).
+half-way in; the panel's distance from its open pose never shrinks by more than 15% of the travel afterwards). Each case was run 3 times on the release build against the tree (9 of 9 pass) and
+against a scratch copy that forces the old keyframes back (9 of 9 fail on the jump).
 
 Not built, and why: `primitives/src/sheet.rs` does not exist (the Sheet is a preview component on `DialogContent`, so
 its change is CSS only), and `use_animated_open` is untouched to keep clear of row 456. So a non-modal floating panel
