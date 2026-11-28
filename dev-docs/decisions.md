@@ -196,4 +196,9 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   version 1 uses, then row [543](./backlog/543-lightbox-component-slider-in-a-modal.md)'s version 1. The fly-in for the
   rest of the dialog family and the features beyond version 1 (zoom, a thumbnail strip, video, deep links,
   swipe-to-dismiss) come after the ports.
+- Row [544](./backlog/544-evaluate-scroll-driven-sheet-for-drawer-and-swipe-components.md), the evaluation of React
+  Aria's scroll-driven sheet for the Drawer and the other swipe and drag components, sits before the ports and starts
+  only with the owner's approval (owner 2026-11-28: "dont run this now, but backlog at the relevant place (probably
+  before the rust port?)" and "require my approval before starting the 'native-scroll hack' evaluation, as it is rather
+  expensive"). Its verdict is due before row 455 ports the Drawer's gestures.
 

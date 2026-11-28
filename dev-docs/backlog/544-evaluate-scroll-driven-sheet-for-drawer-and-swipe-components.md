@@ -1,7 +1,7 @@
 ---
 id: 544
 title: "Evaluate the scroll-driven sheet (React Aria, \"Scrolling is All You Need\") for the Drawer and the other swipe and drag components"
-status: "BACKLOG, not started. Placed before the ports (step 8 of \"Next\" in dev-docs/STATUS.md), after the…"
+status: "BACKLOG, not started. Starts only with the owner's approval (owner 2026-11-28: \"require my approval…"
 size: "S-M (estimate): reading the article and…"
 area: overlays
 updated: 2026-11-28
@@ -25,7 +25,9 @@ evaluate whether we should integrate this method for the drawer and/or for what 
 
 ## Status / trigger
 
-BACKLOG, not started. Placed before the ports (step 8 of "Next" in `dev-docs/STATUS.md`), after the Lightbox's version 1
+BACKLOG, not started. **Starts only with the owner's approval** (owner 2026-11-28: "require my approval before
+starting the 'native-scroll hack' evaluation, as it is rather expensive"): no lane takes it, and no session schedules it,
+until the owner says go. Placed before the ports (step 8 of "Next" in `dev-docs/STATUS.md`), after the Lightbox's version 1
 (rows 535 and 543), because two ports rewrite exactly the code the method could remove: row
 [455](./455-port-3-gs-gestures-slider-resizable-drawer-toast-pan.md) (3.GS: the gestures of the slider, Resizable,
 Drawer, Toast and pan) and row [464](./464-port-3-ca-carousel-rust-arms-next-to-the-frozen-legacy.md) (3.CA: the
