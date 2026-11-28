@@ -1,7 +1,7 @@
 ---
 id: 542
 title: "One generated item table of the workspace, read by the gates; handler decisions as pure outcome functions"
-status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. First lane built 2026-11-27 (the item table and the long-function count): proof met, awaiting merge; purity then made fail-closed (UNKNOWN 7.93 %, a missed target). Step 2, step 3 and gates 2-4 not started."
+status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. The first lane is built (2026-11-27, owner…"
 size: "S-M for the table and the first gate; S…"
 area: tooling
 updated: 2026-11-27

@@ -1,7 +1,7 @@
 ---
 id: 530
 title: "`add` installs transactionally: stage, move into place, edit Cargo.toml and mod.rs last, save the lock on every exit"
-status: "BUILT in lane cli (batch of 2026-11-27), on top of row 529. add stages every component into\u2026"
+status: "BUILT in lane cli (batch of 2026-11-27), on top of row 529. add stages every component into…"
 size: "M: the install pipeline in add.rs, a…"
 area: tooling
 updated: 2026-11-19

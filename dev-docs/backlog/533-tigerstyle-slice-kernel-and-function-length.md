@@ -1,7 +1,7 @@
 ---
 id: 533
 title: "The TigerStyle slice: kernel lints and assertions, and a shrink-only count of long non-component functions"
-status: "Kernel items 1-4 built on lane/kernel (2026-11-27); item 5 waits for the owner's ratchet grant; the length gate is row 542's."
+status: "Kernel items 1-4 are built (2026-11-27). Item 5 waits for the owner's ratchet grant; the length…"
 size: "M: kernel items 1-4 are S; item 5 is S…"
 area: tooling
 updated: 2026-11-27
