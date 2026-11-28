@@ -98,6 +98,7 @@ gates=(
   "check-test-harness-controlled|scripts/check-test-harness-controlled.sh"
   "check-attr-spread-collision|scripts/check-attr-spread-collision.sh"
   "check-public-api|scripts/check-public-api.sh"
+  "check-fn-length|scripts/check-fn-length.sh"
   "check-direction-keys|scripts/check-direction-keys.sh"
   "check-state-attributes|scripts/check-state-attributes.sh"
   "check-render-keys|scripts/check-render-keys.sh"

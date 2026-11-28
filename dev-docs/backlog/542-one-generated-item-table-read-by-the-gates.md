@@ -1,10 +1,10 @@
 ---
 id: 542
 title: "One generated item table of the workspace, read by the gates; handler decisions as pure outcome functions"
-status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. Not started. The first lane (step 1 and the…"
+status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. First lane built 2026-11-27 (the item table and the long-function count): proof met, awaiting merge; purity then made fail-closed (UNKNOWN 7.93 %, a missed target). Step 2, step 3 and gates 2-4 not started."
 size: "S-M for the table and the first gate; S…"
 area: tooling
-updated: 2026-11-19
+updated: 2026-11-27
 ---
 
 # Row 542: one generated item table of the workspace
@@ -28,9 +28,59 @@ Three steps, approved by the owner 2026-11-19 (steps 1 and 2: "yes for 1 and 2";
 
 ## Status / trigger
 
-BACKLOG, steps 1-3 approved by the owner 2026-11-19. Not started. The first lane (step 1 and the long-function count) is
-in the next batch (owner 2026-11-19, option A) and waits for the owner's go; step 2 follows the table's proof; step 3 is
-built after the table passes its proof.
+BACKLOG, steps 1-3 approved by the owner 2026-11-19. **The first lane is built (2026-11-27, owner "Ok")**: step 1 and the
+long-function count, below. Step 2 follows the table's proof; step 3 and the other gates are built after it; none of
+them is started.
+
+**What the first lane built.**
+- `scripts/attr-spread-collision-checker/src/bin/item-table.rs`: a `syn` binary in the existing member (no dependency
+  added) that parses every `.rs` file of every workspace member regardless of `cfg`, follows `mod` declarations to carry a
+  module's `cfg` and test status into its file, and writes one TSV row per function with a body: crate, file, span,
+  length, kind (component, hook, pure, effectful, unknown, test), path, `cfg`, the `cfg` predicates inside the body
+  and the tokens that made it effectful. It is generated on every run and never committed. The census rules are read from
+  the token stream, `rsx!` bodies included. The "a unit test reaches it" column is not built: it needs call resolution
+  through types, which the row does not describe.
+- `scripts/check-fn-length.sh`: the first gate. It counts the non-component functions over 70 lines per crate
+  (primitives 17, cli 5, decision-kernel 0) through `scripts/lib/ratchet.py`; its baseline
+  `scripts/check-fn-length.baseline.tsv` holds the counts, not names. `long_fns` joins `GRANT_COLUMNS` in
+  `scripts/lib/rows.py`. `--self-test` plants a long non-component function in a scratch copy and expects red.
+- `scripts/attr-spread-collision-checker/fixtures/item-table-hand-verdicts.tsv`: the 60 hand-read functions and the 17
+  long ones; the unit test `the_table_agrees_with_the_hand_read_functions` holds the table equal to them.
+
+**Proof, measured 2026-11-27 on `ec49661`.** It reproduces 17 (primitives) and 5 (cli); it agrees with the 60 hand-read
+functions on 60 of 60 and with the 17 long ones on 17 of 17; it lists `sleep.rs`'s `gloo_timers` call (kind effectful,
+`browser:gloo_timers`, body `cfg` `target_family = "wasm"`); a run over 3,954 functions in 7 crates takes 1.6 s; UNKNOWN is
+1 of 3,954 (0.03 %). The agreement follows four refinements read off the hand-read functions (a call through a parameter
+name is not a call of a crate function; a struct counts as reactive by its own field types, not through another struct; a
+`Debug` or `Display` method is not effectful for its receiver; structs and generics are scoped per crate), so the 60 are
+no longer an independent sample. The table also counts preview (15) and the checker's own member (4) over 70 lines;
+the gate holds the three crates of row 533.
+
+**Purity fails closed (2026-11-27, after an independent verification of 60 fresh functions found 56 in agreement and
+three that overstated purity).** The table's pure column is no longer "no effect token found": a function is `pure` only
+when every call site of its body resolves to a pure function of the workspace or to an allow-listed std item, and any
+call the classifier cannot resolve (any path form, a method on a receiver of unknown type, a call through a closure,
+parameter or field, a macro outside the allow-listed data and format macros) makes it `unknown`. Receivers narrow through
+`self`, `self.a.b`, typed parameters and locals bound to a constructor, struct literal or std value; a struct is reactive
+when any field names a reactive handle or a reactive struct of the crate, a `Callback` field alone does not count (calling
+it is the effect and is seen where it happens). `.clone()` follows its receiver's type: a hand-written `impl Clone` takes
+its own verdict, a derived, std or handle clone is pure, and an untyped `.clone()` is pure only when every hand-written
+`impl Clone` of the workspace is pure. The classifier's module doc states the rules. Measured on this tree: the three
+verified overstatements are `effectful`; zero overstatements on the fixture's 77 hand verdicts (60 agree, the others are
+`unknown`) and on the verifier's 60 (56 agree); long-function counts unchanged (primitives 17, cli 5); a run takes under
+2 s.
+
+**Missed target (c).** UNKNOWN is 315 of 3,972 functions (7.93 %) against the 2 % target (kill line 10 %); primitives is
+9.94 %, cli 15.46 %. Causes by count (before the `.clone()` rule, 272 in all): 94 mixed callee sets, mostly a method name
+that a std type and a crate type share on an untyped receiver (`is_empty` 14, `get` 12, `active` 9, `window`, `size`,
+`next`, `take`, `skip`), plus contagion through UNKNOWN callees; 27 calls through a closure or function-pointer parameter;
+25 external-crate methods outside the allow-lists (`syn` accessors, `into_format`); 16 external paths (`dioxus::launch`,
+`syn::parse`); 8 macros outside the allow-list (`attributes!`); the untyped `.clone()` rule adds 43. Closing them needs
+type inference for receivers, which the row rules out. The planned purity gate (gate 2) applies only to declared core
+modules, where an UNKNOWN function must be resolved (split, or its callee typed) before the module can be declared. The
+fixture test asserts no disagreement other than `unknown`, and 75 % agreement.
+
+
 
 ## Size
 
@@ -77,6 +127,35 @@ Source: [`research/functional-core-and-graph-ssot-2026-11-19.md`](../research/fu
 sections 3 to 5. That note orders the work as four steps (table, gates, shell rule, analyser); this row's steps 1 and 2 are
 the note's steps 1 and 3, its step 2 (the gates) is the gate half taken over from rows 533 and 537 above, and step 3 here is
 the note's step 4.
+
+## Two additions, approved 2026-11-27
+
+From [the 2026-11-20 evaluation](../research/vine-egraphs-sea-of-nodes-on-row-542-2026-11-20.md), section 5; the owner
+approved filing them in this row on 2026-11-27 ("Ok"). Nothing of either is built.
+
+1. **Outcome functions live in declared core modules (with step 2, no new code).** Each pure outcome function step 2
+   extracts goes into a module listed in gate 2's core TSV, so gate 2 holds it to the census rule: no reactive type, no
+   runtime call. That is the "no handle, no effect" idea of Vine made checkable with what this row already builds.
+   - **Trigger:** the first step-2 lane (the calendar handlers).
+   - **First step:** the calendar decision goes to a core module beside `horizontal_day_step`, and gate 2 lists it.
+   - **Proof:** gate 2 turns red on a fixture that adds a `Signal` read to that module.
+   - **Kill:** if more than a quarter of the step-2 functions need an exception in the TSV, the rule is wrong for this
+     code; keep the count only.
+2. **A shrink-only count of cross-file duplicates, read from the same run (after the table passes its proof).** The
+   checker hashes token windows of the bodies it already parses (exact mode, 120 tokens, the method of the evaluation's
+   section 2) and a gate holds the number of cross-file pairs shrink-only through `scripts/lib/ratchet.py`, beside gates
+   1-4.
+   - **Trigger:** met by the measurement: 9 exact cross-file pairs, among them the menu-layer block and the calendar
+     key handlers.
+   - **First step:** one lane, size S.
+   - **Proof:** it reports the three named pairs (the calendar key handlers, the menu-layer block of
+     `dropdown_menu.rs` and `context_menu.rs`, Tooltip and HoverCard); a hand read of 20 reported pairs finds at least
+     15 real copies; it adds under 1 s to the table's run.
+   - **Kill:** fewer than 15 of 20 real, or the count is blocked by `rsx!` boilerplate twice in a month; then it stays a
+     report.
+
+**Residue of the additions.** Purity through trait calls stays UNKNOWN; choosing the shared abstraction for a found
+duplicate stays a design call; typed questions stay with SCIP and clippy (step 3).
 
 ## Step 3, approved: the code graph explorer reads the table
 
