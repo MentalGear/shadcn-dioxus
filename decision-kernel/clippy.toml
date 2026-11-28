@@ -4,6 +4,12 @@
 # and comparisons are IEEE-exact on both and stay allowed. This file is read for this crate only (clippy takes the
 # nearest `clippy.toml`), so the repository's sink ban list in the root `clippy.toml` is not in force here and the crate
 # has no sink to ban: it has no dependency on dioxus.
+# Row 533: a function over 70 lines is split (`too_many_lines`, denied in `lib.rs`), and `unwrap`, `expect` and `panic!`
+# are denied outside tests; a test may use all three.
+too-many-lines-threshold = 70
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
 disallowed-methods = [
   { path = "f64::exp", reason = "row 509: transcendental, libm differs between wasm32 and the host" },
   { path = "f64::exp2", reason = "row 509: transcendental, libm differs between wasm32 and the host" },

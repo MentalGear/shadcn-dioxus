@@ -15,6 +15,13 @@
 //! registration of a kind: it builds the kind table ([`KINDS`]), its hash ([`table_hash`], which the module exports as
 //! `dx_kinds`) and the dispatch by kind index ([`decide`]).
 
+#![deny(
+    clippy::too_many_lines,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic
+)]
+
 pub mod decision;
 pub mod fixture;
 pub mod kinds;
@@ -25,5 +32,6 @@ pub mod wire;
 pub use decision::Decision;
 pub use kinds::{decide, decide_named, table_hash, table_text, KindSpec, KINDS};
 
-#[cfg(target_arch = "wasm32")]
+// native under `cargo test` too, so the exports' assertions and tests run on the host
+#[cfg(any(target_arch = "wasm32", test))]
 mod ffi;
