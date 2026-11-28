@@ -1,10 +1,10 @@
 ---
 id: 542
 title: "One generated item table of the workspace, read by the gates; handler decisions as pure outcome functions"
-status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. Not started. The first lane (step 1 and the…"
+status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. First lane built 2026-11-27 (the item table and the long-function count): proof met, awaiting merge. Step 2, step 3 and gates 2-4 not started."
 size: "S-M for the table and the first gate; S…"
 area: tooling
-updated: 2026-11-19
+updated: 2026-11-27
 ---
 
 # Row 542: one generated item table of the workspace
@@ -28,9 +28,35 @@ Three steps, approved by the owner 2026-11-19 (steps 1 and 2: "yes for 1 and 2";
 
 ## Status / trigger
 
-BACKLOG, steps 1-3 approved by the owner 2026-11-19. Not started. The first lane (step 1 and the long-function count) is
-in the next batch (owner 2026-11-19, option A) and waits for the owner's go; step 2 follows the table's proof; step 3 is
-built after the table passes its proof.
+BACKLOG, steps 1-3 approved by the owner 2026-11-19. **The first lane is built (2026-11-27, owner "Ok")**: step 1 and the
+long-function count, below. Step 2 follows the table's proof; step 3 and the other gates are built after it; none of
+them is started.
+
+**What the first lane built.**
+- `scripts/attr-spread-collision-checker/src/bin/item-table.rs`: a `syn` binary in the existing member (no dependency
+  added) that parses every `.rs` file of every workspace member regardless of `cfg`, follows `mod` declarations to carry a
+  module's `cfg` and test status into its file, and writes one TSV row per function with a body: crate, file, span,
+  length, kind (component, hook, pure, effectful, unknown, test), path, `cfg`, the `cfg` predicates inside the body
+  and the tokens that made it effectful. It is generated on every run and never committed. The census rules are read from
+  the token stream, `rsx!` bodies included. The "a unit test reaches it" column is not built: it needs call resolution
+  through types, which the row does not describe.
+- `scripts/check-fn-length.sh`: the first gate. It counts the non-component functions over 70 lines per crate
+  (primitives 17, cli 5, decision-kernel 0) through `scripts/lib/ratchet.py`; its baseline
+  `scripts/check-fn-length.baseline.tsv` holds the counts, not names. `long_fns` joins `GRANT_COLUMNS` in
+  `scripts/lib/rows.py`. `--self-test` plants a long non-component function in a scratch copy and expects red.
+- `scripts/attr-spread-collision-checker/fixtures/item-table-hand-verdicts.tsv`: the 60 hand-read functions and the 17
+  long ones; the unit test `the_table_agrees_with_the_hand_read_functions` holds the table equal to them.
+
+**Proof, measured 2026-11-27 on `ec49661`.** It reproduces 17 (primitives) and 5 (cli); it agrees with the 60 hand-read
+functions on 60 of 60 and with the 17 long ones on 17 of 17; it lists `sleep.rs`'s `gloo_timers` call (kind effectful,
+`browser:gloo_timers`, body `cfg` `target_family = "wasm"`); a run over 3,954 functions in 7 crates takes 1.6 s; UNKNOWN is
+1 of 3,954 (0.03 %). The agreement follows four refinements read off the hand-read functions (a call through a parameter
+name is not a call of a crate function; a struct counts as reactive by its own field types, not through another struct; a
+`Debug` or `Display` method is not effectful for its receiver; structs and generics are scoped per crate), so the 60 are
+no longer an independent sample. The table also counts preview (15) and the checker's own member (4) over 70 lines;
+the gate holds the three crates of row 533.
+
+
 
 ## Size
 
