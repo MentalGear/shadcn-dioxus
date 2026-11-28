@@ -1,10 +1,10 @@
 ---
 id: 533
 title: "The TigerStyle slice: kernel lints and assertions, and a shrink-only count of long non-component functions"
-status: "BACKLOG, filed 2026-11-19; the owner agreed to the slice. Next batch for its kernel items; waits…"
+status: "Kernel items 1-4 built on lane/kernel (2026-11-27); item 5 waits for the owner's ratchet grant; the length gate is row 542's."
 size: "M: kernel items 1-4 are S; item 5 is S…"
 area: tooling
-updated: 2026-11-19
+updated: 2026-11-27
 ---
 
 # Row 533: The TigerStyle slice
@@ -38,7 +38,16 @@ components (87 of 364 in primitives exceed 70), hence a script.
 
 ## Status / trigger
 
-BACKLOG, filed 2026-11-19; the owner agreed to the slice. Next batch for its kernel items; waits for the owner's go. Not started. Items 1-4 need no grant; item 5 waits for it.
+Kernel items 1-4 are built (2026-11-27). Item 5 waits for the owner's ratchet grant; the length gate is built by row 542.
+
+**Built (items 1-4).** `decision-kernel/clippy.toml` sets `too-many-lines-threshold = 70` and the three allow-in-tests switches
+(clippy reads the nearest `clippy.toml` per crate, so the two test sites in `decision.rs` stay as written); `lib.rs` denies
+`too_many_lines`, `unwrap_used`, `expect_used` and `panic`. `debug_assert!` pre- and postconditions stand on 19 of the 20
+public functions (`dx_abi`'s invariant is the const assertions over `ABI`). Const assertions: `ABI >= 1 && ABI != NONE`,
+`NONE == u32::MAX`, `usize::BITS >= u32::BITS`, `KINDS.len() < NONE`, `!KINDS.is_empty() && TABLE_HASH != FNV_BASIS`. The `ffi`
+module also compiles under `cfg(test)`, so its exports and assertions run natively (4 unit tests). `Cargo.toml:23` names both
+`unsafe_code` exceptions. The rebuilt module is byte-identical to the committed one (sha256 87ca0ab9...), so only
+`kernel.manifest` (the source hashes) needs regenerating.
 
 **Taken over (2026-11-19).** The gate half, the shrink-only count of long non-component functions, is built by
 [row 542](./542-one-generated-item-table-read-by-the-gates.md) as the first consumer of its generated item table. This row

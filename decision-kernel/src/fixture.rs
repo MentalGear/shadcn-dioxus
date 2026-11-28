@@ -45,7 +45,7 @@ pub fn decide(config: &Config, _memory: &Value, snapshot: &Snapshot, _event: &Ev
     if snapshot.block.is_some() {
         return Decision::default();
     }
-    Decision {
+    let decision = Decision {
         prevent: config.cancel,
         attrs: vec![(config.attr.clone(), config.value.clone())],
         slots: if config.focus {
@@ -58,7 +58,11 @@ pub fn decide(config: &Config, _memory: &Value, snapshot: &Snapshot, _event: &Ev
             ("event".into(), Value::Str(config.event.clone())),
         ])),
         ..Decision::default()
-    }
+    };
+    // an unblocked decision sets one attribute, cancels only on request, focuses only on request and tells Rust
+    debug_assert!(decision.attrs.len() == 1 && decision.send.is_some());
+    debug_assert!(decision.prevent == config.cancel && decision.slots.is_empty() != config.focus);
+    decision
 }
 
 #[cfg(test)]

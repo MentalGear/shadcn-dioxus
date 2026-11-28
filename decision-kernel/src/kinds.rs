@@ -37,6 +37,15 @@ macro_rules! kinds {
         /// Decides for the kind at `index` over the encoded request; `None` for an unknown index or a request the kind
         /// cannot read.
         pub fn decide(index: usize, request: &[u8]) -> Option<Vec<u8>> {
+            let answer = dispatch(index, request);
+            // an index past the table has no answer, and an answer is an encoded value (at least its tag byte)
+            debug_assert!(index < KINDS.len() || answer.is_none());
+            debug_assert!(answer.as_ref().map_or(true, |bytes| !bytes.is_empty()));
+            answer
+        }
+
+        /// The dispatch by kind index.
+        fn dispatch(index: usize, request: &[u8]) -> Option<Vec<u8>> {
             $(
                 if index == Index::$module as usize {
                     return wire::run::<crate::$module::Config, crate::$module::Snapshot, crate::$module::Event>(
@@ -67,6 +76,9 @@ pub fn table_text() -> String {
         }
         text.push('\n');
     }
+    // one line per kind: no name or key holds a newline, and a name is never empty
+    debug_assert_eq!(text.lines().count(), KINDS.len());
+    debug_assert!(KINDS.iter().all(|kind| !kind.name.is_empty()));
     text
 }
 
@@ -114,14 +126,22 @@ const fn hash_of_table() -> u32 {
 /// The hash of the kind table, [`table_text`] hashed by FNV-1a.
 pub const TABLE_HASH: u32 = hash_of_table();
 
+// The table is not empty, so the hash moved off its starting value.
+const _: () = assert!(!KINDS.is_empty() && TABLE_HASH != FNV_BASIS);
+
 /// [`TABLE_HASH`].
 pub fn table_hash() -> u32 {
+    // a table with a kind hashes to something other than the basis (the const assertion below)
+    debug_assert!(!KINDS.is_empty() && TABLE_HASH != FNV_BASIS);
     TABLE_HASH
 }
 
 /// The decision of a kind by its wire name over an encoded request (the native route of `cargo test`).
 pub fn decide_named(name: &str, request: &[u8]) -> Option<Vec<u8>> {
-    decide(KINDS.iter().position(|k| k.name == name)?, request)
+    let index = KINDS.iter().position(|k| k.name == name)?;
+    // a name found in the table gives an index inside it
+    debug_assert!(index < KINDS.len() && KINDS[index].name == name);
+    decide(index, request)
 }
 
 #[cfg(test)]

@@ -37,30 +37,38 @@ const MAX_DEPTH: usize = 16;
 impl Value {
     /// The member `key` of an object.
     pub fn get(&self, key: &str) -> Option<&Value> {
-        match self {
+        let member = match self {
             Value::Obj(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),
             _ => None,
-        }
+        };
+        // only an object has members
+        debug_assert!(member.is_none() || matches!(self, Value::Obj(_)));
+        member
     }
 
     /// The string, if this is one.
     pub fn as_str(&self) -> Option<&str> {
-        match self {
-            Value::Str(s) => Some(s),
+        let text = match self {
+            Value::Str(s) => Some(s.as_str()),
             _ => None,
-        }
+        };
+        debug_assert_eq!(text.is_some(), matches!(self, Value::Str(_)));
+        text
     }
 
     /// The boolean, if this is one.
     pub fn as_bool(&self) -> Option<bool> {
-        match self {
+        let flag = match self {
             Value::Bool(b) => Some(*b),
             _ => None,
-        }
+        };
+        debug_assert_eq!(flag.is_some(), matches!(self, Value::Bool(_)));
+        flag
     }
 
     /// Appends the encoding of this value to `out`.
     pub fn encode(&self, out: &mut Vec<u8>) {
+        let start = out.len();
         match self {
             Value::Null => out.push(0),
             Value::Bool(false) => out.push(1),
@@ -89,13 +97,22 @@ impl Value {
                 }
             }
         }
+        // the encoding is non-empty and opens with a tag of the table above
+        debug_assert!(out.len() > start && out[start] <= 6);
     }
 
     /// Decodes one value that spans all of `bytes`.
     pub fn decode(bytes: &[u8]) -> Option<Value> {
         let mut at = 0;
         let value = read(bytes, &mut at, 0)?;
-        (at == bytes.len()).then_some(value)
+        let decoded = (at == bytes.len()).then_some(value);
+        // the encoding is canonical: a decoded value encodes back to exactly the bytes it came from
+        debug_assert!(decoded.as_ref().map_or(true, |v| {
+            let mut again = Vec::new();
+            v.encode(&mut again);
+            again == bytes
+        }));
+        decoded
     }
 }
 
@@ -158,4 +175,41 @@ fn read(bytes: &[u8], at: &mut usize, depth: usize) -> Option<Value> {
         }
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_accessors_answer_only_for_their_own_shape() {
+        let object = Value::Obj(vec![
+            ("a".into(), Value::Str("s".into())),
+            ("b".into(), Value::Bool(true)),
+        ]);
+        assert_eq!(object.get("a").and_then(Value::as_str), Some("s"));
+        assert_eq!(object.get("b").and_then(Value::as_bool), Some(true));
+        assert!(object.get("missing").is_none());
+        assert!(Value::Null.get("a").is_none());
+        assert!(Value::Bool(true).as_str().is_none());
+        assert!(Value::Str("s".into()).as_bool().is_none());
+    }
+
+    #[test]
+    fn a_value_encodes_with_its_tag_and_decodes_back_to_the_same_bytes() {
+        let value = Value::Arr(vec![
+            Value::Null,
+            Value::Bool(false),
+            Value::Bool(true),
+            Value::Num(1.5),
+            Value::Str("x".into()),
+            Value::Obj(vec![("k".into(), Value::Null)]),
+        ]);
+        let mut bytes = vec![9];
+        value.encode(&mut bytes);
+        assert_eq!(bytes[1], 5);
+        assert_eq!(Value::decode(&bytes[1..]), Some(value));
+        assert!(Value::decode(&[]).is_none());
+        assert!(Value::decode(&[0, 0]).is_none());
+    }
 }
