@@ -60,7 +60,7 @@ impl Decision {
     pub fn write_value(mut self, write: &ValueWrite) -> Self {
         let before = self.slots.len();
         self.slots.push(("value".to_owned(), write.to_value()));
-        // exactly one entry was added, and it is the `value` slot's
+        // the push adds exactly one entry, the `value` slot's
         debug_assert!(self.slots.len() == before + 1);
         debug_assert!(self.slots.last().is_some_and(|(slot, _)| slot == "value"));
         self

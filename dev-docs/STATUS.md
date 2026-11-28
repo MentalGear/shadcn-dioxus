@@ -24,14 +24,17 @@ dialog family, is approved by the owner and not scheduled; 543, a Lightbox compo
 [`research/repo-evaluation-2026-11-19.md`](./research/repo-evaluation-2026-11-19.md) and its evidence directory. Its work is
 on branch `claude/sleepy-archimedes-f3i7ze` and is **not merged to main**. Row **529** (the CLI deletes outside the
 components root) is proposed as the first of the new rows because it is a destructive bug; the owner set the order of the new rows on
-2026-11-19 (option A, in "Next" below), no lane has started, and every lane waits for the owner's go. The same session evaluated a functional core and a graph as the single source of truth
+2026-11-19 (option A, in "Next" below), the owner gave the go for its first batch on
+2026-11-27 ("Ok"): rows 528, 529, 530, 532, 533's kernel items, 542's first lane and 523 (partly: non-modal floating and
+non-dialog edge panels still jump mid-entry, with row 456) are built and merged on this branch; row 517 follows, with the
+slide kept (owner 2026-11-28). The same session evaluated a functional core and a graph as the single source of truth
 ([`research/functional-core-and-graph-ssot-2026-11-19.md`](./research/functional-core-and-graph-ssot-2026-11-19.md)); its
 steps 1 and 2 are row 542 (approved), and its step 3 (the code graph explorer reads the item table) is approved too, to be
 built after the table passes its proof (owner 2026-11-19: "ok"). On 2026-11-20 the owner held the batch ("Not yet") for an evaluation of the Vine
 language, Program Expression Graphs, e-graphs and the sea of nodes on top of row 542
 ([`research/vine-egraphs-sea-of-nodes-on-row-542-2026-11-20.md`](./research/vine-egraphs-sea-of-nodes-on-row-542-2026-11-20.md)):
-it adopts none of them, leaves row 542 and the order as they are, and puts two additions to row 542 forward that wait
-for the owner.
+it adopts none of them, leaves row 542 and the order as they are, and puts two additions to row 542 forward, which the
+owner approved on 2026-11-27 and row 542 records.
 
 ## Merge queue
 

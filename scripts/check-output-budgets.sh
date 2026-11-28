@@ -34,7 +34,7 @@
 # the shared bundle is charged to every page: the red text says which `bytes=<n>` grant covers it (n = the summed raise).
 #
 # THE HYDRATION BUDGET. Hydration time is navigation start to `html[data-hydrated="true"]` (playwright/tools/measure-hydration.mjs,
-# fresh browser context per load, one uncounted warm-up round, rounds interleaved across the pages). Measured on a release build of ec49661 on this 4-core machine at load average 7 to 8 (other lanes
+# fresh browser context per load, one uncounted warm-up round, rounds interleaved across the pages). Measured on a release build on this 4-core machine at load average 7 to 8 (other lanes
 # building: the worst case), three independent runs of 9 counted loads per page (27 samples; min / median / max ms): / 1144 / 1298 / 1589,
 # button 430 / 552 / 765, dialog 432 / 571 / 668, combobox 591 / 703 / 973, sidebar 641 / 975 / 1258, data_table 635 / 774 / 938. The
 # median of one 9-load run moved at most 32 % between runs (sidebar 816 to 1077) and single loads reach 1.6 x the median, so the budget

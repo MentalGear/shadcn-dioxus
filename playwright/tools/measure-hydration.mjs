@@ -13,7 +13,7 @@
 // THE METHOD, built to be stable on a shared machine:
 //   - one Chromium, a FRESH browser context per load (no HTTP cache, no storage between loads);
 //   - one uncounted warm-up round (the server's page cache and the first process spawn are out of the numbers);
-//   - the counted rounds are INTERLEAVED across the pages (round 1 visits every page, then round 2, ...), so a slow
+//   - the counted rounds are INTERLEAVED across the pages (each counted round visits every page before the next starts), so a slow
 //     stretch of the machine lands on every page instead of on one;
 //   - a counted load is kept as a sample; the budget gate takes the MEDIAN of the samples per page and a ceiling
 //     derived from the measured spread (scripts/check-output-budgets.sh, "THE HYDRATION BUDGET").

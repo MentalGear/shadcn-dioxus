@@ -33,8 +33,10 @@ M (inferred).
   element to describe) and its content changes per point. Where anchor positioning holds, the tooltip follows its
   anchor through a scroll and the per-open measurement goes away; in the fallback it hides on scroll (owner
   2026-11-14).
-- **Open before the build.** Whether an anchor-positioned box can keep the slide between points (`data-motion`); the
-  default (escaping the chart box deviates from Recharts' `allowEscapeViewBox: false`; the opt-out prop carries that
+- **Decided before the build (owner 2026-11-28, option A).** The slide between points (`data-motion`) is kept: one
+  point-anchor element moves between points with a CSS transition and the tooltip is anchored to it, so engines without
+  anchor positioning jump between points instead of sliding. Built after row 528 (the HoverSurface the tooltip layer is
+  now part of). The (escaping the chart box deviates from Recharts' `allowEscapeViewBox: false`; the opt-out prop carries that
   name).
 - **From the audit** ([overlay layering audit](../research/overlay-layering-audit-2026-11-14.md)). Three small props on
   `Tooltip` (an inert anchor, no ARIA linkage, no trigger handlers); the Escape-scope decision (the Tooltip's dismiss

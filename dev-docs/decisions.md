@@ -175,3 +175,15 @@ the line here is the pointer, so when a row's text and this line disagree, the r
 - The 2026-11-19 evaluation is documented in the repository (owner: "properly document all"): the note
   [`research/repo-evaluation-2026-11-19.md`](./research/repo-evaluation-2026-11-19.md) with its evidence directory
   ([`research/repo-evaluation-2026-11-19/`](./research/repo-evaluation-2026-11-19/README.md)) and rows 529-534, 536-541.
+- The first batch of option A starts (owner 2026-11-27, asked "Does the next batch get your go now (rows 529 and 530,
+  542's first lane, 532 and 533's kernel items), and does that cover rows 528, 523 and 517 as well?": "Ok"). The same
+  answer files the two additions of the 2026-11-20 evaluation into row 542 and keeps swipe-to-dismiss out of the first
+  version of the Lightbox (row 543).
+- The kernel manifest is regenerated with `scripts/build-kernel.sh` when the kernel's sources change and its bytes do not
+  (owner 2026-11-28: "Yes, regenerate it"); row 533's lints and assertions left `decision-kernel.wasm` byte-identical.
+- Row 517 keeps the chart tooltip's slide between points (owner 2026-11-28: option A, "keep the slide"): one point-anchor
+  element moves with a CSS transition and the tooltip is anchored to it.
+- Row 528's `hidden` write in HoverSurface needs no grant: the owner approved counting it with a granted raise (2026-11-28),
+  and the gate's closed table then showed that a lower-case `hidden` on a `div` is not a page-written slot, so the gate is
+  right not to count it and nothing is raised (row 537 records the check).
+

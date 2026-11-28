@@ -47,4 +47,10 @@ M-L as filed (a `syn` checker for two gates is M; folding the others in is a lar
 
 - **Proof:** each reproduced bypass becomes a red fixture of its gate; the existing self-tests stay green; the tree has
   no new hit, or each hit is a real defect fixed in the same change.
+- **`attributes!(<element> { .. })` in check-native-slots (2026-11-28).** With the element visible the gate applies its
+  closed table, so a lower-case `hidden` on a `div` is not counted, by design: only Dioxus writes it (row 528's
+  HoverSurface writes it that way). One gap is theoretical: the upper-case `HIDDEN` (the repo's `until-found` spelling,
+  counted on any element) inside `attributes!(<element not in the table> { .. })` is skipped as a child block. No site
+  writes it that way today (ripgrep over primitives/ and preview/, 2026-11-28: 0 hits); the parsed checker gets a fixture
+  for it.
 - Source: [`research/repo-evaluation-2026-11-19.md`](../research/repo-evaluation-2026-11-19.md), section 4.

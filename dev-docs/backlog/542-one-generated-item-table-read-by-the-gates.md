@@ -186,3 +186,16 @@ passed its first-lane proof. **Effort:** S in `MentalGear/code-analyser`, S here
 one analysis source. crabmap, Crabviz and every other young or little-used tool are out". By its wording that rules out
 young third-party analysis tools; the owner approved this step in the form above, a table from this repository's own
 checker that adds no edges, on 2026-11-19.
+
+**Independent verification of the purity column (2026-11-28).** Two samples drawn after the table was built, neither used
+to shape its rules, each hand-read blind to the table's verdicts. First (seed 20261127, 60 functions): 56 of 60 agreed,
+under the bar of 57, and 3 functions the table called pure are effectful (`primitives/src/toast.rs:748` through a
+`crate::` path call, `primitives/src/date_picker/context.rs:126` and `primitives/src/message_scroller.rs:1028` through a
+field's reactive struct); that sample then shaped the fail-closed rule above and is diagnostic only. Second (seed
+20261128, 80 functions, 50 of them called pure, weighted to the hard cases): 0 of 50 overstated, 1 conservative
+disagreement (`SelectContext::multi`, `primitives/src/select/context.rs:157`, effectful by the reactive-self rule while it
+reads a plain field), and all 10 unknown functions decidable by hand: calls through an `impl Fn` parameter (3), a
+`.clone()` receiver of a std type behind a field or local (3), cascades from an unknown callee (3), and
+`Duration::is_zero` missing from the std allow-list (1). Those causes are the next resolution steps; the long-function
+count was confirmed exact by an independent span scan (22 of 22, none missed).
+
