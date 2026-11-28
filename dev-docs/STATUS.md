@@ -139,7 +139,9 @@ ports), its working form is [`js-interop.md`](./js-interop.md), and every item h
 8. The Lightbox's version 1 comes before any port in this step (owner 2026-11-28): row **535**'s fly-in on the modal
    Dialog, then row **543**'s version 1; the fly-in for the rest of the dialog family and every Lightbox feature beyond
    version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports. Row 456's rewrite of
-   `use_animated_open` keeps 535's fly-out working. The ports, as ordinary rows by yield (lines of JavaScript removed per hour, highest first; a row whose dependencies
+   `use_animated_open` keeps 535's fly-out working. Then row **544** (evaluate React Aria's scroll-driven sheet for the Drawer and the
+   other swipe and drag components, owner 2026-11-28), whose verdict is due before row 455 ports the Drawer's gestures
+   and row 464 the Carousel's, so code the method removes is deleted, not ported. The ports, as ordinary rows by yield (lines of JavaScript removed per hour, highest first; a row whose dependencies
    have not landed waits, and each row names them): **451** (3.SC, built 2026-11-12) and **454** (3.OB, built
    2026-11-12; five legacy scripts left the baseline, with 451 the volume gate's total fell from 508,767 to 482,329),
    then **452** (3.PL, 27/h), **453** (3.PV, 22/h), **455** (3.GS, 15/h), **456** (3.OV, 9/h), **457** (3.VS, 6/h),
