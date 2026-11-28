@@ -1,7 +1,7 @@
 ---
 id: 529
 title: "The CLI validates component names and never deletes outside the components root"
-status: "BACKLOG, filed 2026-11-19. Next batch, first of the new rows (a destructive bug); waits for the…"
+status: "BUILT in lane cli, batch of 2026-11-27; install smoke runs after row 530"
 size: "S: one type, its three entry points and…"
 area: tooling
 updated: 2026-11-19
@@ -20,7 +20,17 @@ resolved target must be a strict child of the components root.
 
 ## Status / trigger
 
-BACKLOG, filed 2026-11-19. Next batch, first of the new rows (a destructive bug); waits for the owner's go. Not started.
+BUILT in lane `cli` (batch of 2026-11-27). `cli/src/name.rs` holds `ComponentName` (`[a-z0-9_]+`) and the guards
+`remove_dir_within` / `remove_file_within`. Names are parsed at `Registry::find` (argv of `add`, `remove`, `update`, and
+dependency lookups), at `Registry::read` (every installable component's manifest `name`; the registry root's own name, for
+example `shadcn-dioxus`, is not a component name and is not checked), in `remove` for the whole list before the first
+deletion, and in `Lock::load` (component keys). Every `remove_dir_all` and `remove_file` on a component path
+(`add.rs` overwrite and `remove`, `update.rs` `--force` and file deletes) goes through the guard: a strict descendant of
+the components root by spelling and by the real location of its parent. Proof: unit tests in `name.rs`, the binary
+tests `cli/tests/hostile_names.rs` (`..`, `../../victim`, an absolute path, a hostile registry name with `--force`, a
+lock key; each an error, nothing deleted) and the recorded reproduction commands run against a scratch project. Open:
+`components_dir`, `--module-path` and `--global-assets-path` are the user's own roots and are not validated (the owner
+decides); the install smoke runs after row 530.
 
 ## Size
 

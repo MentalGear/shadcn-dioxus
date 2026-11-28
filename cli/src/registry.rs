@@ -12,6 +12,7 @@
 //!   * everything is synchronous (no tokio).
 
 use crate::manifest::Component;
+use crate::name::ComponentName;
 use anyhow::{bail, Context, Result};
 use clap::Args;
 use std::{
@@ -339,6 +340,14 @@ impl Registry {
             components.push(component);
         }
         components.retain(|c| c.members.is_empty());
+        for component in &components {
+            ComponentName::parse(&component.name).with_context(|| {
+                format!(
+                    "Invalid component manifest {}",
+                    component.path.join("component.json").display()
+                )
+            })?;
+        }
         components.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(Self {
             source,
@@ -349,6 +358,7 @@ impl Registry {
     }
 
     pub fn find(&self, name: &str) -> Result<&ResolvedComponent> {
+        ComponentName::parse(name)?;
         self.components
             .iter()
             .find(|c| c.name == name)

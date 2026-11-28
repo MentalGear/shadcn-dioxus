@@ -24,6 +24,7 @@ use crate::add::{
 };
 use crate::lock::{hash_bytes, read_tree, Lock};
 use crate::manifest::CargoDependency;
+use crate::name::{remove_dir_within, remove_file_within};
 use crate::project::Project;
 use crate::registry::{Registries, ResolvedComponent, Source};
 use anyhow::{bail, Context, Result};
@@ -237,7 +238,7 @@ pub fn update(
             let current = read_tree(&dest)?;
             if options.force {
                 if current != new_files {
-                    std::fs::remove_dir_all(&dest)?;
+                    remove_dir_within(&components_root, &dest)?;
                     let all: Vec<_> = new_files
                         .iter()
                         .map(|(r, b)| (r.clone(), b.clone()))
@@ -266,7 +267,7 @@ pub fn update(
                 if !file_plan.is_noop() {
                     write_files(&dest, &file_plan.writes)?;
                     for rel in &file_plan.deletes {
-                        let _ = std::fs::remove_file(dest.join(rel));
+                        remove_file_within(&components_root, &dest.join(rel))?;
                     }
                     let mut touched: Vec<&str> = file_plan
                         .writes

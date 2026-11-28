@@ -19,6 +19,7 @@
 
 use crate::lock::{read_tree, Lock};
 use crate::manifest::{CargoDependency, ComponentDependency};
+use crate::name::{remove_dir_within, ComponentName};
 use crate::project::Project;
 use crate::registry::{
     Registries, Registry, ResolvedComponent, Source, DEFAULT_REGISTRY_GIT_URL, REGISTRY_NAME,
@@ -202,6 +203,7 @@ pub fn ensure_components_module(components_dir: &Path) -> Result<bool> {
 
 /// Copy the files of a component. Returns false if it was skipped because it already exists.
 fn copy_component_files(
+    components_root: &Path,
     src: &Path,
     dest: &Path,
     exclude: &[String],
@@ -213,7 +215,7 @@ fn copy_component_files(
                 bail!("Destination directory '{}' already exists", dest.display())
             }
             ExistsBehavior::Return => return Ok(false),
-            ExistsBehavior::Overwrite => std::fs::remove_dir_all(dest)?,
+            ExistsBehavior::Overwrite => remove_dir_within(components_root, dest)?,
         }
     }
     let excluded: Vec<PathBuf> = exclude.iter().map(|e| src.join(e)).collect();
@@ -399,6 +401,7 @@ pub fn add(
 
     for Planned { component, mode } in &to_install {
         copy_component_files(
+            &components_root,
             &component.path,
             &components_root.join(&component.name),
             &component.exclude,
@@ -502,29 +505,33 @@ pub fn remove(
     module_path: Option<&Path>,
 ) -> Result<()> {
     let components_root = project.components_root(module_path);
-    let names: Vec<String> = if all {
+    // Every name is checked before the first deletion, so one bad name removes nothing.
+    let names: Vec<ComponentName> = if all {
         registries
             .get(source)?
             .components
             .iter()
-            .map(|c| c.name.clone())
-            .collect()
+            .map(|c| ComponentName::parse(&c.name))
+            .collect::<Result<_>>()?
     } else {
-        requested.to_vec()
+        requested
+            .iter()
+            .map(|name| ComponentName::parse(name))
+            .collect::<Result<_>>()?
     };
     let mod_rs = components_root.join("mod.rs");
     let mut lock = Lock::load(&components_root)?;
     for name in names {
-        lock.components.remove(&name);
-        let dir = components_root.join(&name);
+        let name = name.as_str();
+        lock.components.remove(name);
+        let dir = components_root.join(name);
         let existed = dir.exists();
         if existed {
-            std::fs::remove_dir_all(&dir)
-                .with_context(|| format!("Failed to remove {}", dir.display()))?;
+            remove_dir_within(&components_root, &dir)?;
         }
         let mut declared = false;
         if let Ok(content) = std::fs::read_to_string(&mod_rs) {
-            if let Some(updated) = without_mod_line(&content, &name) {
+            if let Some(updated) = without_mod_line(&content, name) {
                 std::fs::write(&mod_rs, updated)
                     .with_context(|| format!("Failed to write {}", mod_rs.display()))?;
                 declared = true;
