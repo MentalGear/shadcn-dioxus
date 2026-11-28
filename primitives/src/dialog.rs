@@ -79,6 +79,10 @@ use dioxus_attributes::attributes;
 
 use crate::{merge_attributes, use_animated_open, use_controlled, use_id_or, use_unique_id};
 
+pub use crate::dialog_flight::{
+    use_lightbox_source, DialogMedia, DialogMediaProps, LightboxSource,
+};
+
 /// Context for the [`DialogRoot`] component
 #[derive(Clone, Copy)]
 pub struct DialogCtx {
@@ -564,6 +568,10 @@ fn DialogContentModal(
     // (guarded against `InvalidStateError`), both from `lib.rs`.
     crate::use_dialog_close_sync(id, set_open);
     let open_state = crate::use_dialog_open_driver(id, open);
+    // The media inside the panel (`DialogMedia`) reads the same three-valued state to place its
+    // lightbox pose on the entering frame.
+    let entry_state = use_memo(open_state);
+    use_context_provider(|| crate::dialog_flight::DialogEntryState(entry_state));
     // Escape is the dialog's own `cancel`, routed through state by `use_dialog_close_sync`; the
     // layer only keeps the dialog's place in the dismiss core's Escape order, so a layer opened
     // inside it (a Select, a Popover) takes the first Escape and the dialog the second.

@@ -1,10 +1,10 @@
 ---
 id: 535
 title: "The dialog family gets a lightbox fly-in: the clicked item grows into the modal's media and shrinks back, proven on the photo wall"
-status: "BACKLOG, approved by the owner 2026-11-19 (\"yes\"). Not started. After port row 456 (the order of…"
+status: "BUILT 2026-11-28 on lane/lightbox-flyin for the modal Dialog (Lightbox v1, owner order 2026-11-28); awaits the batch merge. The rest of the dialog family stays open until after the Rust ports."
 size: "M (inferred): four S to M parts"
 area: primitives
-updated: 2026-11-19
+updated: 2026-11-28
 ---
 
 # Row 535: a lightbox fly-in from the clicked item
@@ -18,7 +18,51 @@ effect belong in the library at all?": "yes"). The one construction is below.
 
 ## Status / trigger
 
-BACKLOG, approved by the owner 2026-11-19 ("yes"). Not started. After port row 456 (the order of 2026-11-19, option A), which rewrites the exit path its close half builds on; waits for the owner's go.
+BUILT 2026-11-28 on `lane/lightbox-flyin`; awaits the batch merge. The owner approved the row 2026-11-19 ("yes"), ordered the
+Lightbox before the Rust ports 2026-11-28 ("also put the lightbox before starting new rust porting work") and scoped it to
+what the Lightbox component's version 1 (row 543) uses ("only lightbox v1 before the rust port, not the full version").
+
+**Built (the modal Dialog only).** `primitives/src/dialog_flight.rs`: `use_lightbox_source()` returns a `LightboxSource`
+(`Copy`); `source.attributes()` is spread on the clicked element (its `onmounted`, `data-dx-lightbox-source`,
+`data-dx-lightbox-flying`); `DialogMedia { source, .. }` wraps the media inside `DialogContent`. `DialogContentModal`
+provides its three-valued open state to the media (`dialog.rs`). On the entering frame the media reads the two rects with
+`MountedData::get_client_rect` and writes `--dx-lightbox-dx/-dy/-scale` and `data-dx-lightbox-pose`; a pose that would land
+after `data-open` is dropped (plain motion). A close re-reads the source rect: gone (zero size) clears the pose (plain
+exit), moved updates it. `preview/src/components/dialog/style.css`: the transition of `translate` and `scale` on
+`.dx-dialog-media` between the pose (`:not([data-open])`) and identity, under `prefers-reduced-motion: no-preference`;
+the pose offsets are divided by the panel's entering scale (`--dx-dialog-enter-scale`, new, 0.95) because the media is
+measured inside the scaled panel; the source item is hidden while the dialog is `[open]`. Themed `DialogMedia` and
+`use_lightbox_source` in `component.rs`; the demo `variants/lightbox`. Bridge bytes 0, JavaScript 0, no new gate. The public
+API gains exactly `dialog::{use_lightbox_source, LightboxSource, LightboxSource::attributes, DialogMedia, DialogMediaProps}`.
+The source reaches the dialog as `DialogMedia`'s `source` prop (not a prop of `DialogRoot`), so `DialogRoot` and the themed
+`Dialog` keep their props.
+
+**The close builds on today's exit path with no change to it.** The modal arm's `data-closed` is set by
+`use_dialog_open_driver` (`primitives/src/lib.rs:630`), whose exit wait is the animations on the dialog element itself; the
+media's transition has the panel's duration, and by the end of the exit the panel is at opacity 0, so nothing of the media
+is cut. `use_animated_open` (`lib.rs:898`) only holds the root `div` and is untouched. Row 456 keeps the flight if the
+dialog still publishes `data-entering`, `data-open` and `data-closed`.
+
+**Proven (release build, `playwright/dialog-lightbox.spec.ts`, 6 tests, 3 of 3 runs green):** open from the item by pointer
+and by keyboard (the media's first transition frame is within a quarter of the travel of the item, the last at rest, the
+distance never turns back, a transition runs, the item is hidden while the media is up); close back to it (the distance
+never grows, the last frame is at the item, the item shows again in the frame the media goes); a source removed while open
+(the media never comes within 85% of the travel of the stale rect, the pose is cleared); reduced motion (no translate, scale
+or transition of them in any frame); rapid open and close (the close mid-flight finds a running transition, the media never
+flies on away, one image in every frame, the media unmounts). Negative control (a scratch copy of the built site with
+`transition: none !important` on the media): the two open cases, the close case and the rapid case fail 3 of 3 runs. The
+removed-source and reduced-motion cases do not depend on the transition and pass in the control. Dialog, alert-dialog,
+dialog-non-modal, overlay-entry-motion, sheet, drawer (all drawer files), popover, popover-non-modal, overlay-engine,
+overlay-switch and popup-style-isolation specs pass on the same build (213 tests).
+
+**Open until after the Rust ports.** The rest of the dialog family (AlertDialog, Sheet, Drawer, the modal Popover) has no
+media registration. The photo wall cases (a source scrolled out of the window, the target rect clamped to the window,
+Enter on the focused cell) are row 543's lane. A source of another aspect fits inside the source rect (`min` of the two
+ratios) and does not morph its crop or its border radius. The panel's own fade runs while the media flies, so the media
+is partly transparent in flight and the item is hidden from the pose on (the entering frame). A window resize while the
+dialog is open leaves the close target at the rect measured at open (the source's own move is re-read). Firefox, Safari and
+the desktop webview are unrun (row 153); on desktop `get_client_rect` is an IPC call and the pose is dropped when it
+lands after `data-open`.
 
 **Ordering evidence.** The close half builds on the dialog's exit path (`use_animated_open`, `primitives/src/lib.rs:897`),
 which open [row 456](./456-port-3-ov-overlay-core-escape-dismiss-open-focus.md) rewrites (it owns the exit wait and

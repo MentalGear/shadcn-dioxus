@@ -1,0 +1,366 @@
+//! The lightbox fly-in of the modal dialog: the clicked item appears to grow into the dialog's media
+//! and shrinks back on close (backlog row 535).
+//!
+//! One construction, FLIP as a CSS transition on the media, driven by the open state the dialog
+//! already has (`data-entering`, `data-open`, `data-closed`):
+//!
+//! - The trigger registers its element with a [`LightboxSource`] (`use_lightbox_source`, spread
+//!   `source.attributes()` on the element) and the dialog's content wraps the media in a
+//!   [`DialogMedia`] that gets the same handle.
+//! - On the dialog's first rendered frame (`data-entering`) the media reads two rectangles with
+//!   `MountedData::get_client_rect`, the source's and its own, and writes the inverted pose as
+//!   `--dx-lightbox-dx`, `--dx-lightbox-dy` and `--dx-lightbox-scale` on itself, with a
+//!   `data-dx-lightbox-pose` marker. The stylesheet transitions `translate` and `scale` from that pose
+//!   to identity when `data-open` lands, and back to the pose when `data-closed` lands, so a close in
+//!   the middle of the entry reverses the flight. No bridge bytes and no JavaScript.
+//! - A close re-reads the source's rectangle: a source that is gone (a zero-size rectangle) clears the
+//!   pose, so the exit is the plain fade-and-scale and nothing flies to a stale place.
+//! - Without a registered source, a failed read, a pose that lands after `data-open`, reduced motion
+//!   (the stylesheet's rules sit under `prefers-reduced-motion: no-preference`) or the native arm
+//!   (no `<dialog>`, no page), no pose applies and the plain motion runs.
+//!
+//! The close hooks into the exit the dialog already has and adds nothing to it: the pose rides the
+//! `data-closed` state `use_dialog_open_driver` already sets, and its exit wait is the panel's own
+//! transition, which has the same duration.
+
+use dioxus::html::MountedData;
+use dioxus::prelude::*;
+use dioxus_attributes::attributes;
+use std::rc::Rc;
+
+use crate::merge_attributes;
+
+/// The element a dialog's media flies from and back to: a handle the trigger registers on its own
+/// element and passes to [`DialogMedia::source`].
+///
+/// Create it with [`use_lightbox_source`] in the component that renders the trigger and spread
+/// [`LightboxSource::attributes`] on the element that should appear to grow (the thumbnail, not
+/// the whole card). While the media is in flight or open, the element carries
+/// `data-dx-lightbox-flying`, which a stylesheet turns into `visibility: hidden` so one image is
+/// visible, not two.
+#[derive(Clone, Copy, PartialEq)]
+pub struct LightboxSource {
+    mounted: Signal<Option<Rc<MountedData>>>,
+    flying: Signal<bool>,
+}
+
+/// Creates the [`LightboxSource`] of one trigger element. A hook: call it unconditionally, once per
+/// render.
+pub fn use_lightbox_source() -> LightboxSource {
+    LightboxSource {
+        mounted: use_signal(|| None),
+        flying: use_signal(|| false),
+    }
+}
+
+impl LightboxSource {
+    /// The attributes that register an element as the source: its `onmounted` (the handle reads the
+    /// element's rectangle through it), `data-dx-lightbox-source` and, while the media is up,
+    /// `data-dx-lightbox-flying`.
+    pub fn attributes(&self) -> Vec<Attribute> {
+        let mut mounted = self.mounted;
+        attributes!(div {
+            onmounted: move |event: MountedEvent| mounted.set(Some(event.data())),
+            "data-dx-lightbox-source": "",
+            "data-dx-lightbox-flying": self.flying.cloned().then_some(""),
+        })
+    }
+}
+
+/// The dialog's open state for the media inside it, provided by the modal arm of `DialogContent`.
+#[cfg(not(feature = "native"))]
+#[derive(Clone, Copy)]
+pub(crate) struct DialogEntryState(pub(crate) Memo<crate::state_attrs::OpenState>);
+
+/// The inverted pose of the media: where the source sits relative to the media's own rendered place,
+/// kept with the media's rectangle so a close can recompute it from a fresh source rectangle.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Pose {
+    media_cx: f64,
+    media_cy: f64,
+    media_w: f64,
+    media_h: f64,
+    dx: f64,
+    dy: f64,
+    scale: f64,
+}
+
+impl Pose {
+    /// `media`: the media's rectangle on the dialog's first frame; `source`: the source's rectangle.
+    /// The scale fits the media inside the source (`min` of the two ratios), so a source with another
+    /// aspect never shows the media outside it.
+    fn new(media: [f64; 4], source: [f64; 4]) -> Self {
+        let [mx, my, mw, mh] = media;
+        let [sx, sy, sw, sh] = source;
+        let media_cx = mx + mw / 2.0;
+        let media_cy = my + mh / 2.0;
+        Pose {
+            media_cx,
+            media_cy,
+            media_w: mw,
+            media_h: mh,
+            dx: sx + sw / 2.0 - media_cx,
+            dy: sy + sh / 2.0 - media_cy,
+            scale: (sw / mw).min(sh / mh),
+        }
+    }
+
+    /// The same media, a new source rectangle.
+    fn with_source(self, source: [f64; 4]) -> Self {
+        Pose::new(
+            [
+                self.media_cx - self.media_w / 2.0,
+                self.media_cy - self.media_h / 2.0,
+                self.media_w,
+                self.media_h,
+            ],
+            source,
+        )
+    }
+
+    /// Whether the two poses differ by a visible amount.
+    fn differs(&self, other: &Pose) -> bool {
+        (self.dx - other.dx).abs() > 0.5
+            || (self.dy - other.dy).abs() > 0.5
+            || (self.scale - other.scale).abs() > 0.002
+    }
+
+    fn style(&self) -> String {
+        format!(
+            "--dx-lightbox-dx:{:.2}px;--dx-lightbox-dy:{:.2}px;--dx-lightbox-scale:{:.4}",
+            self.dx, self.dy, self.scale
+        )
+    }
+}
+
+/// `[x, y, width, height]` of an element's client rectangle, `None` for an element that is not laid
+/// out (a zero-size rectangle: a removed node, a `display: none` subtree) or a failed read.
+async fn read_rect(element: &MountedData) -> Option<[f64; 4]> {
+    let rect = element.get_client_rect().await.ok()?;
+    let r = [
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.width,
+        rect.size.height,
+    ];
+    (r[2] > 0.0 && r[3] > 0.0).then_some(r)
+}
+
+/// The props for the [`DialogMedia`] component
+#[derive(Props, Clone, PartialEq)]
+pub struct DialogMediaProps {
+    /// The element the media flies from on open and back to on close. Without one, or in a dialog
+    /// that is not a browser modal, the media is a plain wrapper and the dialog's own fade-and-scale
+    /// is the whole motion.
+    #[props(default)]
+    pub source: Option<LightboxSource>,
+    /// Additional attributes for the media wrapper.
+    #[props(extends = GlobalAttributes)]
+    pub attributes: Vec<Attribute>,
+    /// The media: typically one `img`.
+    pub children: Element,
+}
+
+/// # DialogMedia
+///
+/// Wraps the media inside a dialog's content (the image of a lightbox) so it appears to fly from
+/// the registered [`LightboxSource`] on open and back to it on close. It renders a `div` carrying
+/// `data-dx-lightbox-media`; the stylesheet (`dialog/style.css`) owns the transition.
+///
+/// Must be used inside [`DialogContent`](crate::dialog::DialogContent).
+///
+/// ## Example
+///
+/// ```rust
+/// use dioxus::prelude::*;
+/// use dioxus_primitives::dialog::{DialogContent, DialogMedia, DialogRoot, use_lightbox_source};
+///
+/// #[component]
+/// fn Demo() -> Element {
+///     let mut open = use_signal(|| false);
+///     let source = use_lightbox_source();
+///     rsx! {
+///         img {
+///             src: "thumb.png",
+///             onclick: move |_| open.set(true),
+///             ..source.attributes(),
+///         }
+///         DialogRoot {
+///             open: open(),
+///             on_open_change: move |v| open.set(v),
+///             DialogContent {
+///                 DialogMedia { source, img { src: "full.png" } }
+///             }
+///         }
+///     }
+/// }
+/// ```
+///
+/// ## Styling
+///
+/// This component is unstyled by default. Data attributes:
+/// - `data-dx-lightbox-media`: Always present.
+/// - `data-dx-lightbox-pose`: Present once the inverted pose is written (`--dx-lightbox-dx`,
+///   `--dx-lightbox-dy`, `--dx-lightbox-scale`).
+/// - `data-dx-lightbox-settled`: Present once the dialog has been open.
+#[component]
+pub fn DialogMedia(props: DialogMediaProps) -> Element {
+    let mut element = use_signal(|| None::<Rc<MountedData>>);
+    let pose = use_signal(|| None::<Pose>);
+    let mut settled = use_signal(|| false);
+    #[cfg(not(feature = "native"))]
+    {
+        let entry = use_hook(try_consume_context::<DialogEntryState>);
+        let source = props.source;
+        use_effect(move || {
+            let (Some(DialogEntryState(entry)), Some(source)) = (entry, source) else {
+                return;
+            };
+            use crate::state_attrs::OpenState;
+            match entry() {
+                OpenState::Entering => {
+                    if pose.peek().is_none() && !*settled.peek() {
+                        spawn(async move {
+                            place(entry, element, source, pose).await;
+                        });
+                    }
+                }
+                OpenState::Open => settled.set(true),
+                OpenState::Closed => {
+                    if pose.peek().is_some() {
+                        spawn(async move {
+                            refresh(source, pose).await;
+                        });
+                    }
+                }
+            }
+        });
+    }
+    // The source's image comes back with the media: the dialog unmounts its content after the exit.
+    use_drop({
+        let source = props.source;
+        move || {
+            if let Some(mut source) = source {
+                source.flying.set(false);
+            }
+        }
+    });
+
+    let current = pose();
+    let owned = attributes!(div {
+        onmounted: move |event: MountedEvent| element.set(Some(event.data())),
+        "data-dx-lightbox-media": "",
+        "data-dx-lightbox-pose": current.map(|_| ""),
+        "data-dx-lightbox-settled": settled().then_some(""),
+        style: current.map(|p| p.style()),
+    });
+    let merged = merge_attributes(vec![props.attributes, owned]);
+    rsx! {
+        div { ..merged, {props.children} }
+    }
+}
+
+/// How long the placement waits between two reads while the dialog is not rendered yet, and how
+/// often it tries: the dialog's `showModal()` runs in the effect after the render that saw `open`,
+/// and the entry state lasts two frames, so a later placement would land after `data-open`.
+#[cfg(not(feature = "native"))]
+const PLACE_RETRY: std::time::Duration = std::time::Duration::from_millis(6);
+#[cfg(not(feature = "native"))]
+const PLACE_TRIES: usize = 4;
+
+/// Reads the two rectangles on the entering frame and writes the pose, unless the dialog has moved
+/// on (a pose after `data-open` would pop in instead of flying).
+#[cfg(not(feature = "native"))]
+async fn place(
+    entry: Memo<crate::state_attrs::OpenState>,
+    element: Signal<Option<Rc<MountedData>>>,
+    mut source: LightboxSource,
+    mut pose: Signal<Option<Pose>>,
+) {
+    use crate::state_attrs::OpenState;
+    let (Some(media), Some(origin)) = (element.peek().clone(), source.mounted.peek().clone())
+    else {
+        return;
+    };
+    let mut media_rect = None;
+    for _ in 0..PLACE_TRIES {
+        if *entry.peek() != OpenState::Entering {
+            return;
+        }
+        media_rect = read_rect(&media).await;
+        if media_rect.is_some() {
+            break;
+        }
+        crate::sleep::sleep(PLACE_RETRY).await;
+    }
+    let (Some(media_rect), Some(source_rect)) = (media_rect, read_rect(&origin).await) else {
+        return;
+    };
+    if *entry.peek() != OpenState::Entering {
+        return;
+    }
+    pose.set(Some(Pose::new(media_rect, source_rect)));
+    source.flying.set(true);
+}
+
+/// On close: a source that is gone clears the pose (the plain exit), a source that moved updates it.
+#[cfg(not(feature = "native"))]
+async fn refresh(mut source: LightboxSource, mut pose: Signal<Option<Pose>>) {
+    let Some(origin) = source.mounted.peek().clone() else {
+        return;
+    };
+    let Some(current) = *pose.peek() else { return };
+    match read_rect(&origin).await {
+        None => {
+            pose.set(None);
+            source.flying.set(false);
+        }
+        Some(rect) => {
+            let next = current.with_source(rect);
+            if next.differs(&current) {
+                pose.set(Some(next));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pose_maps_the_media_onto_the_source() {
+        // A 400x300 media at (100, 50); a 100x75 source at (10, 20).
+        let pose = Pose::new([100.0, 50.0, 400.0, 300.0], [10.0, 20.0, 100.0, 75.0]);
+        assert_eq!(pose.scale, 0.25);
+        // Centres: media (300, 200), source (60, 57.5).
+        assert_eq!(pose.dx, -240.0);
+        assert_eq!(pose.dy, -142.5);
+    }
+
+    #[test]
+    fn pose_fits_inside_a_source_of_another_aspect() {
+        let pose = Pose::new([0.0, 0.0, 400.0, 200.0], [0.0, 0.0, 100.0, 100.0]);
+        assert_eq!(pose.scale, 0.25);
+    }
+
+    #[test]
+    fn a_moved_source_changes_only_the_translation() {
+        let pose = Pose::new([100.0, 50.0, 400.0, 300.0], [10.0, 20.0, 100.0, 75.0]);
+        let moved = pose.with_source([10.0, 70.0, 100.0, 75.0]);
+        assert_eq!(moved.scale, pose.scale);
+        assert_eq!(moved.dx, pose.dx);
+        assert_eq!(moved.dy, pose.dy + 50.0);
+        assert!(moved.differs(&pose));
+        assert!(!pose.differs(&pose.with_source([10.2, 20.2, 100.0, 75.0])));
+    }
+
+    #[test]
+    fn the_style_names_the_three_variables() {
+        let pose = Pose::new([0.0, 0.0, 200.0, 200.0], [0.0, 0.0, 100.0, 100.0]);
+        assert_eq!(
+            pose.style(),
+            "--dx-lightbox-dx:-50.00px;--dx-lightbox-dy:-50.00px;--dx-lightbox-scale:0.5000"
+        );
+    }
+}
