@@ -100,6 +100,7 @@ gates=(
   "check-public-api|scripts/check-public-api.sh"
   "check-fn-length|scripts/check-fn-length.sh"
   "check-duplicates|scripts/check-duplicates.sh"
+  "check-core-purity|scripts/check-core-purity.sh"
   "check-direction-keys|scripts/check-direction-keys.sh"
   "check-state-attributes|scripts/check-state-attributes.sh"
   "check-render-keys|scripts/check-render-keys.sh"

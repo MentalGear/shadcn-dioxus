@@ -21,7 +21,7 @@ pub struct BaseCalendarContext {
     pub(super) view_registrations: Signal<Vec<CalendarViewRegistration>>,
 
     /// Text direction, for the day grid's `ArrowLeft`/`ArrowRight` step --
-    /// see [`horizontal_day_step`]'s doc.
+    /// see `Direction::resolve_horizontal`.
     pub(super) direction: ReadSignal<Direction>,
 }
 
