@@ -22,12 +22,14 @@ allocation audit, TigerStyle, the built output and the code quality), made the r
 gate (`scripts/report-receipts.py`), and filed rows 529-543 (535, a lightbox fly-in for the
 dialog family, and 543, a Lightbox component built on it: their version 1 comes before the ports, 535 first, owner 2026-11-28) with the note
 [`research/repo-evaluation-2026-11-19.md`](./research/repo-evaluation-2026-11-19.md) and its evidence directory. Its work is
-on branch `claude/sleepy-archimedes-f3i7ze` and is **not merged to main**. Row **529** (the CLI deletes outside the
+on branch `claude/sleepy-archimedes-f3i7ze` and goes to main in one pull request (owner 2026-11-28: "pr merge"). Row **529** (the CLI deletes outside the
 components root) is proposed as the first of the new rows because it is a destructive bug; the owner set the order of the new rows on
 2026-11-19 (option A, in "Next" below), the owner gave the go for its first batch on
 2026-11-27 ("Ok"): rows 528, 529, 530, 532, 533's kernel items, 542's first lane and 523 (partly: non-modal floating and
-non-dialog edge panels still jump mid-entry, with row 456) are built and merged on this branch; row 517 follows, with the
-slide kept (owner 2026-11-28). The same session evaluated a functional core and a graph as the single source of truth
+non-dialog edge panels still jump mid-entry, with row 456) are built and merged on this branch; rows 517 (the chart tooltip on the
+Tooltip layer, the slide kept, owner 2026-11-28), 535 (the fly-in on the modal Dialog, for the Lightbox's version 1) and
+542's step 2 with both additions (the calendar outcome function, the core-purity gate, the duplicate count) followed.
+Next in the order: row 543 (the Lightbox's version 1), then row 544 (only with the owner's approval), then the ports. The same session evaluated a functional core and a graph as the single source of truth
 ([`research/functional-core-and-graph-ssot-2026-11-19.md`](./research/functional-core-and-graph-ssot-2026-11-19.md)); its
 steps 1 and 2 are row 542 (approved), and its step 3 (the code graph explorer reads the item table) is approved too, to be
 built after the table passes its proof (owner 2026-11-19: "ok"). On 2026-11-20 the owner held the batch ("Not yet") for an evaluation of the Vine

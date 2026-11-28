@@ -1,7 +1,7 @@
 ---
 id: 535
 title: "The dialog family gets a lightbox fly-in: the clicked item grows into the modal's media and shrinks back, proven on the photo wall"
-status: "BUILT 2026-11-28 for the modal Dialog (Lightbox v1, owner order 2026-11-28). The rest of the dialog family stays open until after the Rust ports."
+status: "BUILT 2026-11-28 for the modal Dialog, in the batch of 2026-11-27. The owner approved the row…"
 size: "M (inferred): four S to M parts"
 area: primitives
 updated: 2026-11-28

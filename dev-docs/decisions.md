@@ -201,4 +201,10 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   only with the owner's approval (owner 2026-11-28: "dont run this now, but backlog at the relevant place (probably
   before the rust port?)" and "require my approval before starting the 'native-scroll hack' evaluation, as it is rather
   expensive"). Its verdict is due before row 455 ports the Drawer's gestures.
+- The CSS budget of row 532 starts at the merged batch's measured values (owner 2026-11-28: "Yes, start from merged
+  values"): rows 523 and 528 changed the theme stylesheet after the budgets lane first measured, so the table is written
+  from the release suite's build of the merged tree.
+- The per-frame recorder in `playwright/chart-entry-animation.spec.ts` carries a `rest-ok` marker (owner 2026-11-28: "Add
+  the rest-ok marker"): it samples the chart's entry motion on every frame before page scripts run, which is the case the
+  at-rest gate's marker exists for; the chart specs' other eleven box reads use the at-rest helpers.
 

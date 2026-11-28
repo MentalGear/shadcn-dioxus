@@ -1,7 +1,7 @@
 ---
 id: 517
 title: "Chart tooltips are confined to the chart box and get pushed around in small charts: build them on the Tooltip's content layer with a point anchor"
-status: "BUILT 2026-11-28 on lane/chart-tooltip (awaiting the batch merge). The tooltip escapes the chart box by default on the Tooltip's content layer; `allow_escape_view_box: false` keeps the old in-box placement."
+status: "APPROVED 2026-11-14; BUILT 2026-11-28 on lane/chart-tooltip (see \"What was built\"). The tooltip…"
 size: "M (inferred)."
 area: primitives
 updated: 2026-11-28
