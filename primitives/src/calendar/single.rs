@@ -185,70 +185,53 @@ pub fn Calendar(props: CalendarProps) -> Element {
         div {
             dir: direction.as_str(),
             onkeydown: move |e| {
-                let Some(focused_date) = (base_ctx.focused_date)() else {
-                    return;
-                };
-                let mut set_focused_date = |new_date: Option<Date>| {
-                    if let Some(date) = new_date {
-                        let min_date = (base_ctx.view_date)().replace_day(1).expect("every month has a day 1");
-                        if date < min_date {
-                            let view_date = previous_month(min_date).unwrap_or(min_date);
-                            (base_ctx.set_view_date)(view_date);
-                        } else {
-                            let max_date = nth_month_next(min_date, base_ctx.visible_month_count())
-                                .unwrap_or(min_date);
-                            if date >= max_date {
-                                let view_date = next_month(min_date).unwrap_or(min_date);
-                                (base_ctx.set_view_date)(view_date);
-                            }
-                        }
-                    }
-                    match new_date {
-                        Some(date) => {
-                            if base_ctx.enabled_date_range.contains(date) {
-                                base_ctx.focused_date.set(new_date);
-                            }
-                        }
-                        None => base_ctx.focused_date.set(None),
-                    }
-                };
-                match e.key() {
-                    Key::ArrowLeft | Key::ArrowRight => {
-                        e.prevent_default();
-                        if let Some(step) = horizontal_day_step(&e.key(), direction) {
-                            let target = if step > 0 {
-                                focused_date.next_day()
-                            } else {
-                                focused_date.previous_day()
-                            };
-                            set_focused_date(target);
-                        }
-                    }
-                    Key::ArrowUp => {
-                        e.prevent_default();
-                        if e.modifiers().shift() {
-                            if let Some(date) = previous_month(focused_date) {
-                                set_focused_date(Some(date));
-                            }
-                        } else {
-                            set_focused_date(Some(focused_date.saturating_sub(7.days())));
-                        }
-                    }
-                    Key::ArrowDown => {
-                        e.prevent_default();
-                        if e.modifiers().shift() {
-                            if let Some(date) = next_month(focused_date) {
-                                set_focused_date(Some(date));
-                            }
-                        } else {
-                            set_focused_date(Some(focused_date.saturating_add(7.days())));
-                        }
-                    }
-                    _ => {}
+                let outcome = calendar_key_outcome(
+                    &e.key(),
+                    e.modifiers().shift(),
+                    key_grid(&base_ctx, direction),
+                    CalendarKind::Single,
+                );
+                if outcome.prevents_default() {
+                    e.prevent_default();
                 }
+                apply_key_outcome(&mut base_ctx, outcome);
             },
             ..merged,
             {props.children}
         }
+    }
+}
+
+/// The grid state a key press is decided against, read from the base context.
+pub(super) fn key_grid(base_ctx: &BaseCalendarContext, direction: Direction) -> KeyGrid {
+    KeyGrid {
+        focused: (base_ctx.focused_date)(),
+        view_date: (base_ctx.view_date)(),
+        visible_months: base_ctx.visible_month_count(),
+        enabled: base_ctx.enabled_date_range,
+        direction,
+    }
+}
+
+/// Applies the view and focus parts of an outcome to the base context and returns the date that took focus.
+pub(super) fn apply_key_outcome(
+    base_ctx: &mut BaseCalendarContext,
+    outcome: CalendarKeyOutcome,
+) -> Option<Date> {
+    match outcome {
+        CalendarKeyOutcome::MoveFocus { view_date, focus } => {
+            if let Some(view_date) = view_date {
+                (base_ctx.set_view_date)(view_date);
+            }
+            if let Some(date) = focus {
+                base_ctx.focused_date.set(Some(date));
+            }
+            focus
+        }
+        CalendarKeyOutcome::ClearFocus => {
+            base_ctx.focused_date.set(None);
+            None
+        }
+        _ => None,
     }
 }

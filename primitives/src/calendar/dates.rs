@@ -154,7 +154,7 @@ fn days_before(date: Date, weekday: Weekday) -> i64 {
 }
 
 pub(super) fn next_month(date: Date) -> Option<Date> {
-    let next_month = date.month().next();
+    let next_month = date.month().nth_next(1);
     let last_day = next_month.length(date.year());
     // Clamp the day to the length of the next month
     let current_day = date.day();
@@ -218,24 +218,6 @@ pub(super) fn nth_month_previous(date: Date, n: u8) -> Option<Date> {
             let max_day = nth_month.length(year);
             Date::from_calendar_date(year, nth_month, date.day().min(max_day)).ok()
         }
-    }
-}
-
-/// Resolve `ArrowLeft`/`ArrowRight` on the day grid to a `+1`/`-1` day step,
-/// honoring [`Direction`] the same way every other roving-focus consumer in
-/// this crate does (`Direction::resolve_horizontal`): the day "to the
-/// right" is always `+1` day in LTR and `-1` day in RTL, since a calendar's
-/// week row is itself a horizontal, direction-mirrored layout (the same
-/// spatial-arrow-key convention every Radix source uses for roving focus,
-/// Slider, and the menu family; no Radix/shadcn Calendar exists
-/// to cite directly, since shadcn's own Calendar wraps `react-day-picker`,
-/// not a Radix primitive). `ArrowUp`/`ArrowDown` (`±7 days`, a full week
-/// row) are never direction-dependent and stay outside this function,
-/// exactly like every other consumer's vertical arrows.
-pub(super) fn horizontal_day_step(key: &Key, direction: Direction) -> Option<i64> {
-    match direction.resolve_horizontal(key)? {
-        HorizontalNav::Next => Some(1),
-        HorizontalNav::Prev => Some(-1),
     }
 }
 
