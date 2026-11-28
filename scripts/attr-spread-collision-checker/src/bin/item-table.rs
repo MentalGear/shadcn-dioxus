@@ -27,8 +27,9 @@
 //! set is `unknown`. A name no crate function carries resolves through the allow-lists of std types, modules,
 //! methods and bare functions (`STD_*` below); a name in neither is unresolved.
 //!
-//! A `.clone()` call resolves as pure whatever its receiver: copying a value, handles included, is not the caller's
-//! effect. A `fn clone` of a reactive struct is itself `effectful` (a method of a reactive struct).
+//! A `.clone()` call follows its receiver's type: a type with a hand-written `impl Clone` takes that impl's verdict; a
+//! resolved type without one (derived, std, a reactive handle: copying a handle reads nothing) is pure; an untyped
+//! receiver is pure only when every hand-written `impl Clone` of the workspace is pure, else `unknown`.
 //!
 //! Reactive structs. A struct is reactive when any field names a reactive handle type (`Signal`, `Memo`,
 //! `CopyValue`, `Store`, `Resource`, `Task`, ..), or names a reactive struct of the same crate, transitively. A
@@ -1736,8 +1737,6 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
                 Res::Unresolved(format!("fn:{name}"))
             }
         }
-        // Cloning copies a value, handles included; reading or writing a signal is the effect, and its call is seen.
-        Site::Method { name, .. } if name == "clone" => Res::Ok,
         Site::Method { recv, name } => {
             let own = named_method(name);
             let typed: Option<BTreeSet<String>> = match recv {
@@ -1770,6 +1769,24 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
                 if std_method(name) {
                     return Res::Ok;
                 }
+            }
+            if name == "clone" {
+                // an untyped `.clone()` is pure only when every hand-written `impl Clone` of the workspace is
+                let all: Vec<usize> = ix
+                    .any_crate
+                    .get("clone")
+                    .map(|v| {
+                        v.iter()
+                            .copied()
+                            .filter(|&i| corpus.recs[i].has_self)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                return if all.is_empty() {
+                    Res::Ok
+                } else {
+                    Res::Cands(all, name.clone(), true)
+                };
             }
             if !own.is_empty() {
                 // the receiver's type is not known: a std method of that name is as possible as the crate's
@@ -2437,6 +2454,22 @@ mod tests { fn helper() {} }
         ] {
             assert_eq!(kind_of(&t, n), "unknown", "{n}");
         }
+    }
+
+    #[test]
+    fn clone_follows_its_receivers_type_and_an_untyped_one_the_workspace() {
+        let t = table_of(&[(
+            "src/lib.rs",
+            "struct E { n: u8 }\nimpl Clone for E { fn clone(&self) -> Self { spawn(async {}); E { n: self.n } } }\n#[derive(Clone)]\nstruct D { n: u8 }\nfn typed_derived(d: &D) -> D { d.clone() }\nfn typed_effectful(e: &E) -> E { e.clone() }\nfn untyped(xs: Vec<E>) -> usize { xs.iter().map(|e| e.clone()).count() }\n",
+        )]);
+        assert_eq!(kind_of(&t, "typed_derived"), "pure");
+        assert_eq!(kind_of(&t, "typed_effectful"), "effectful");
+        assert_eq!(kind_of(&t, "untyped"), "unknown");
+        let safe = table_of(&[(
+            "src/lib.rs",
+            "struct P { n: u8 }\nimpl Clone for P { fn clone(&self) -> Self { P { n: self.n } } }\nfn untyped(xs: Vec<P>) -> usize { xs.iter().map(|e| e.clone()).count() }\n",
+        )]);
+        assert_eq!(kind_of(&safe, "untyped"), "pure");
     }
 
     #[test]

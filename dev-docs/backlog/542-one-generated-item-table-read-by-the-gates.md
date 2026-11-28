@@ -1,7 +1,7 @@
 ---
 id: 542
 title: "One generated item table of the workspace, read by the gates; handler decisions as pure outcome functions"
-status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. First lane built 2026-11-27 (the item table and the long-function count): proof met, awaiting merge; purity then made fail-closed (UNKNOWN 6.85 %). Step 2, step 3 and gates 2-4 not started."
+status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. First lane built 2026-11-27 (the item table and the long-function count): proof met, awaiting merge; purity then made fail-closed (UNKNOWN 7.93 %, a missed target). Step 2, step 3 and gates 2-4 not started."
 size: "S-M for the table and the first gate; S…"
 area: tooling
 updated: 2026-11-27
@@ -60,19 +60,25 @@ the gate holds the three crates of row 533.
 three that overstated purity).** The table's pure column is no longer "no effect token found": a function is `pure` only
 when every call site of its body resolves to a pure function of the workspace or to an allow-listed std item, and any
 call the classifier cannot resolve (any path form, a method on a receiver of unknown type, a call through a closure,
-parameter or field, a macro outside `format!`/`vec!`/`assert!`/`matches!`/`json!`-style data macros) makes it `unknown`.
-Receivers narrow through `self`, `self.a.b`, typed parameters and locals bound to a constructor, struct literal or std
-value; a struct is reactive when any field names a reactive handle or a reactive struct of the crate, a `Callback` field
-alone does not count (calling it is the effect and is seen where it happens). The classifier's module doc states the rules.
-Measured on this tree: the three verified overstatements are `effectful`; zero overstatements on the fixture's 77 hand
-verdicts (61 agree, the 16 others are `unknown`) and on the verifier's 60 (56 agree, 3 `unknown` where the hand read says
-pure, 1 `unknown` where it says effectful); long-function counts unchanged (primitives 17, cli 5); a run takes 1.7 s;
-UNKNOWN is 272 of 3,972 functions (6.85 %; 5.5 % without the checker's own `syn`-API member), over the 2 % target and under
-the 10 % kill line. What stays unresolved: a method whose name a std type and a crate type share, called on a receiver the
-syntax does not type (`is_empty`, `get`, `take`, `skip`: unknown rather than a guess), a call through a closure parameter,
-`attributes!` and other `rsx`-syntax macros, and external-crate calls (`dioxus::launch`, `syn`'s accessors) outside the
-allow-lists; closing these needs type inference, which the row rules out, so the gate that reads the column treats
-`unknown` as not pure. The fixture test now asserts no disagreement other than `unknown`, and 75 % agreement.
+parameter or field, a macro outside the allow-listed data and format macros) makes it `unknown`. Receivers narrow through
+`self`, `self.a.b`, typed parameters and locals bound to a constructor, struct literal or std value; a struct is reactive
+when any field names a reactive handle or a reactive struct of the crate, a `Callback` field alone does not count (calling
+it is the effect and is seen where it happens). `.clone()` follows its receiver's type: a hand-written `impl Clone` takes
+its own verdict, a derived, std or handle clone is pure, and an untyped `.clone()` is pure only when every hand-written
+`impl Clone` of the workspace is pure. The classifier's module doc states the rules. Measured on this tree: the three
+verified overstatements are `effectful`; zero overstatements on the fixture's 77 hand verdicts (60 agree, the others are
+`unknown`) and on the verifier's 60 (56 agree); long-function counts unchanged (primitives 17, cli 5); a run takes under
+2 s.
+
+**Missed target (c).** UNKNOWN is 315 of 3,972 functions (7.93 %) against the 2 % target (kill line 10 %); primitives is
+9.94 %, cli 15.46 %. Causes by count (before the `.clone()` rule, 272 in all): 94 mixed callee sets, mostly a method name
+that a std type and a crate type share on an untyped receiver (`is_empty` 14, `get` 12, `active` 9, `window`, `size`,
+`next`, `take`, `skip`), plus contagion through UNKNOWN callees; 27 calls through a closure or function-pointer parameter;
+25 external-crate methods outside the allow-lists (`syn` accessors, `into_format`); 16 external paths (`dioxus::launch`,
+`syn::parse`); 8 macros outside the allow-list (`attributes!`); the untyped `.clone()` rule adds 43. Closing them needs
+type inference for receivers, which the row rules out. The planned purity gate (gate 2) applies only to declared core
+modules, where an UNKNOWN function must be resolved (split, or its callee typed) before the module can be declared. The
+fixture test asserts no disagreement other than `unknown`, and 75 % agreement.
 
 
 
