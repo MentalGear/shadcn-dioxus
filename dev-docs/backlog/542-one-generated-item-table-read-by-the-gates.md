@@ -199,3 +199,14 @@ reads a plain field), and all 10 unknown functions decidable by hand: calls thro
 `Duration::is_zero` missing from the std allow-list (1). Those causes are the next resolution steps; the long-function
 count was confirmed exact by an independent span scan (22 of 22, none missed).
 
+**Addition 2 built (2026-11-28).** `scripts/attr-spread-collision-checker/src/bin/dupes.rs` (a `proc_macro2` token
+lexer, the maximal-run method of the 2026-11-20 measurement, exact mode, 80 tokens: at 120 tokens primitives has only
+10 cross-file pairs, too few for the 20-pair read) and `scripts/check-duplicates.sh`, a shrink-only count of cross-file
+pairs per crate through `scripts/lib/ratchet.py` (column `dup_pairs`; baseline primitives 26, cli and decision-kernel 0),
+with `--report`. It reports the calendar key handlers and the context menu and dropdown menu layer block; Tooltip and
+HoverCard have no copy left after row 528. A blind independent read of the same 20 pairs (seed 542) found 18 real copies
+(16 with two borderline pairs demoted) against the bar of 15, by the rule that a props block counts when it mirrors or
+forwards another component's props and is an idiom when it only shares generic fields. The binary runs in about 0.4 s.
+Residue: a window made only of generic fields (`attributes`, `children`, `disabled`, `dir`) still counts; the sample is
+not 20 independent cases (the calendar pair accounts for four).
+
