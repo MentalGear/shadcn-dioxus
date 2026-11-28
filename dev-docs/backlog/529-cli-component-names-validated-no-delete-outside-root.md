@@ -1,7 +1,7 @@
 ---
 id: 529
 title: "The CLI validates component names and never deletes outside the components root"
-status: "BUILT in lane cli, batch of 2026-11-27; install smoke runs after row 530"
+status: "BUILT in lane cli (batch of 2026-11-27). cli/src/name.rs holds ComponentName ([a-z0-9_]+) and the\u2026"
 size: "S: one type, its three entry points and…"
 area: tooling
 updated: 2026-11-19
