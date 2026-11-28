@@ -1,7 +1,7 @@
 ---
 id: 542
 title: "One generated item table of the workspace, read by the gates; handler decisions as pure outcome functions"
-status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. First lane built 2026-11-27 (the item table and the long-function count): proof met, awaiting merge. Step 2, step 3 and gates 2-4 not started."
+status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. First lane built 2026-11-27 (the item table and the long-function count): proof met, awaiting merge; purity then made fail-closed (UNKNOWN 6.85 %). Step 2, step 3 and gates 2-4 not started."
 size: "S-M for the table and the first gate; S…"
 area: tooling
 updated: 2026-11-27
@@ -55,6 +55,24 @@ name is not a call of a crate function; a struct counts as reactive by its own f
 `Debug` or `Display` method is not effectful for its receiver; structs and generics are scoped per crate), so the 60 are
 no longer an independent sample. The table also counts preview (15) and the checker's own member (4) over 70 lines;
 the gate holds the three crates of row 533.
+
+**Purity fails closed (2026-11-27, after an independent verification of 60 fresh functions found 56 in agreement and
+three that overstated purity).** The table's pure column is no longer "no effect token found": a function is `pure` only
+when every call site of its body resolves to a pure function of the workspace or to an allow-listed std item, and any
+call the classifier cannot resolve (any path form, a method on a receiver of unknown type, a call through a closure,
+parameter or field, a macro outside `format!`/`vec!`/`assert!`/`matches!`/`json!`-style data macros) makes it `unknown`.
+Receivers narrow through `self`, `self.a.b`, typed parameters and locals bound to a constructor, struct literal or std
+value; a struct is reactive when any field names a reactive handle or a reactive struct of the crate, a `Callback` field
+alone does not count (calling it is the effect and is seen where it happens). The classifier's module doc states the rules.
+Measured on this tree: the three verified overstatements are `effectful`; zero overstatements on the fixture's 77 hand
+verdicts (61 agree, the 16 others are `unknown`) and on the verifier's 60 (56 agree, 3 `unknown` where the hand read says
+pure, 1 `unknown` where it says effectful); long-function counts unchanged (primitives 17, cli 5); a run takes 1.7 s;
+UNKNOWN is 272 of 3,972 functions (6.85 %; 5.5 % without the checker's own `syn`-API member), over the 2 % target and under
+the 10 % kill line. What stays unresolved: a method whose name a std type and a crate type share, called on a receiver the
+syntax does not type (`is_empty`, `get`, `take`, `skip`: unknown rather than a guess), a call through a closure parameter,
+`attributes!` and other `rsx`-syntax macros, and external-crate calls (`dioxus::launch`, `syn`'s accessors) outside the
+allow-lists; closing these needs type inference, which the row rules out, so the gate that reads the column treats
+`unknown` as not pure. The fixture test now asserts no disagreement other than `unknown`, and 75 % agreement.
 
 
 
