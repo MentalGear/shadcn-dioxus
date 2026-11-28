@@ -31,7 +31,7 @@ use std::rc::Rc;
 use crate::merge_attributes;
 
 /// The element a dialog's media flies from and back to: a handle the trigger registers on its own
-/// element and passes to [`DialogMedia::source`].
+/// element and passes to [`DialogMediaProps::source`].
 ///
 /// Create it with [`use_lightbox_source`] in the component that renders the trigger and spread
 /// [`LightboxSource::attributes`] on the element that should appear to grow (the thumbnail, not
@@ -74,6 +74,7 @@ pub(crate) struct DialogEntryState(pub(crate) Memo<crate::state_attrs::OpenState
 
 /// The inverted pose of the media: where the source sits relative to the media's own rendered place,
 /// kept with the media's rectangle so a close can recompute it from a fresh source rectangle.
+#[cfg(not(feature = "native"))]
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Pose {
     media_cx: f64,
@@ -85,6 +86,7 @@ struct Pose {
     scale: f64,
 }
 
+#[cfg(not(feature = "native"))]
 impl Pose {
     /// `media`: the media's rectangle on the dialog's first frame; `source`: the source's rectangle.
     /// The scale fits the media inside the source (`min` of the two ratios), so a source with another
@@ -133,6 +135,7 @@ impl Pose {
     }
 }
 
+#[cfg(not(feature = "native"))]
 /// `[x, y, width, height]` of an element's client rectangle, `None` for an element that is not laid
 /// out (a zero-size rectangle: a removed node, a `display: none` subtree) or a failed read.
 async fn read_rect(element: &MountedData) -> Option<[f64; 4]> {
@@ -206,36 +209,7 @@ pub struct DialogMediaProps {
 #[component]
 pub fn DialogMedia(props: DialogMediaProps) -> Element {
     let mut element = use_signal(|| None::<Rc<MountedData>>);
-    let pose = use_signal(|| None::<Pose>);
-    let mut settled = use_signal(|| false);
-    #[cfg(not(feature = "native"))]
-    {
-        let entry = use_hook(try_consume_context::<DialogEntryState>);
-        let source = props.source;
-        use_effect(move || {
-            let (Some(DialogEntryState(entry)), Some(source)) = (entry, source) else {
-                return;
-            };
-            use crate::state_attrs::OpenState;
-            match entry() {
-                OpenState::Entering => {
-                    if pose.peek().is_none() && !*settled.peek() {
-                        spawn(async move {
-                            place(entry, element, source, pose).await;
-                        });
-                    }
-                }
-                OpenState::Open => settled.set(true),
-                OpenState::Closed => {
-                    if pose.peek().is_some() {
-                        spawn(async move {
-                            refresh(source, pose).await;
-                        });
-                    }
-                }
-            }
-        });
-    }
+    let (pose_style, posed, settled) = use_flight(props.source, element);
     // The source's image comes back with the media: the dialog unmounts its content after the exit.
     use_drop({
         let source = props.source;
@@ -246,18 +220,64 @@ pub fn DialogMedia(props: DialogMediaProps) -> Element {
         }
     });
 
-    let current = pose();
     let owned = attributes!(div {
         onmounted: move |event: MountedEvent| element.set(Some(event.data())),
         "data-dx-lightbox-media": "",
-        "data-dx-lightbox-pose": current.map(|_| ""),
-        "data-dx-lightbox-settled": settled().then_some(""),
-        style: current.map(|p| p.style()),
+        "data-dx-lightbox-pose": posed.then_some(""),
+        "data-dx-lightbox-settled": settled.then_some(""),
+        style: pose_style,
     });
     let merged = merge_attributes(vec![props.attributes, owned]);
     rsx! {
         div { ..merged, {props.children} }
     }
+}
+
+/// The media's flight state: the pose style, whether a pose is written, whether the dialog has been
+/// open. The native arm has no page and no rectangles, so it never flies.
+#[cfg(feature = "native")]
+fn use_flight(
+    _source: Option<LightboxSource>,
+    _element: Signal<Option<Rc<MountedData>>>,
+) -> (Option<String>, bool, bool) {
+    (None, false, false)
+}
+
+/// The media's flight state: the pose style, whether a pose is written, whether the dialog has been
+/// open. The effect places the pose on the entering frame and refreshes it on close.
+#[cfg(not(feature = "native"))]
+fn use_flight(
+    source: Option<LightboxSource>,
+    element: Signal<Option<Rc<MountedData>>>,
+) -> (Option<String>, bool, bool) {
+    use crate::state_attrs::OpenState;
+    let pose = use_signal(|| None::<Pose>);
+    let mut settled = use_signal(|| false);
+    let entry = use_hook(try_consume_context::<DialogEntryState>);
+    use_effect(move || {
+        let (Some(DialogEntryState(entry)), Some(source)) = (entry, source) else {
+            return;
+        };
+        match entry() {
+            OpenState::Entering => {
+                if pose.peek().is_none() && !*settled.peek() {
+                    spawn(async move {
+                        place(entry, element, source, pose).await;
+                    });
+                }
+            }
+            OpenState::Open => settled.set(true),
+            OpenState::Closed => {
+                if pose.peek().is_some() {
+                    spawn(async move {
+                        refresh(source, pose).await;
+                    });
+                }
+            }
+        }
+    });
+    let current = pose();
+    (current.map(|p| p.style()), current.is_some(), settled())
 }
 
 /// How long the placement waits between two reads while the dialog is not rendered yet, and how
@@ -324,7 +344,7 @@ async fn refresh(mut source: LightboxSource, mut pose: Signal<Option<Pose>>) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "native")))]
 mod tests {
     use super::*;
 

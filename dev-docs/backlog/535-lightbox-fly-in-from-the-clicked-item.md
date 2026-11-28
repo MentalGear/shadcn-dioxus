@@ -37,6 +37,8 @@ API gains exactly `dialog::{use_lightbox_source, LightboxSource, LightboxSource:
 The source reaches the dialog as `DialogMedia`'s `source` prop (not a prop of `DialogRoot`), so `DialogRoot` and the themed
 `Dialog` keep their props.
 
+The native arm compiles the file without the browser-only items (`Pose`, `read_rect`, `place`, `refresh`, `use_flight` are `#[cfg(not(feature = "native"))]`), the rustdoc links the props field `DialogMediaProps::source`, and the demo builds the thumbnail's attributes with `merge_attributes`.
+
 **The close builds on today's exit path with no change to it.** The modal arm's `data-closed` is set by
 `use_dialog_open_driver` (`primitives/src/lib.rs:630`), whose exit wait is the animations on the dialog element itself; the
 media's transition has the panel's duration, and by the end of the exit the panel is at opacity 0, so nothing of the media
