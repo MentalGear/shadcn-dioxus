@@ -78,6 +78,35 @@ sections 3 to 5. That note orders the work as four steps (table, gates, shell ru
 the note's steps 1 and 3, its step 2 (the gates) is the gate half taken over from rows 533 and 537 above, and step 3 here is
 the note's step 4.
 
+## Two additions, approved 2026-11-27
+
+From [the 2026-11-20 evaluation](../research/vine-egraphs-sea-of-nodes-on-row-542-2026-11-20.md), section 5; the owner
+approved filing them in this row on 2026-11-27 ("Ok"). Nothing of either is built.
+
+1. **Outcome functions live in declared core modules (with step 2, no new code).** Each pure outcome function step 2
+   extracts goes into a module listed in gate 2's core TSV, so gate 2 holds it to the census rule: no reactive type, no
+   runtime call. That is the "no handle, no effect" idea of Vine made checkable with what this row already builds.
+   - **Trigger:** the first step-2 lane (the calendar handlers).
+   - **First step:** the calendar decision goes to a core module beside `horizontal_day_step`, and gate 2 lists it.
+   - **Proof:** gate 2 turns red on a fixture that adds a `Signal` read to that module.
+   - **Kill:** if more than a quarter of the step-2 functions need an exception in the TSV, the rule is wrong for this
+     code; keep the count only.
+2. **A shrink-only count of cross-file duplicates, read from the same run (after the table passes its proof).** The
+   checker hashes token windows of the bodies it already parses (exact mode, 120 tokens, the method of the evaluation's
+   section 2) and a gate holds the number of cross-file pairs shrink-only through `scripts/lib/ratchet.py`, beside gates
+   1-4.
+   - **Trigger:** met by the measurement: 9 exact cross-file pairs, among them the menu-layer block and the calendar
+     key handlers.
+   - **First step:** one lane, size S.
+   - **Proof:** it reports the three named pairs (the calendar key handlers, the menu-layer block of
+     `dropdown_menu.rs` and `context_menu.rs`, Tooltip and HoverCard); a hand read of 20 reported pairs finds at least
+     15 real copies; it adds under 1 s to the table's run.
+   - **Kill:** fewer than 15 of 20 real, or the count is blocked by `rsx!` boilerplate twice in a month; then it stays a
+     report.
+
+**Residue of the additions.** Purity through trait calls stays UNKNOWN; choosing the shared abstraction for a found
+duplicate stays a design call; typed questions stay with SCIP and clippy (step 3).
+
 ## Step 3, approved: the code graph explorer reads the table
 
 Approved by the owner 2026-11-19 ("ok"), on the condition that it is built after the item table passes its first-lane
