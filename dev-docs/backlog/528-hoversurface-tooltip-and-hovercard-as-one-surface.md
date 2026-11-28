@@ -1,10 +1,10 @@
 ---
 id: 528
 title: "HoverSurface: Tooltip and HoverCard as one root, trigger and content, configured by one struct"
-status: "APPROVED 2026-11-14 (owner: \"I approve your recommendation for generalizing the components and…"
+status: "BUILT 2026-11-27 on lane/overlays; awaits the batch merge. The owner's go: \"Ok\" to the batch of…"
 size: "M: one new module…"
 area: overlays
-updated: 2026-11-18
+updated: 2026-11-27
 ---
 
 # Row 528: HoverSurface, Tooltip and HoverCard as one surface
@@ -24,9 +24,27 @@ anchor) follows it and builds on the content half.
 
 ## Status / trigger
 
+BUILT 2026-11-27 on `lane/overlays`; awaits the batch merge. The owner's go: "Ok" to the batch of 2026-11-27.
 APPROVED 2026-11-14 (owner: "I approve your recommendation for generalizing the components and tooltip as well").
-Not started. Waits for the owner's go: the owner stopped the run at the end of phase 0 (2026-11-14, "you can finish
-phase 0, then wait and report").
+
+What exists: `primitives/src/hover_surface.rs` (private module, registered in `lib.rs`) holds `HoverSurface`,
+`HoverSurfaceTrigger` and `HoverSurfaceContent`, configured by a `HoverSurfaceConfig` (`TOOLTIP`, `HOVER_CARD`): the
+engine kind, the gap, when the trigger carries `aria-describedby` (always for a tooltip, while open for a hover card),
+the trigger's `role` and generated `id`, whether a press closes (and keyboard-only focus opens), whether any scroll
+closes, and whose attribute wins a clash on the trigger (`caller_wins`: the caller's for a tooltip, the surface's own
+for a hover card, row 93). `tooltip.rs` and `hover_card.rs` forward their props to it and hold no root, trigger or
+content logic; their public props are unchanged. One SSR unit test per component pins the trigger's `tabindex`
+precedence. The Tooltip trigger allocates no unique id of its own (only the HoverCard's did before), and the Tooltip
+content takes its id from the root's id, so the trigger's `aria-describedby` and the content's `id` agree on the
+server render too.
+
+Proof (2026-11-27): `cargo test -p dioxus-primitives --lib` 1169 passed, 0 failed, 1 ignored (the two precedence tests
+included); `scripts/check-public-api.sh` OK, snapshot unchanged (4149 items); clippy `-D warnings` clean on the default
+and the `native` arms; `scripts/registry-install-smoke.sh --only tooltip,hover_card` OK, 2/2 components (host target;
+the wasm32 target cannot resolve `core` in the smoke's scratch directory, a toolchain lookup outside this row); on a
+release build `tooltip` (17), `hover-card` (12), `hover-card-force-mount` (5), `dismiss-parity` (61),
+`anchored-close-clip` (12) and `oracle/tier2-html/top-layer` (95 passed, 8 skipped by their own conditions) all pass.
+No spec or snapshot reads a generated tooltip id.
 
 ## Size
 
