@@ -28,6 +28,10 @@ that row's proof.
 
 Row [543](./543-lightbox-component-slider-in-a-modal.md) (the Lightbox component) is this row's first consumer, and the photo wall proof is shared: row 543 owns the photo wall change (`photo_wall/mod.rs`, `virtual-grid-photo-wall.spec.ts`) because the Lightbox replaces its dialog, so this row's lane ends at the capability and its photo wall specs are written in 543's lane.
 
+Before the ports this row builds the fly-in on the modal Dialog only, the part the Lightbox's version 1 (row 543)
+uses; the rest of the dialog family comes after the ports (owner 2026-11-28: "only lightbox v1 before the rust port,
+not the full version").
+
 ## Size
 
 M (inferred): four S to M parts

@@ -20,7 +20,7 @@ says what to build, which files, its proof and its size. The rules are [`../CLAU
 Session `session_01MsL6RDL4Y2Pxs9N6sNdZF1` (2026-11-19) ran the repository evaluation (the code-analyser tool, the
 allocation audit, TigerStyle, the built output and the code quality), made the receipt rule standing with its checker and
 gate (`scripts/report-receipts.py`), and filed rows 529-543 (535, a lightbox fly-in for the
-dialog family, and 543, a Lightbox component built on it, come before the ports, 535 first (owner 2026-11-28)) with the note
+dialog family, and 543, a Lightbox component built on it: their version 1 comes before the ports, 535 first, owner 2026-11-28) with the note
 [`research/repo-evaluation-2026-11-19.md`](./research/repo-evaluation-2026-11-19.md) and its evidence directory. Its work is
 on branch `claude/sleepy-archimedes-f3i7ze` and is **not merged to main**. Row **529** (the CLI deletes outside the
 components root) is proposed as the first of the new rows because it is a destructive bug; the owner set the order of the new rows on
@@ -136,7 +136,10 @@ ports), its working form is [`js-interop.md`](./js-interop.md), and every item h
    section 2.2: "the watchdog belongs to the gate, not to the executor"). Item 0.5 (row 450) waits for a desktop
    machine. Item 0.7 (row 447) leaves its consumers to row **515**. Row 448's `prevent` witness waits for an rsx
    `onbeforeinput` on Dioxus 0.8 (row **525**).
-8. Rows **535** (the lightbox fly-in) and **543** (the Lightbox component, after 535) come before any port in this step (owner 2026-11-28), and row 456's rewrite of `use_animated_open` keeps 535's fly-out working. The ports, as ordinary rows by yield (lines of JavaScript removed per hour, highest first; a row whose dependencies
+8. The Lightbox's version 1 comes before any port in this step (owner 2026-11-28): row **535**'s fly-in on the modal
+   Dialog, then row **543**'s version 1; the fly-in for the rest of the dialog family and every Lightbox feature beyond
+   version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports. Row 456's rewrite of
+   `use_animated_open` keeps 535's fly-out working. The ports, as ordinary rows by yield (lines of JavaScript removed per hour, highest first; a row whose dependencies
    have not landed waits, and each row names them): **451** (3.SC, built 2026-11-12) and **454** (3.OB, built
    2026-11-12; five legacy scripts left the baseline, with 451 the volume gate's total fell from 508,767 to 482,329),
    then **452** (3.PL, 27/h), **453** (3.PV, 22/h), **455** (3.GS, 15/h), **456** (3.OV, 9/h), **457** (3.VS, 6/h),

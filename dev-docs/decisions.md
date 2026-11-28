@@ -191,3 +191,9 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   starting new rust porting work"). Row 535's close half builds on today's `use_animated_open` exit path without rewriting
   it, and row [456](./backlog/456-port-3-ov-overlay-core-escape-dismiss-open-focus.md) keeps the fly-out working when it
   rewrites that function (the 2026-11-19 order of these two rows, after 456, is superseded). 2026-11-28 (rows [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md) and [543](./backlog/543-lightbox-component-slider-in-a-modal.md)).
+- Only the Lightbox's version 1 comes before the port (owner 2026-11-28: "only lightbox v1 before the rust port, not the
+  full version"): row [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md)'s fly-in on the modal Dialog, which
+  version 1 uses, then row [543](./backlog/543-lightbox-component-slider-in-a-modal.md)'s version 1. The fly-in for the
+  rest of the dialog family and the features beyond version 1 (zoom, a thumbnail strip, video, deep links,
+  swipe-to-dismiss) come after the ports.
+

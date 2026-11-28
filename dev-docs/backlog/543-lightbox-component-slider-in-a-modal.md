@@ -23,6 +23,10 @@ non-goals ("ok").
 
 BACKLOG, approved by the owner 2026-11-21: "ok". Not started. It follows row 535 (the fly-in capability) and comes before the ports (owner 2026-11-28).
 
+Before the ports this row builds version 1 only (owner 2026-11-28: "only lightbox v1 before the rust port, not the
+full version"); the non-goals of version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after
+the ports, each as its own row when the owner asks for it.
+
 ## Size
 
 M (estimate): the generic composition (S to M), the photo wall and demo change (S), specs for the gesture, focus and
