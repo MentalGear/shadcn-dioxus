@@ -10,6 +10,7 @@ mod add;
 mod init;
 mod lock;
 mod manifest;
+mod name;
 mod new;
 mod project;
 mod registry;

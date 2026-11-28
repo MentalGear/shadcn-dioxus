@@ -19,6 +19,7 @@
 
 use crate::lock::{read_tree, Lock};
 use crate::manifest::{CargoDependency, ComponentDependency};
+use crate::name::{remove_dir_within, ComponentName};
 use crate::project::Project;
 use crate::registry::{
     Registries, Registry, ResolvedComponent, Source, DEFAULT_REGISTRY_GIT_URL, REGISTRY_NAME,
@@ -200,25 +201,52 @@ pub fn ensure_components_module(components_dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// Copy the files of a component. Returns false if it was skipped because it already exists.
-fn copy_component_files(
-    src: &Path,
-    dest: &Path,
-    exclude: &[String],
-    behavior: ExistsBehavior,
-) -> Result<bool> {
-    if dest.exists() {
-        match behavior {
-            ExistsBehavior::Error => {
-                bail!("Destination directory '{}' already exists", dest.display())
+/// The staging area of one `add`: `<components root>/.shadcn-dioxus-staging`. It lives under the
+/// components root, so a rename into place stays on one filesystem (a rename across filesystems is a
+/// copy and is not atomic, which `std::env::temp_dir` may be). Dropping it, on every exit path, deletes
+/// the staging directory (the staged copies and the replaced old directories) and removes the
+/// components directories this run created if they are still empty.
+struct Staging {
+    root: PathBuf,
+    dir: PathBuf,
+    created: Vec<PathBuf>,
+}
+
+const STAGING_DIR: &str = ".shadcn-dioxus-staging";
+
+impl Staging {
+    fn create(root: &Path) -> Result<Self> {
+        let mut created = Vec::new();
+        let mut missing = root;
+        while !missing.exists() {
+            created.push(missing.to_path_buf());
+            match missing.parent() {
+                Some(parent) => missing = parent,
+                None => break,
             }
-            ExistsBehavior::Return => return Ok(false),
-            ExistsBehavior::Overwrite => std::fs::remove_dir_all(dest)?,
+        }
+        let dir = root.join(STAGING_DIR);
+        let staging = Self {
+            root: root.to_path_buf(),
+            dir,
+            created,
+        };
+        if staging.dir.exists() {
+            remove_dir_within(root, &staging.dir)?;
+        }
+        std::fs::create_dir_all(&staging.dir)
+            .with_context(|| format!("Failed to create {}", staging.dir.display()))?;
+        Ok(staging)
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        let _ = remove_dir_within(&self.root, &self.dir);
+        for dir in &self.created {
+            let _ = std::fs::remove_dir(dir);
         }
     }
-    let excluded: Vec<PathBuf> = exclude.iter().map(|e| src.join(e)).collect();
-    copy_dir(src, dest, &excluded)?;
-    Ok(true)
 }
 
 fn copy_dir(src: &Path, dest: &Path, excluded: &[PathBuf]) -> Result<()> {
@@ -251,18 +279,28 @@ pub enum AssetOutcome {
     Kept(PathBuf),
 }
 
-/// Copy the component's global assets into `assets_root`, from inside its own registry only.
+/// One global asset, read and decided but not yet written.
+#[derive(Debug)]
+pub struct AssetPlan {
+    src: PathBuf,
+    dest: PathBuf,
+    file_name: String,
+    bytes: Vec<u8>,
+    outcome: AssetOutcome,
+}
+
+/// Decide, without writing, what happens to each global asset of `component` in `assets_root`; the
+/// assets are read from inside the component's own registry only.
 ///
-/// With a `lock`, an existing asset that equals what this tool last wrote (you never edited it) is replaced by
-/// the registry's newer copy even without `force`, and every asset that ends up equal to the registry's is
-/// recorded as the new baseline.
-pub fn copy_global_assets(
+/// With a `lock`, an existing asset that equals what this tool last wrote (you never edited it) is
+/// replaced by the registry's newer copy even without `force`.
+pub fn plan_global_assets(
     assets_root: &Path,
     component: &ResolvedComponent,
     force: bool,
-    mut lock: Option<&mut Lock>,
-) -> Result<Vec<AssetOutcome>> {
-    let mut outcomes = Vec::new();
+    lock: Option<&Lock>,
+) -> Result<Vec<AssetPlan>> {
+    let mut plans = Vec::new();
     for path in &component.global_assets {
         let src = component.path.join(path);
         let absolute_source = std::fs::canonicalize(&src).with_context(|| {
@@ -285,44 +323,70 @@ pub fn copy_global_assets(
                 .file_name()
                 .context("Global assets must be files")?,
         );
-        let new_bytes = std::fs::read(&absolute_source)?;
+        let bytes = std::fs::read(&absolute_source)
+            .with_context(|| format!("Failed to read {}", absolute_source.display()))?;
         let file_name = dest
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        match std::fs::read(&dest) {
-            Ok(old) if old == new_bytes => {
-                if let Some(lock) = lock.as_deref_mut() {
-                    lock.record_asset(&file_name, &new_bytes);
-                }
-                outcomes.push(AssetOutcome::Unchanged(dest));
-                continue;
+        let outcome = match std::fs::read(&dest) {
+            Ok(old) if old == bytes => AssetOutcome::Unchanged(dest.clone()),
+            Ok(old) if !force && !lock.is_some_and(|l| l.asset_untouched(&file_name, &old)) => {
+                AssetOutcome::Kept(dest.clone())
             }
-            Ok(old)
-                if !force
-                    && !lock
-                        .as_deref()
-                        .is_some_and(|l| l.asset_untouched(&file_name, &old)) =>
-            {
-                outcomes.push(AssetOutcome::Kept(dest));
-                continue;
+            _ => AssetOutcome::Copied(dest.clone()),
+        };
+        plans.push(AssetPlan {
+            src,
+            dest,
+            file_name,
+            bytes,
+            outcome,
+        });
+    }
+    Ok(plans)
+}
+
+/// Write the planned assets; every asset that ends up equal to the registry's is recorded in `lock`
+/// as the new baseline.
+pub fn apply_asset_plans(
+    plans: Vec<AssetPlan>,
+    mut lock: Option<&mut Lock>,
+) -> Result<Vec<AssetOutcome>> {
+    let mut outcomes = Vec::new();
+    for plan in plans {
+        if let AssetOutcome::Copied(dest) = &plan.outcome {
+            if let Some(parent) = dest.parent() {
+                std::fs::create_dir_all(parent)?;
             }
-            _ => {}
+            std::fs::write(dest, &plan.bytes).with_context(|| {
+                format!(
+                    "Failed to copy global asset from {} to {}",
+                    plan.src.display(),
+                    plan.dest.display()
+                )
+            })?;
         }
-        std::fs::create_dir_all(assets_root)?;
-        std::fs::write(&dest, &new_bytes).with_context(|| {
-            format!(
-                "Failed to copy global asset from {} to {}",
-                src.display(),
-                dest.display()
-            )
-        })?;
-        if let Some(lock) = lock.as_deref_mut() {
-            lock.record_asset(&file_name, &new_bytes);
+        if !matches!(plan.outcome, AssetOutcome::Kept(_)) {
+            if let Some(lock) = lock.as_deref_mut() {
+                lock.record_asset(&plan.file_name, &plan.bytes);
+            }
         }
-        outcomes.push(AssetOutcome::Copied(dest));
+        outcomes.push(plan.outcome);
     }
     Ok(outcomes)
+}
+
+/// Copy the component's global assets into `assets_root` (`plan_global_assets`, then
+/// `apply_asset_plans`).
+pub fn copy_global_assets(
+    assets_root: &Path,
+    component: &ResolvedComponent,
+    force: bool,
+    lock: Option<&mut Lock>,
+) -> Result<Vec<AssetOutcome>> {
+    let plans = plan_global_assets(assets_root, component, force, lock.as_deref())?;
+    apply_asset_plans(plans, lock)
 }
 
 /// Options of `add`.
@@ -336,6 +400,11 @@ pub struct AddOptions<'a> {
 }
 
 /// Install components (and their dependencies) from `source` into `project`.
+///
+/// The project changes in this order: every component and global asset is staged and read first (a
+/// failure here changes nothing), then each staged component is moved into place, then the assets, the
+/// `mod.rs` declarations and `cargo add` run last. The lock is saved on every exit path for what was
+/// moved.
 pub fn add(
     project: &Project,
     registries: &mut Registries,
@@ -359,9 +428,49 @@ pub fn add(
     };
     let planned = plan(registries, &registry, &requested, mode)?;
     let components_root = project.components_root(options.module_path);
-    let assets_root = project.assets_root(options.global_assets_path);
 
-    // Nothing is written until every destination is known to be free.
+    refuse_taken(&planned, &components_root)?;
+    // One entry per name, the first (a requested component before a dependency): the same name can come
+    // from two registry sources (a `--path` checkout and the `file://` copy a dependency names).
+    let mut to_install: Vec<&Planned> = Vec::new();
+    for p in &planned {
+        let free =
+            p.mode != ExistsBehavior::Return || !components_root.join(&p.component.name).exists();
+        if free
+            && !to_install
+                .iter()
+                .any(|i| i.component.name == p.component.name)
+        {
+            to_install.push(p);
+        }
+    }
+
+    let mut lock = Lock::load(&components_root)?;
+    let before = lock.clone();
+    let installed = install(project, &registry, &to_install, options, &mut lock);
+    let saved = if lock == before {
+        Ok(())
+    } else {
+        lock.save(&components_root)
+    };
+    let created_module = installed?;
+    saved?;
+    for p in planned.iter().filter(|p| {
+        !to_install
+            .iter()
+            .any(|i| i.component.name == p.component.name)
+    }) {
+        println!(
+            "Component '{}' is already installed; left unchanged",
+            p.component.name
+        );
+    }
+    print_module_notes(created_module, &components_root);
+    Ok(())
+}
+
+/// Nothing is written until every destination is known to be free.
+fn refuse_taken(planned: &[Planned], components_root: &Path) -> Result<()> {
     let taken: Vec<String> = planned
         .iter()
         .filter(|p| p.mode == ExistsBehavior::Error)
@@ -375,87 +484,10 @@ pub fn add(
             taken.join(", ")
         );
     }
-    let to_install: Vec<&Planned> = planned
-        .iter()
-        .filter(|p| {
-            p.mode != ExistsBehavior::Return || !components_root.join(&p.component.name).exists()
-        })
-        .collect();
+    Ok(())
+}
 
-    let created_module = ensure_components_module(&components_root)?;
-    let mut lock = Lock::load(&components_root)?;
-
-    if !options.skip_cargo_add {
-        let mut deps: Vec<&CargoDependency> = Vec::new();
-        for planned in &to_install {
-            for dep in &planned.component.cargo_dependencies {
-                if !deps.iter().any(|d| d.add_args() == dep.add_args()) {
-                    deps.push(dep);
-                }
-            }
-        }
-        add_rust_dependencies(&project.crate_root, &deps)?;
-    }
-
-    for Planned { component, mode } in &to_install {
-        copy_component_files(
-            &component.path,
-            &components_root.join(&component.name),
-            &component.exclude,
-            *mode,
-        )?;
-        let origin = if component.registry_root == registry.root {
-            String::new()
-        } else {
-            format!(" (from {})", component.registry_root.display())
-        };
-        lock.record_component(
-            &component.name,
-            &read_tree(&components_root.join(&component.name))?,
-        );
-        println!("Added component '{}'{origin}", component.name);
-        if !components_root
-            .join(&component.name)
-            .join("mod.rs")
-            .is_file()
-        {
-            eprintln!(
-                "warning: the registry ships no {}/mod.rs, so `pub mod {};` will not compile until it has one \
-                 (`mod component; pub use component::*;`)",
-                component.name, component.name
-            );
-        }
-        for outcome in copy_global_assets(&assets_root, component, options.force, Some(&mut lock))?
-        {
-            match outcome {
-                AssetOutcome::Copied(path) => println!("  copied {}", path.display()),
-                AssetOutcome::Unchanged(_) => {}
-                AssetOutcome::Kept(path) => println!(
-                    "  kept your modified {} (it differs from the registry's; --force replaces it)",
-                    path.display()
-                ),
-            }
-        }
-        let mod_rs = components_root.join("mod.rs");
-        let content = std::fs::read_to_string(&mod_rs)
-            .with_context(|| format!("Failed to read {}", mod_rs.display()))?;
-        if let Some(updated) = with_mod_line(&content, &component.name) {
-            std::fs::write(&mod_rs, updated)
-                .with_context(|| format!("Failed to write {}", mod_rs.display()))?;
-        }
-    }
-    lock.save(&components_root)?;
-    for p in planned.iter().filter(|p| {
-        !to_install
-            .iter()
-            .any(|i| i.component.path == p.component.path)
-    }) {
-        println!(
-            "Component '{}' is already installed; left unchanged",
-            p.component.name
-        );
-    }
-
+fn print_module_notes(created_module: bool, components_root: &Path) {
     if created_module {
         println!(
             "Created new components module at {}.",
@@ -467,7 +499,152 @@ pub fn add(
             "- link `asset!(\"/assets/dx-components-theme.css\")` as a stylesheet in your app"
         );
     }
+}
+
+/// A component copied into the staging directory, with its global assets read and decided.
+struct Staged<'a> {
+    planned: &'a Planned,
+    dir: PathBuf,
+    assets: Vec<AssetPlan>,
+}
+
+/// Stage, place and declare `to_install`. Returns whether the components module was created.
+fn install(
+    project: &Project,
+    registry: &Registry,
+    to_install: &[&Planned],
+    options: &AddOptions,
+    lock: &mut Lock,
+) -> Result<bool> {
+    let components_root = project.components_root(options.module_path);
+    let assets_root = project.assets_root(options.global_assets_path);
+    let staging = Staging::create(&components_root)?;
+    let mut staged = Vec::new();
+    for planned in to_install {
+        let component = &planned.component;
+        let dir = staging.dir.join("new").join(&component.name);
+        let excluded: Vec<PathBuf> = component
+            .exclude
+            .iter()
+            .map(|e| component.path.join(e))
+            .collect();
+        copy_dir(&component.path, &dir, &excluded)?;
+        let assets = plan_global_assets(&assets_root, component, options.force, Some(lock))?;
+        staged.push(Staged {
+            planned,
+            dir,
+            assets,
+        });
+    }
+
+    // Everything staged: from here the project changes.
+    let mut placed: Vec<&ResolvedComponent> = Vec::new();
+    let mut result = Ok(());
+    for item in staged {
+        let component = &item.planned.component;
+        if let Err(error) = place_component(&components_root, &staging, &item, lock, registry) {
+            result = Err(error);
+            break;
+        }
+        placed.push(component);
+        if let Err(error) = apply_asset_plans(item.assets, Some(lock)).map(print_assets) {
+            result = Err(error);
+            break;
+        }
+    }
+    let created_module = if result.is_ok() || !placed.is_empty() {
+        ensure_components_module(&components_root)?
+    } else {
+        false
+    };
+    declare_modules(&components_root, &placed)?;
+    result?;
+    if !options.skip_cargo_add {
+        let mut deps: Vec<&CargoDependency> = Vec::new();
+        for component in &placed {
+            for dep in &component.cargo_dependencies {
+                if !deps.iter().any(|d| d.add_args() == dep.add_args()) {
+                    deps.push(dep);
+                }
+            }
+        }
+        add_rust_dependencies(&project.crate_root, &deps).context(
+            "the components are installed and declared; add the missing dependency by hand",
+        )?;
+    }
+    Ok(created_module)
+}
+
+/// Move one staged component into place. An existing directory (`--force`) is renamed aside into the
+/// staging area first and goes back if the new one cannot be moved in; it is deleted with the staging
+/// area once everything is done.
+fn place_component(
+    components_root: &Path,
+    staging: &Staging,
+    item: &Staged,
+    lock: &mut Lock,
+    registry: &Registry,
+) -> Result<()> {
+    let component = &item.planned.component;
+    let dest = components_root.join(&component.name);
+    let aside = staging.dir.join("old").join(&component.name);
+    let had_old = dest.exists();
+    if had_old {
+        std::fs::create_dir_all(aside.parent().context("path without a parent")?)?;
+        std::fs::rename(&dest, &aside)
+            .with_context(|| format!("Failed to move {} aside", dest.display()))?;
+    }
+    if let Err(error) = std::fs::rename(&item.dir, &dest) {
+        if had_old {
+            let _ = std::fs::rename(&aside, &dest);
+        }
+        return Err(error).with_context(|| format!("Failed to move into {}", dest.display()));
+    }
+    lock.record_component(&component.name, &read_tree(&dest)?);
+    let origin = if component.registry_root == registry.root {
+        String::new()
+    } else {
+        format!(" (from {})", component.registry_root.display())
+    };
+    println!("Added component '{}'{origin}", component.name);
+    if !dest.join("mod.rs").is_file() {
+        eprintln!(
+            "warning: the registry ships no {}/mod.rs, so `pub mod {};` will not compile until it has one \
+             (`mod component; pub use component::*;`)",
+            component.name, component.name
+        );
+    }
     Ok(())
+}
+
+fn print_assets(outcomes: Vec<AssetOutcome>) {
+    for outcome in outcomes {
+        match outcome {
+            AssetOutcome::Copied(path) => println!("  copied {}", path.display()),
+            AssetOutcome::Unchanged(_) => {}
+            AssetOutcome::Kept(path) => println!(
+                "  kept your modified {} (it differs from the registry's; --force replaces it)",
+                path.display()
+            ),
+        }
+    }
+}
+
+/// `pub mod <name>;` in `mod.rs` for each placed component, in one write.
+fn declare_modules(components_root: &Path, placed: &[&ResolvedComponent]) -> Result<()> {
+    if placed.is_empty() {
+        return Ok(());
+    }
+    let mod_rs = components_root.join("mod.rs");
+    let mut content = std::fs::read_to_string(&mod_rs)
+        .with_context(|| format!("Failed to read {}", mod_rs.display()))?;
+    for component in placed {
+        if let Some(updated) = with_mod_line(&content, &component.name) {
+            content = updated;
+        }
+    }
+    std::fs::write(&mod_rs, content)
+        .with_context(|| format!("Failed to write {}", mod_rs.display()))
 }
 
 pub(crate) fn add_rust_dependencies(
@@ -502,29 +679,33 @@ pub fn remove(
     module_path: Option<&Path>,
 ) -> Result<()> {
     let components_root = project.components_root(module_path);
-    let names: Vec<String> = if all {
+    // Every name is checked before the first deletion, so one bad name removes nothing.
+    let names: Vec<ComponentName> = if all {
         registries
             .get(source)?
             .components
             .iter()
-            .map(|c| c.name.clone())
-            .collect()
+            .map(|c| ComponentName::parse(&c.name))
+            .collect::<Result<_>>()?
     } else {
-        requested.to_vec()
+        requested
+            .iter()
+            .map(|name| ComponentName::parse(name))
+            .collect::<Result<_>>()?
     };
     let mod_rs = components_root.join("mod.rs");
     let mut lock = Lock::load(&components_root)?;
     for name in names {
-        lock.components.remove(&name);
-        let dir = components_root.join(&name);
+        let name = name.as_str();
+        lock.components.remove(name);
+        let dir = components_root.join(name);
         let existed = dir.exists();
         if existed {
-            std::fs::remove_dir_all(&dir)
-                .with_context(|| format!("Failed to remove {}", dir.display()))?;
+            remove_dir_within(&components_root, &dir)?;
         }
         let mut declared = false;
         if let Ok(content) = std::fs::read_to_string(&mod_rs) {
-            if let Some(updated) = without_mod_line(&content, &name) {
+            if let Some(updated) = without_mod_line(&content, name) {
                 std::fs::write(&mod_rs, updated)
                     .with_context(|| format!("Failed to write {}", mod_rs.display()))?;
                 declared = true;
@@ -871,6 +1052,147 @@ mod tests {
         assert!(!std::fs::read_to_string(comps.join("mod.rs"))
             .unwrap()
             .contains("button"));
+    }
+
+    /// A registry `r` with components `a` and `b`; `b` ships a dangling symlink, so copying it fails.
+    #[cfg(unix)]
+    fn registry_with_a_broken_component(tmp: &Path) -> PathBuf {
+        let reg = tmp.join("reg");
+        registry(&reg, "r", &["a", "b"]);
+        write_component(
+            &reg,
+            "a",
+            r#"{ "name": "a", "globalAssets": ["../theme.css"] }"#,
+        );
+        write_component(&reg, "b", r#"{ "name": "b" }"#);
+        std::fs::write(reg.join("theme.css"), "theme").unwrap();
+        std::os::unix::fs::symlink(reg.join("nowhere"), reg.join("b/dangling")).unwrap();
+        reg
+    }
+
+    /// Every file under `dir` with its bytes, for before/after comparisons.
+    fn snapshot(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+        read_tree(dir).unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_copy_of_component_n_leaves_the_project_unchanged() {
+        let tmp = tempfile::tempdir().unwrap();
+        let reg = registry_with_a_broken_component(tmp.path());
+        let app = tmp.path().join("app");
+        std::fs::create_dir_all(app.join("src/components/old")).unwrap();
+        std::fs::write(app.join("src/components/old/mod.rs"), "old").unwrap();
+        std::fs::write(app.join("src/components/mod.rs"), "pub mod old;\n").unwrap();
+        let project = project(&app);
+        let before = snapshot(&app);
+        let mut registries = Registries::new(tmp.path().join("cache"));
+        let both = [String::from("a"), String::from("b")];
+        let err = add(
+            &project,
+            &mut registries,
+            &path_source(&reg),
+            &options(&both),
+        )
+        .unwrap_err();
+        assert!(format!("{err:#}").contains("dangling"), "{err:#}");
+        assert_eq!(snapshot(&app), before);
+        assert!(!app.join("src/components/.shadcn-dioxus-staging").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_add_into_a_new_project_creates_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let reg = registry_with_a_broken_component(tmp.path());
+        let app = tmp.path().join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        let project = project(&app);
+        let before = snapshot(&app);
+        let mut registries = Registries::new(tmp.path().join("cache"));
+        let both = [String::from("a"), String::from("b")];
+        add(
+            &project,
+            &mut registries,
+            &path_source(&reg),
+            &options(&both),
+        )
+        .unwrap_err();
+        assert_eq!(snapshot(&app), before);
+        assert!(!app.join("src").exists() && !app.join("assets").exists());
+    }
+
+    #[test]
+    fn a_missing_global_asset_of_component_n_changes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let reg = tmp.path().join("reg");
+        registry(&reg, "r", &["a", "b"]);
+        write_component(&reg, "a", r#"{ "name": "a" }"#);
+        write_component(
+            &reg,
+            "b",
+            r#"{ "name": "b", "globalAssets": ["../missing.css"] }"#,
+        );
+        let app = tmp.path().join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        let project = project(&app);
+        let before = snapshot(&app);
+        let mut registries = Registries::new(tmp.path().join("cache"));
+        let both = [String::from("a"), String::from("b")];
+        add(
+            &project,
+            &mut registries,
+            &path_source(&reg),
+            &options(&both),
+        )
+        .unwrap_err();
+        assert_eq!(snapshot(&app), before);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn force_keeps_the_existing_directory_when_the_new_copy_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        let reg = registry_with_a_broken_component(tmp.path());
+        let app = tmp.path().join("app");
+        std::fs::create_dir_all(app.join("src/components/b")).unwrap();
+        std::fs::write(app.join("src/components/b/mod.rs"), "my edits").unwrap();
+        std::fs::write(app.join("src/components/mod.rs"), "pub mod b;\n").unwrap();
+        let project = project(&app);
+        let before = snapshot(&app);
+        let mut registries = Registries::new(tmp.path().join("cache"));
+        let b = [String::from("b")];
+        let forced = AddOptions {
+            force: true,
+            ..options(&b)
+        };
+        add(&project, &mut registries, &path_source(&reg), &forced).unwrap_err();
+        assert_eq!(snapshot(&app), before);
+    }
+
+    #[test]
+    fn force_replaces_the_existing_directory_and_leaves_no_staging_behind() {
+        let tmp = tempfile::tempdir().unwrap();
+        let reg = tmp.path().join("reg");
+        registry(&reg, "r", &["a"]);
+        write_component(&reg, "a", r#"{ "name": "a" }"#);
+        std::fs::write(reg.join("a/new.rs"), "new").unwrap();
+        let app = tmp.path().join("app");
+        std::fs::create_dir_all(app.join("src/components/a")).unwrap();
+        std::fs::write(app.join("src/components/a/stale.rs"), "stale").unwrap();
+        let project = project(&app);
+        let mut registries = Registries::new(tmp.path().join("cache"));
+        let a = [String::from("a")];
+        let forced = AddOptions {
+            force: true,
+            ..options(&a)
+        };
+        add(&project, &mut registries, &path_source(&reg), &forced).unwrap();
+        let comps = app.join("src/components");
+        assert!(comps.join("a/new.rs").is_file() && !comps.join("a/stale.rs").exists());
+        assert!(!comps.join(STAGING_DIR).exists());
+        let lock = Lock::load(&comps).unwrap();
+        assert!(lock.component("a").unwrap().contains_key("new.rs"));
     }
 
     #[test]
