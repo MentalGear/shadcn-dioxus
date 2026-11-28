@@ -1,9 +1,12 @@
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
-use dioxus::prelude::*;
-use dioxus_primitives::AsChild;
 use crate::components::icons::X;
-use dioxus_primitives::dialog::{self, DialogCtx, DialogDescriptionProps, DialogTitleProps};
+use dioxus::prelude::*;
+pub use dioxus_primitives::dialog::use_lightbox_source;
+use dioxus_primitives::dialog::{
+    self, DialogCtx, DialogDescriptionProps, DialogMediaProps, DialogTitleProps,
+};
 use dioxus_primitives::keyboard_inset::{use_keyboard_panel, KeyboardInset};
+use dioxus_primitives::AsChild;
 use dioxus_primitives::{dioxus_attributes::attributes, merge_attributes};
 
 /// The props for the [`Dialog`] component: [`dialog::DialogRootProps`] plus `show_close_button`.
@@ -179,7 +182,8 @@ pub fn DialogHeader(
 pub fn DialogFooter(
     #[props(extends = GlobalAttributes)] attributes: Vec<Attribute>,
     /// Appends an outline "Close" button after the children that closes the dialog. Defaults to `false`.
-    #[props(default = false)] show_close_button: bool,
+    #[props(default = false)]
+    show_close_button: bool,
     /// The footer's actions.
     children: Element,
 ) -> Element {
@@ -226,6 +230,27 @@ pub fn DialogDescription(props: DialogDescriptionProps) -> Element {
     rsx! {
         document::Link { rel: "stylesheet", href: asset!("/src/components/dialog/style.css") }
         dialog::DialogDescription {
+            attributes: merged,
+            ..props
+        }
+    }
+}
+
+/// The media of a lightbox dialog (an image). With a `source` (`use_lightbox_source`, its
+/// `attributes()` spread on the clicked item) it appears to fly out of that item when the dialog opens and
+/// back into it when the dialog closes; without one, or under reduced motion, the dialog's own
+/// fade-and-scale is the whole motion. The wrapper is a block; size the media inside it.
+#[component]
+pub fn DialogMedia(props: DialogMediaProps) -> Element {
+    let base = attributes!(div {
+        class: "dx-dialog-media",
+        "data-slot": "dialog-media",
+    });
+    let merged = merge_attributes(vec![base, props.attributes.clone()]);
+
+    rsx! {
+        document::Link { rel: "stylesheet", href: asset!("/src/components/dialog/style.css") }
+        dialog::DialogMedia {
             attributes: merged,
             ..props
         }

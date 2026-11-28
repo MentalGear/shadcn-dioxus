@@ -5,6 +5,14 @@ below are collected under "Unreleased" and move under a version heading at the f
 
 ## Unreleased
 
+### Added
+
+- **The dialog offers a lightbox motion: the clicked item grows into the dialog's media and shrinks back.** Register the
+  clicked element with `use_lightbox_source()` (spread `source.attributes()` on it) and wrap the dialog's image in
+  `DialogMedia { source, .. }`; the themed `Dialog` ships the transition. A dialog with no source, a source that is gone
+  at close, reduced motion and the native arm keep the plain fade-and-scale. A close in the middle of the entry reverses
+  the flight.
+
 ### Changed
 
 - **The chart tooltip escapes the chart box.** `ChartTooltip` is now the Tooltip's content layer on the top layer, anchored

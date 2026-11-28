@@ -7,3 +7,4 @@ no_close
 scrollable
 sticky_footer
 focus_target
+lightbox
