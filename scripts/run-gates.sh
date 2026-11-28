@@ -156,6 +156,7 @@ gates=(
   # group: Docs site, demos and delivery
   "check-eager-head-document|scripts/check-eager-head-document.sh"
   "check-css-delivery|scripts/check-css-delivery.sh"
+  "check-output-budgets|scripts/check-output-budgets.sh"
   "check-internal-hrefs|scripts/check-internal-hrefs.sh"
   "check-demo-forms|scripts/check-demo-forms.sh"
   "check-demo-remote-assets|scripts/check-demo-remote-assets.sh"

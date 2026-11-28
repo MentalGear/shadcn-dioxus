@@ -1,10 +1,10 @@
 ---
 id: 532
 title: "Output budgets where none exist: CSS bytes per page and hydration time; an optional step that stops embedding demo source"
-status: "BACKLOG, filed 2026-11-19. Next batch; waits for the owner's go. Not started. The hydration budget…"
+status: "PARTLY BUILT 2026-11-27 (lane budgets): the CSS and hydration budgets are built and proven; the…"
 size: "M: two budgets and their gates; the…"
 area: build
-updated: 2026-11-19
+updated: 2026-11-27
 ---
 
 # Row 532: Output budgets for CSS and hydration, and the demo-source step
@@ -26,11 +26,13 @@ The optional second step: stop embedding the demo source text in the wasm. 649 R
 Zeroing the embedded source lowers gzip by 663,325 B (about 0.66 MB, 11.6 %) and brotli by 386,706 B. The owner decides
 whether the saving is worth a runtime fetch of the source on the demo pages.
 
+## Built 2026-11-27 (lane budgets)
+
+`scripts/check-output-budgets.sh` (body `scripts/lib/output_budgets.py`, hydration measurer `playwright/tools/measure-hydration.mjs`), two ratchet tables (`scripts/check-output-budgets.css.budgets.tsv`, column `bytes`, 101 pages, and `scripts/check-output-budgets.hydration.budgets.tsv`, column `value` in ms, the six pages), registered in `scripts/run-gates.sh`. Where each runs: both need a release site, so the gate in `run-gates.sh` runs its static half per commit (tables parse, page set fixed, raises against the merge base granted; about 1 s) and the measuring half (`--site DIR`, `--hydration`) runs on a built release site, the kept build of the deploy (about 47 s on a built site, hydration included). The hydration half is the stable timing method the status line asked for: fresh context per load, an uncounted warm-up round, rounds interleaved across pages, the median of a run against a ceiling derived from three calibration runs at load average 7 to 8 (the header has the spread and margin). Measured on `ec49661`: CSS 453,942 B on 93 pages, up to 460,621 B on `component/virtual_list`; hydration medians home 1,298, button 552, dialog 571, combobox 703, sidebar 975, data_table 774 ms. Proof: green on the tree; red on a fixture one byte over (the main sheet of a scratch copy of the site); red on a hydration delayed by 1,500 ms (`--hydration-delay-ms`, a response hook, nothing in the tree); `--self-test` covers the classes. Open: one line in `scripts/deploy-preview.sh` that runs `scripts/check-output-budgets.sh --site <kept site>/public --hydration` after the suite verdict (not in this lane's file set); the demo-source step; dedicated `css_bytes` and `hydration_ms` grant columns in `scripts/lib/rows.py` (the tables use the existing `bytes` and `value`). The wasm baseline went to row 371.
+
 ## Status / trigger
 
-BACKLOG, filed 2026-11-19. Next batch; waits for the owner's go. Not started. The hydration budget needs a stable timing method on a release build (the
-`@timing` cases are deactivated, [row 494](./494-re-enable-the-timing-cases-after-the-rust-port.md)); until it exists the
-CSS budget goes first.
+PARTLY BUILT 2026-11-27 (lane budgets): the CSS and hydration budgets are built and proven; the optional demo-source step stays open for the owner. The deploy line is open. Filed 2026-11-19. The hydration budget needed a stable timing method on a release build (the `@timing` cases are deactivated, [row 494](./494-re-enable-the-timing-cases-after-the-rust-port.md)); `playwright/tools/measure-hydration.mjs` is that method.
 
 ## Size
 
