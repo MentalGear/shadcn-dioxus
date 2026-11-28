@@ -1,7 +1,7 @@
 ---
 id: 535
 title: "The dialog family gets a lightbox fly-in: the clicked item grows into the modal's media and shrinks back, proven on the photo wall"
-status: "BACKLOG, approved by the owner 2026-11-19 (\"yes\"). Not started. After port row 456 (the order of…"
+status: "BACKLOG, approved by the owner 2026-11-19 (\"yes\"); approved before the ports (owner 2026-11-28)…"
 size: "M (inferred): four S to M parts"
 area: primitives
 updated: 2026-11-19
@@ -18,12 +18,13 @@ effect belong in the library at all?": "yes"). The one construction is below.
 
 ## Status / trigger
 
-BACKLOG, approved by the owner 2026-11-19 ("yes"). Not started. After port row 456 (the order of 2026-11-19, option A), which rewrites the exit path its close half builds on; waits for the owner's go.
+BACKLOG, approved by the owner 2026-11-19 ("yes"); approved before the ports (owner 2026-11-28), first of the two lightbox rows. Not started. Its close half builds on today's `use_animated_open` exit path without rewriting it; row 456 rewrites that path and keeps this row's fly-out working.
 
-**Ordering evidence.** The close half builds on the dialog's exit path (`use_animated_open`, `primitives/src/lib.rs:897`),
-which open [row 456](./456-port-3-ov-overlay-core-escape-dismiss-open-focus.md) rewrites (it owns the exit wait and
-`use_animated_open`'s two placements). The row is best built after 456 lands, or with its exit half waiting for it; the
-order is the owner's.
+**Ordering evidence.** The close half builds on the dialog's exit path (`use_animated_open`, `primitives/src/lib.rs:897`).
+Owner 2026-11-28: this row comes before the ports, and [row 543](./543-lightbox-component-slider-in-a-modal.md) follows it.
+The close half does not rewrite that path. [Row 456](./456-port-3-ov-overlay-core-escape-dismiss-open-focus.md) rewrites it
+(the exit wait and `use_animated_open`'s two placements) and keeps this row's fly-out working; this row's specs are part of
+that row's proof.
 
 Row [543](./543-lightbox-component-slider-in-a-modal.md) (the Lightbox component) is this row's first consumer, and the photo wall proof is shared: row 543 owns the photo wall change (`photo_wall/mod.rs`, `virtual-grid-photo-wall.spec.ts`) because the Lightbox replaces its dialog, so this row's lane ends at the capability and its photo wall specs are written in 543's lane.
 

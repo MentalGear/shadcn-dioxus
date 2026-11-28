@@ -186,4 +186,8 @@ the line here is the pointer, so when a row's text and this line disagree, the r
 - Row 528's `hidden` write in HoverSurface needs no grant: the owner approved counting it with a granted raise (2026-11-28),
   and the gate's closed table then showed that a lower-case `hidden` on a `div` is not a page-written slot, so the gate is
   right not to count it and nothing is raised (row 537 records the check).
-
+- The lightbox comes before any new Rust porting work, row [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md) first
+  and then row [543](./backlog/543-lightbox-component-slider-in-a-modal.md) (owner 2026-11-28: "also put the lightbox before
+  starting new rust porting work"). Row 535's close half builds on today's `use_animated_open` exit path without rewriting
+  it, and row [456](./backlog/456-port-3-ov-overlay-core-escape-dismiss-open-focus.md) keeps the fly-out working when it
+  rewrites that function (the 2026-11-19 order of these two rows, after 456, is superseded). 2026-11-28 (rows [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md) and [543](./backlog/543-lightbox-component-slider-in-a-modal.md)).

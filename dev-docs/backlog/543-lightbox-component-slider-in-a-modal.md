@@ -1,7 +1,7 @@
 ---
 id: 543
 title: "A Lightbox component: a Dialog around a Carousel, with the fly-in of row 535, fed by a list of items"
-status: "BACKLOG, approved by the owner 2026-11-21: \"ok\". Not started. After row 535 (the fly-in…"
+status: "BACKLOG, approved by the owner 2026-11-21: \"ok\". Not started. It follows row 535 (the fly-in…"
 size: "M (estimate): the generic composition…"
 area: components
 updated: 2026-11-21
@@ -21,9 +21,7 @@ non-goals ("ok").
 
 ## Status / trigger
 
-BACKLOG, approved by the owner 2026-11-21: "ok". Not started. After row 535 (the fly-in capability), which itself
-follows [port row 456](./456-port-3-ov-overlay-core-escape-dismiss-open-focus.md); the owner's order (option A, 2026-11-19)
-is unchanged. Waits for the owner's go like every other lane.
+BACKLOG, approved by the owner 2026-11-21: "ok". Not started. It follows row 535 (the fly-in capability) and comes before the ports (owner 2026-11-28).
 
 ## Size
 
@@ -118,9 +116,9 @@ gesture engine of its own. A thumbnail strip: a second selector over the same in
 version is in use. Video: the render callback can return anything, but playback and its controls are not designed here.
 Deep links: a URL per slide needs router integration the library does not have for overlays. Swipe-to-dismiss: see part 2.
 
-**Dependencies.** Row 535 supplies the fly-in capability (the source handle and the media pose); row 535 waits for row
-456, which rewrites the exit path its close half builds on. Until 535 lands, a lane can build the Lightbox without the
-`fly_in` prop, but the photo wall proof needs it.
+**Dependencies.** Row 535 supplies the fly-in capability (the source handle and the media pose) and lands before this row
+and before the ports (owner 2026-11-28). Until 535 lands, a lane can build the Lightbox without the `fly_in` prop, but the
+photo wall proof needs it.
 
 **Photo wall.** Row 543 owns the photo wall change (`photo_wall/mod.rs` and `virtual-grid-photo-wall.spec.ts`): the
 Lightbox replaces the preview dialog and the cell registers its source. Row 535's lane ends at the capability.

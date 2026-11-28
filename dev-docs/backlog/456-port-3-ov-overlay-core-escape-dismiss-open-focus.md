@@ -46,3 +46,6 @@ Re-scoped 2026-10-31 after [row 477](./477-anchored-overlays-placed-in-document-
   (ledger D-52). The row owns it, because the exit wait moved here from row 449. When the exit wait is ported, decide the
   hold then: drop it and let the specs wait on `data-closed` through Playwright's retrying assertions, or keep it as a
   named constant with that reason. Source: [`research/repo-evaluation-2026-11-19.md`](../research/repo-evaluation-2026-11-19.md), section 4.
+
+Row 535 (the lightbox fly-in) lands before this row (owner 2026-11-28). The rewrite of `use_animated_open` here keeps the
+fly-out of row 535 working, and 535's specs are part of this row's proof.
