@@ -320,12 +320,20 @@ fn tooltip_opens_on_the_registry_default_index_with_its_props() {
             assert_eq!(label.as_deref(), Some(date), "{name}: raw date label");
         }
 
-        // Indicator shape on the root.
+        // Indicator shape on the root: the open tooltip element carries the themed class and the shape. The content
+        // layer writes its own attributes between them, so each is read from the element's opening tag.
         let expected_indicator = t["indicator"].as_str().unwrap();
+        let at = html
+            .rfind(r#"data-slot="chart-tooltip" data-state="open""#)
+            .expect("open tooltip");
+        let open_tag =
+            &html[html[..at].rfind('<').expect("tag start")..at + html[at..].find('>').unwrap()];
         assert!(
-            html.contains(&format!(
-                r#"class="dx-chart-tooltip" data-indicator="{expected_indicator}""#
-            )),
+            open_tag.contains(r#"class="dx-chart-tooltip""#),
+            "{name}: themed class on {open_tag}"
+        );
+        assert!(
+            open_tag.contains(&format!(r#"data-indicator="{expected_indicator}""#)),
             "{name}: indicator {expected_indicator}"
         );
 
