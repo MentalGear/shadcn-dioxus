@@ -103,7 +103,8 @@ test.describe("behavioural", () => {
   test("main: hovering a category's hit-sector opens the tooltip with that category's content", async ({ page }) => {
     await gotoHydrated(page, URL, { timeout: 20 * 60 * 1000 });
     const tooltip = frame(page, "main").locator('[data-slot="chart-tooltip"]');
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    // Closed: the tooltip is the Tooltip's content layer, which has no element until it opens.
+    await expect(tooltip).toHaveCount(0);
 
     // One hit-sector per category (6 months) -- hover the first.
     const sectors = frame(page, "main").locator('[data-slot="chart-hit-band"]');

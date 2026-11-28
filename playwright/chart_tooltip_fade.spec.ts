@@ -3,13 +3,15 @@ import type { Locator, Page } from "@playwright/test";
 import { BASE_URL } from "./base-url";
 import { gotoHydrated } from "./hydration";
 import { installFrameRecorder, readFrames } from "./frame-recorder";
+import { staticBox } from "./animations";
 
 /**
- * The chart tooltip fades in and out on the theme's floating tokens (backlog row 472).
+ * The chart tooltip fades in and out on the theme's floating tokens (backlog rows 472 and 517).
  *
- * Read from computed style only: `transition-duration` is the token's value, and `opacity` is 0
- * while the tooltip is closed and 1 once it is open. Under `prefers-reduced-motion: reduce` the
- * duration is the theme's reduced token (0.01 ms).
+ * The tooltip is the Tooltip's content layer: it mounts when the chart opens it, plays the theme's `dx-fade-in`
+ * keyframes, and plays `dx-fade-out` before it is removed. Read from computed style only: `animation-duration` is
+ * the token's value while it is open or closing, and `opacity` is 1 once it is open. Under
+ * `prefers-reduced-motion: reduce` the duration is the theme's reduced token (0.01 ms).
  *
  * The behaviour cases sample `opacity` on every animation frame (`installFrameRecorder`, the
  * deterministic recorder, so these are not `@timing` cases: nothing bounds a duration, they ask
@@ -17,11 +19,9 @@ import { installFrameRecorder, readFrames } from "./frame-recorder";
  * strictly between 0 and 1 on enter and on leave, symmetrically, and under reduced motion in
  * neither direction.
  *
- * The mechanism case stands in for a Firefox/Safari run this container cannot do: an entry that
- * starts from `display: none` (or relies on `@starting-style`) fades out but not in on an engine
- * that does not animate from `display: none`. The closed tooltip is therefore asserted to be
- * rendered (`display` is not `none`) and `visibility: hidden`, and the stylesheet to carry no
- * `@starting-style` rule for it, so the entry interpolates from its own opacity in every engine.
+ * The mechanism case stands in for a Firefox/Safari run this container cannot do: the entry is a keyframe
+ * animation that runs on the element as it mounts, so no engine needs to animate from `display: none` or to
+ * support `@starting-style` (the stylesheet carries no such rule for the tooltip).
  */
 
 type Frame = { state: string | null; opacity: number; visibility: string; display: string };
@@ -78,8 +78,7 @@ async function recordTooltipFrames(page: Page) {
 async function bandCentre(page: Page, nth: number) {
   const band = page.locator('#component-preview-frame [data-slot="chart-hit-band"]').nth(nth);
   await band.scrollIntoViewIfNeeded();
-  const box = await band.boundingBox();
-  if (!box) throw new Error("hit band has no box");
+  const box = await staticBox(band);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -116,24 +115,25 @@ for (const reduced of [false, true]) {
       await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
     });
 
-    test("closed at rest with opacity 0, and its transition uses the floating token", async ({ page }) => {
+    test("closing fades to opacity 0 on the floating token, then the element is gone", async ({ page }) => {
       await gotoChart(page);
       const tooltip = tooltipOf(page);
       // The main demo opens its tooltip on load (defaultIndex). Enter the chart, then leave it, to close it.
       await page.locator('#component-preview-frame [data-slot="chart-hit-band"]').first().hover();
-      await page.mouse.move(0, 0);
-      await expect(tooltip).toHaveAttribute("data-state", "closed");
-
+      await expect(tooltip).toHaveAttribute("data-state", "open");
       const expectedMs = await readTokenMs(
         page,
         reduced ? "--dx-motion-duration-reduced" : "--dx-floating-duration",
       );
-      await expect(tooltip).toHaveCSS("opacity", "0");
+      const openDurations = await tooltip.evaluate((el) => getComputedStyle(el).animationDuration);
+      for (const ms of timesMs(openDurations)) expect(round(ms)).toBeCloseTo(expectedMs, 3);
 
-      const durations = await tooltip.evaluate((el) => getComputedStyle(el).transitionDuration);
-      for (const ms of timesMs(durations)) {
-        expect(round(ms)).toBeCloseTo(expectedMs, 3);
-      }
+      await page.mouse.move(0, 0);
+      await expect(tooltip).toHaveAttribute("data-state", "closed");
+      await expect(tooltip).toHaveCSS("opacity", "0");
+      const closeDurations = await tooltip.evaluate((el) => getComputedStyle(el).animationDuration);
+      for (const ms of timesMs(closeDurations)) expect(round(ms)).toBeCloseTo(expectedMs, 3);
+      await expect(tooltip).toHaveCount(0);
     });
 
     test("opens to opacity 1 on hover and fades back out when the pointer leaves", async ({ page }) => {
@@ -186,18 +186,15 @@ for (const reduced of [false, true]) {
       expect(after.every((f) => f.state === "open" && f.opacity === 1 && f.visibility === "visible")).toBe(true);
     });
 
-    test("closed: rendered and visibility hidden, and no @starting-style rule for the tooltip", async ({ page }) => {
+    test("open: out of the accessibility tree and reached by neither pointer nor keyboard; no @starting-style rule", async ({ page }) => {
       await gotoChart(page);
       const tooltip = tooltipOf(page);
       await page.locator('#component-preview-frame [data-slot="chart-hit-band"]').first().hover();
-      await page.mouse.move(0, 0);
-      await expect(tooltip).toHaveAttribute("data-state", "closed");
-      await expect(tooltip).toHaveCSS("visibility", "hidden");
-      // Rendered, not `display: none`: the entry never starts from "was not rendered".
-      await expect(tooltip).not.toHaveCSS("display", "none");
-      // The tooltip is out of the accessibility tree and reached by neither pointer nor keyboard.
+      await expect(tooltip).toHaveAttribute("data-state", "open");
       await expect(tooltip).toHaveAttribute("aria-hidden", "true");
       await expect(tooltip).toHaveCSS("pointer-events", "none");
+      // The entry is a keyframe animation on the mounted element, not a transition from "was not rendered".
+      await expect(tooltip).not.toHaveCSS("animation-name", "none");
 
       const startingStyleRules = await page.evaluate(() => {
         const hits: string[] = [];

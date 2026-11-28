@@ -755,7 +755,7 @@ mod tests {
                 ChartContainer { config, data, kind: ChartKind::Radar,
                     Chart { aria_label: "Regional totals" }
                     ActiveIndexSetter { index: Some(1) }
-                    ChartTooltip {}
+                    ChartTooltip { allow_escape_view_box: false }
                 }
             }
         }

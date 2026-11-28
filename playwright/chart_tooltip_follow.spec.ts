@@ -2,24 +2,30 @@ import { test, expect } from "./fixtures";
 import { type Page, type Locator } from "@playwright/test";
 import { BASE_URL } from "./base-url";
 import { gotoHydrated } from "./hydration";
+import { fixedViewportBox } from "./viewport-box";
+import { measureAtRest } from "./animations";
 
 // The chart tooltip follows the pointer the way shadcn/Recharts tooltips do
 // (measured on ui.shadcn.com): x snaps to the nearest category's point, y
-// tracks the pointer, 10px right of / below it, flipped to the left / above
-// near the chart's right / bottom edge, kept inside the chart box, eased
-// between positions but never flying in on (re)appearing. Polar charts follow
-// the pointer on both axes except a pie, which anchors at the slice. A touch
-// tap shows it and it stays until the next tap elsewhere; the keyboard hangs
-// it off the data point; Tab-focusing the chart opens it at the first point
-// (a click's own focus does not); `default_index` shows it open from the first
-// render; a pointer result that lands after the tooltip closed is dropped.
+// tracks the pointer, 10px right of it with its top edge on the pointer's y,
+// flipped to the left (and kept in view) where the viewport has no room, eased between positions but never flying in
+// on (re)appearing. It is the Tooltip's content layer on the top layer, so the
+// chart box does not confine it (chart_tooltip_layer.spec.ts covers escaping
+// clipping and scrolling ancestors). Polar charts follow the pointer on both
+// axes except a pie, which anchors at the slice. A touch tap shows it and it
+// stays until the next tap elsewhere; the keyboard hangs it off the data
+// point; Tab-focusing the chart opens it at the first point (a click's own
+// focus does not); `default_index` shows it open from the first render; a
+// pointer result that lands after the tooltip closed is dropped. A closed
+// tooltip has no element (the content layer unmounts after its exit).
 //
 // Motion-sensitive assertions run with `reducedMotion: "reduce"` so a
 // position can be read the moment it is set (the stylesheet turns the
 // transition off there -- itself asserted below); the two motion tests run
 // with motion on.
 
-const OFFSET = 10; // px, shadcn's measured gap on both axes
+const OFFSET = 10; // px, the gap between the point and the box, on x
+const OFFSET_Y = 0; // px: the box's top edge sits on the pointer's y (the engine's right-side placement has no vertical gap)
 const TOLERANCE = 1.5; // px: half-pixel pointer rounding + border-box rounding
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -30,14 +36,16 @@ function chartOf(page: Page, frameSel = "#component-preview-frame"): Locator {
   return page.locator(frameSel).first().locator('.dx-chart [data-slot="chart"]').first();
 }
 
+function anchorOf(page: Page, frameSel = "#component-preview-frame"): Locator {
+  return page.locator(frameSel).first().locator('[data-slot="chart-tooltip-anchor"]').first();
+}
+
 function tooltipOf(page: Page, frameSel = "#component-preview-frame"): Locator {
   return page.locator(frameSel).first().locator('[data-slot="chart-tooltip"]').first();
 }
 
 async function box(l: Locator): Promise<Box> {
-  const b = await l.boundingBox();
-  if (!b) throw new Error("no bounding box");
-  return b;
+  return measureAtRest(l);
 }
 
 /** The chart box plus each category's hit band, measured with the chart scrolled into view. */
@@ -82,13 +90,16 @@ async function expectTooltipFollows(
       async () => {
         if ((await tooltip.getAttribute("data-state")) !== "open") return "closed";
         const t = await box(tooltip);
-        const sideX = await tooltip.getAttribute("data-side-x");
-        const sideY = await tooltip.getAttribute("data-side-y");
+        // Flipped at the viewport's edge: the box is then left of / above the point.
+        const sideX = t.x - chart.x < pointer.x ? "left" : "right";
+        const sideY = t.y - chart.y < pointer.y - TOLERANCE ? "top" : "bottom";
         const wantX = sideX === "left" ? pointer.x - OFFSET - t.width : pointer.x + OFFSET;
-        const wantY = sideY === "top" ? pointer.y - OFFSET - t.height : pointer.y + OFFSET;
+        const wantY = sideY === "top" ? pointer.y - OFFSET_Y - t.height : pointer.y + OFFSET_Y;
         const dx = t.x - chart.x - wantX;
         const dy = t.y - chart.y - wantY;
-        return (!axes.x || Math.abs(dx) <= TOLERANCE) && (!axes.y || Math.abs(dy) <= TOLERANCE)
+        // Within a few px of the viewport's bottom the box is kept in view instead (the placement script's margin).
+        const kept = t.y + t.height >= (await fixedViewportBox(tooltip.page())).height - 6;
+        return (!axes.x || Math.abs(dx) <= TOLERANCE) && (!axes.y || kept || Math.abs(dy) <= TOLERANCE)
           ? "ok"
           : `off by dx=${dx.toFixed(1)} dy=${dy.toFixed(1)} (sides ${sideX}/${sideY})`;
       },
@@ -97,18 +108,17 @@ async function expectTooltipFollows(
     .toBe("ok");
 }
 
-async function expectInside(tooltip: Locator, chart: Box, message: string) {
+/** The tooltip lies wholly inside the viewport (the engine's boundary), however far it is from the chart box. */
+async function expectInViewport(tooltip: Locator, message: string) {
   await expect
     .poll(
       async () => {
         const t = await box(tooltip);
+        const v = await fixedViewportBox(tooltip.page());
         const slack = 0.75;
-        return t.x >= chart.x - slack &&
-          t.y >= chart.y - slack &&
-          t.x + t.width <= chart.x + chart.width + slack &&
-          t.y + t.height <= chart.y + chart.height + slack
+        return t.x >= -slack && t.y >= -slack && t.x + t.width <= v.width + slack && t.y + t.height <= v.height + slack
           ? "inside"
-          : `outside: tooltip ${JSON.stringify(t)} chart ${JSON.stringify(chart)}`;
+          : `outside the viewport: tooltip ${JSON.stringify(t)} viewport ${JSON.stringify(v)}`;
       },
       { message },
     )
@@ -116,33 +126,28 @@ async function expectInside(tooltip: Locator, chart: Box, message: string) {
 }
 
 /**
- * Waits until the tooltip rests inside the chart and, where one side of the point has room for it, beside the point
- * `px` (page x) rather than over it (a tooltip wider than either side could only be pinned over it). It stays `open`
- * while the pointer moves from one category to the next, so its box is the previous category's until the move lands:
- * one read taken right after `data-state="open"` can be that stale box. A box counts as at rest when two polls in a
- * row (100 ms or more apart) read the same position and size.
+ * Waits until the tooltip rests inside the viewport and beside the point `px` (page x) rather than over it. It stays
+ * `open` while the pointer moves from one category to the next, so its box is the previous category's until the move
+ * lands: one read taken right after `data-state="open"` can be that stale box. A box counts as at rest when two polls
+ * in a row (100 ms or more apart) read the same position and size.
  */
-async function expectInsideBesidePoint(tooltip: Locator, chart: Box, px: number, message: string) {
+async function expectInViewportBesidePoint(tooltip: Locator, px: number, message: string) {
   let previous: Box | undefined;
   await expect
     .poll(
       async () => {
         const t = await box(tooltip);
+        const v = await fixedViewportBox(tooltip.page());
         const last = previous;
         previous = t;
         const atRest =
           !!last && [t.x - last.x, t.y - last.y, t.width - last.width, t.height - last.height].every((d) => Math.abs(d) < 0.5);
         const slack = 0.75;
-        const inside =
-          t.x >= chart.x - slack &&
-          t.y >= chart.y - slack &&
-          t.x + t.width <= chart.x + chart.width + slack &&
-          t.y + t.height <= chart.y + chart.height + slack;
-        const room = Math.max(px - chart.x, chart.x + chart.width - px) - OFFSET;
-        const beside = room < t.width || t.x >= px || t.x + t.width <= px;
+        const inside = t.x >= -slack && t.y >= -slack && t.x + t.width <= v.width + slack && t.y + t.height <= v.height + slack;
+        const beside = t.x >= px || t.x + t.width <= px;
         return atRest && inside && beside
           ? "inside, beside its point"
-          : `${atRest ? "at rest" : "moving"}, ${inside ? "inside" : "outside"} the chart, ${beside ? "beside" : "over"} its point: tooltip ${JSON.stringify(t)} chart ${JSON.stringify(chart)} point x ${px}`;
+          : `${atRest ? "at rest" : "moving"}, ${inside ? "inside" : "outside"} the viewport, ${beside ? "beside" : "over"} its point: tooltip ${JSON.stringify(t)} viewport ${JSON.stringify(v)} point x ${px}`;
       },
       { message },
     )
@@ -156,7 +161,7 @@ async function expectInsideBesidePoint(tooltip: Locator, chart: Box, px: number,
 async function pointsOn(target: Locator, margin = 3): Promise<{ x: number; y: number }[]> {
   await target.scrollIntoViewIfNeeded();
   return target.evaluate((el, m) => {
-    const r = el.getBoundingClientRect();
+    const r = el.getBoundingClientRect();  // rest-ok: hit points of a static mark, probed before the pointer moves
     const hit = (x: number, y: number) => document.elementFromPoint(x, y) === el;
     const found: { x: number; y: number }[] = [];
     const steps = 28;
@@ -177,7 +182,7 @@ test.describe("Cartesian tooltip follows the pointer", () => {
     await gotoHydrated(page, area, { timeout: 20 * 60 * 1000 });
   });
 
-  test("x snaps to the category's point, y tracks the pointer, 10px right/below", async ({ page }) => {
+  test("x snaps to the category's point, y tracks the pointer, 10px right of it", async ({ page }) => {
     const m = await measure(page);
     const tooltip = tooltipOf(page);
     const px = m.pointX(1);
@@ -208,38 +213,54 @@ test.describe("Cartesian tooltip follows the pointer", () => {
     await expect(label).not.toHaveText(first!);
   });
 
-  test("flips to the left of the point near the right edge, staying inside the chart", async ({ page }) => {
+  test("at the chart's right edge it keeps to the right of the point and leaves the chart box", async ({ page }) => {
     const m = await measure(page);
     const tooltip = tooltipOf(page);
     const last = m.bands.length - 1;
     const px = m.pointX(last);
     const y = m.plot.top + 30;
-    await page.mouse.move(m.chart.x + m.chart.width * 0 + px, m.chart.y + y);
+    await page.mouse.move(m.chart.x + px, m.chart.y + y);
     await expect(tooltip).toHaveAttribute("data-state", "open");
-    await expect(tooltip).toHaveAttribute("data-side-x", "left");
+    // The viewport has room on the right, so the box is not flipped: it hangs 10px right of the point.
     await expectTooltipFollows(tooltip, m.chart, { x: px, y }, { x: true, y: true }, "last category");
     const t = await box(tooltip);
-    expect(t.x + t.width, "tooltip's right edge sits left of the point").toBeLessThan(m.chart.x + px);
-    await expectInside(tooltip, m.chart, "flipped tooltip");
-
-    // And the first category does not flip.
-    await page.mouse.move(m.chart.x + m.pointX(0), m.chart.y + y);
-    await expect(tooltip).toHaveAttribute("data-side-x", "right");
+    expect(t.x, "tooltip starts right of the point").toBeGreaterThan(m.chart.x + px);
+    expect(t.x + t.width, "tooltip reaches past the chart box's right edge").toBeGreaterThan(m.chart.x + m.chart.width);
+    await expectInViewport(tooltip, "tooltip at the last category");
   });
 
-  test("flips above the pointer near the bottom edge", async ({ page }) => {
+  test("near the chart's bottom edge it hangs from the pointer's y and leaves the chart box", async ({ page }) => {
+    // The chart high in the viewport, so the box (taller than the strip below the plot) has room to hang.
+    await page.evaluate((dy) => window.scrollBy(0, dy), (await measure(page)).chart.y - 80);
     const m = await measure(page);
     const tooltip = tooltipOf(page);
     const px = m.pointX(1);
     const y = m.plot.bottom - 3;
     await page.mouse.move(m.chart.x + px, m.chart.y + y);
     await expect(tooltip).toHaveAttribute("data-state", "open");
-    await expect(tooltip).toHaveAttribute("data-side-y", "top");
     await expectTooltipFollows(tooltip, m.chart, { x: px, y }, { x: true, y: true }, "near the bottom");
-    await expectInside(tooltip, m.chart, "tooltip above the pointer");
+    const t = await box(tooltip);
+    expect(Math.abs(t.y - (m.chart.y + y)), "tooltip's top edge is on the pointer's y").toBeLessThanOrEqual(TOLERANCE);
+    expect(t.y + t.height, "tooltip reaches past the chart box's bottom edge").toBeGreaterThan(m.chart.y + m.chart.height);
+    await expectInViewport(tooltip, "tooltip from the pointer's y");
   });
 
-  test("never leaves the chart box, wherever the pointer is over the plot", async ({ page }) => {
+  test("where the viewport's bottom edge leaves no room it is kept in view, still beside the point", async ({ page }) => {
+    const m = await measure(page);
+    const tooltip = tooltipOf(page);
+    // Scroll so the plot's bottom is 30px above the viewport's bottom: the box (taller than that) cannot hang from the pointer.
+    const px = m.pointX(1);
+    const y = m.plot.bottom - 3;
+    const viewport = await fixedViewportBox(page);
+    await page.evaluate((dy) => window.scrollBy(0, dy), m.chart.y + m.plot.bottom - (viewport.height - 30));
+    const m2 = await measure(page);
+    await page.mouse.move(m2.chart.x + px, m2.chart.y + y);
+    await expect(tooltip).toHaveAttribute("data-state", "open");
+    await expectTooltipFollows(tooltip, m2.chart, { x: px, y }, { x: true, y: false }, "near the viewport's bottom");
+    await expectInViewport(tooltip, "tooltip kept in view");
+  });
+
+  test("stays inside the viewport and beside its point, wherever the pointer is over the plot", async ({ page }) => {
     const m = await measure(page);
     const tooltip = tooltipOf(page);
     // The plot spans the first point to the last (both ON its edges).
@@ -253,7 +274,7 @@ test.describe("Cartesian tooltip follows the pointer", () => {
         await page.mouse.move(m.chart.x + x, m.chart.y + y);
         await expect(tooltip).toHaveAttribute("data-state", "open");
         opened++;
-        await expectInside(tooltip, m.chart, `pointer at ${x.toFixed(0)},${y.toFixed(0)}`);
+        await expectInViewport(tooltip, `pointer at ${x.toFixed(0)},${y.toFixed(0)}`);
       }
     }
     expect(opened).toBe(63);
@@ -266,14 +287,14 @@ test.describe("Cartesian tooltip follows the pointer", () => {
     await expect(tooltip).toHaveAttribute("data-state", "open");
     // Below the plot (the axis-label strip) is outside the plot: closed.
     await page.mouse.move(m.chart.x + m.pointX(1), m.chart.y + m.chart.height - 2);
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
     await page.mouse.move(m.chart.x + m.pointX(1), m.chart.y + m.plot.top + 30);
     await expect(tooltip).toHaveAttribute("data-state", "open");
     await page.mouse.move(0, 0);
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
   });
 
-  test("keyboard: arrows hang the tooltip off the data point, flipped and clamped like the pointer's", async ({ page }) => {
+  test("keyboard: arrows hang the tooltip off the data point, placed like the pointer's", async ({ page }) => {
     const m = await measure(page);
     const tooltip = tooltipOf(page);
     await chartOf(page).focus(); // opens the first point (keyboard focus)
@@ -286,14 +307,14 @@ test.describe("Cartesian tooltip follows the pointer", () => {
         return Math.abs(t.x - m.chart.x - (px + OFFSET)) <= TOLERANCE;
       })
       .toBe(true);
-    await expectInside(tooltip, m.chart, "keyboard tooltip, 2nd category");
+    await expectInViewport(tooltip, "keyboard tooltip, 2nd category");
 
     await page.keyboard.press("End");
-    await expect(tooltip).toHaveAttribute("data-side-x", "left");
-    await expectInside(tooltip, m.chart, "keyboard tooltip, last category");
+    await expect(tooltip).toHaveAttribute("data-state", "open");
+    await expectInViewport(tooltip, "keyboard tooltip, last category");
 
     await page.keyboard.press("Escape");
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
   });
 });
 
@@ -303,12 +324,12 @@ test.describe("Tooltip motion", () => {
     return page.evaluate(
       (n) =>
         new Promise<{ x: number; y: number }[]>((resolve) => {
-          const tip = document.querySelector('#component-preview-frame [data-slot="chart-tooltip"]')!;
           const out: { x: number; y: number }[] = [];
           let frame = 0;
           const tick = () => {
-            if (tip.getAttribute("data-state") === "open" && getComputedStyle(tip).visibility !== "hidden") {
-              const r = tip.getBoundingClientRect();
+            const tip = document.querySelector('#component-preview-frame [data-slot="chart-tooltip"]');
+            if (tip && tip.getAttribute("data-state") === "open" && getComputedStyle(tip).visibility !== "hidden") {
+              const r = tip.getBoundingClientRect();  // rest-ok: a sampler: it measures the tooltip while it moves, frame by frame
               out.push({ x: r.x, y: r.y });
             }
             if (++frame < n) requestAnimationFrame(tick);
@@ -326,7 +347,7 @@ test.describe("Tooltip motion", () => {
     const tooltip = tooltipOf(page);
     for (const round of [0, 1]) {
       await page.mouse.move(0, 0);
-      await expect(tooltip).toHaveAttribute("data-state", "closed");
+      await expect(tooltip).toHaveCount(0);
       const sampled = sampleTooltip(page, 30);
       await page.mouse.move(m.chart.x + m.pointX(2), m.chart.y + m.plot.top + 60);
       const samples = await sampled;
@@ -356,7 +377,8 @@ test.describe("Tooltip motion", () => {
     expect(to - from, "it did move").toBeGreaterThan(20);
     const between = samples.filter((s) => s.x > from + 2 && s.x < to - 2);
     expect(between.length, "intermediate frames between the two positions").toBeGreaterThan(1);
-    const duration = await tooltip.evaluate((el) => getComputedStyle(el).transitionDuration);
+    // The point anchor eases between points; the tooltip follows it.
+    const duration = await anchorOf(page).evaluate((el) => getComputedStyle(el).transitionDuration);
     expect(duration).not.toBe("0s");
   });
 
@@ -368,10 +390,11 @@ test.describe("Tooltip motion", () => {
     // Open it and move it twice, so motion is as enabled as it ever gets.
     await page.mouse.move(m.chart.x + m.pointX(1), m.chart.y + m.plot.top + 40);
     await page.mouse.move(m.chart.x + m.pointX(2), m.chart.y + m.plot.top + 70);
-    await expect(tooltip).toHaveAttribute("data-motion", "true");
-    // The theme's reduced-motion token is the single source of truth for "off": the transition
+    const anchor = anchorOf(page);
+    await expect(anchor).toHaveAttribute("data-motion", "true");
+    // The theme's reduced-motion token is the single source of truth for "off": the anchor's transition
     // runs for exactly that duration (a near-zero one, not the literal 0s), read from the page.
-    const { duration, token } = await tooltip.evaluate((el) => {
+    const { duration, token } = await anchor.evaluate((el) => {
       const probe = document.createElement("div");
       probe.style.transitionDuration = "var(--dx-motion-duration-reduced)";
       document.body.appendChild(probe);
@@ -402,7 +425,7 @@ test.describe("Horizontal bars follow the pointer along x and snap along y", () 
     const x1 = x0 + 60;
     await page.mouse.move(m.chart.x + x1, m.chart.y + rowY(1) + 4);
     await expectTooltipFollows(tooltip, m.chart, { x: x1, y: rowY(1) }, { x: true, y: true }, "row 1, moved right");
-    await expectInside(tooltip, m.chart, "horizontal bar tooltip");
+    await expectInViewport(tooltip, "horizontal bar tooltip");
   });
 });
 
@@ -448,7 +471,7 @@ test.describe("Pie tooltip", () => {
     expect(Math.hypot(a.x - b.x, a.y - b.y), "two distinct points on the slice").toBeGreaterThan(15);
     await page.mouse.move(a.x, a.y);
     await expect(tooltip).toHaveAttribute("data-state", "open");
-    await expectInside(tooltip, chart, "pie tooltip");
+    await expectInViewport(tooltip, "pie tooltip");
     const first = await box(tooltip);
     await page.mouse.move(b.x, b.y);
     await expect(tooltip).toHaveAttribute("data-state", "open");
@@ -474,7 +497,7 @@ test.describe("Pie tooltip", () => {
     await page.mouse.move(p.x, p.y);
     await expect(tooltip).toHaveAttribute("data-state", "open");
     await page.mouse.move(0, 0);
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
   });
 });
 
@@ -491,7 +514,7 @@ test.describe("Radar and radial tooltips follow the pointer", () => {
     for (const p of [a, b]) {
       await page.mouse.move(p.x, p.y);
       await expectTooltipFollows(tooltip, chart, { x: p.x - chart.x, y: p.y - chart.y }, { x: true, y: true }, "radar pointer");
-      await expectInside(tooltip, chart, "radar tooltip");
+      await expectInViewport(tooltip, "radar tooltip");
     }
   });
 
@@ -507,21 +530,23 @@ test.describe("Radar and radial tooltips follow the pointer", () => {
     for (const p of [a, b]) {
       await page.mouse.move(p.x, p.y);
       await expectTooltipFollows(tooltip, chart, { x: p.x - chart.x, y: p.y - chart.y }, { x: true, y: true }, "radial pointer");
-      await expectInside(tooltip, chart, "radial tooltip");
+      await expectInViewport(tooltip, "radial tooltip");
     }
     await expect(tooltip.locator('[data-slot="chart-tooltip-name"]')).toHaveText("Chrome");
   });
 });
 
-/** Records every data-state change of the first tooltip in `frameSel` from now on. */
+/** Records every change of the first tooltip's data-state in `frameSel` from now on (`absent` while it has no element). */
 async function recordStates(page: Page, frameSel = "#component-preview-frame") {
   await page.evaluate((sel) => {
-    const tip = document.querySelector(`${sel} [data-slot="chart-tooltip"]`)!;
+    const frame = document.querySelector(sel)!;
     (window as any).__tipStates = [];
-    new MutationObserver(() => (window as any).__tipStates.push(tip.getAttribute("data-state"))).observe(tip, {
-      attributes: true,
-      attributeFilter: ["data-state"],
-    });
+    const read = () => document.querySelector(`${sel} [data-slot="chart-tooltip"]`)?.getAttribute("data-state") ?? "absent";
+    new MutationObserver(() => {
+      const states = (window as any).__tipStates as string[];
+      const now = read();
+      if (states[states.length - 1] !== now) states.push(now);
+    }).observe(frame, { attributes: true, attributeFilter: ["data-state"], childList: true, subtree: true });
   }, frameSel);
   return () => page.evaluate(() => (window as any).__tipStates as string[]);
 }
@@ -570,16 +595,16 @@ test.describe("First open", () => {
     const last = m.bands.length - 1;
     for (const i of [last - 1, last]) {
       await page.mouse.move(0, 0);
-      await expect(tooltipOf(page)).toHaveAttribute("data-state", "closed");
+      await expect(tooltipOf(page)).toHaveCount(0);
       const sampled = page.evaluate(
         () =>
           new Promise<{ x: number; y: number }[]>((resolve) => {
-            const tip = document.querySelector('#component-preview-frame [data-slot="chart-tooltip"]')!;
             const out: { x: number; y: number }[] = [];
             let n = 0;
             const tick = () => {
-              if (tip.getAttribute("data-state") === "open" && getComputedStyle(tip).visibility !== "hidden") {
-                const r = tip.getBoundingClientRect();
+              const tip = document.querySelector('#component-preview-frame [data-slot="chart-tooltip"]');
+              if (tip && tip.getAttribute("data-state") === "open" && getComputedStyle(tip).visibility !== "hidden") {
+                const r = tip.getBoundingClientRect();  // rest-ok: a sampler: it measures the tooltip while it moves, frame by frame
                 out.push({ x: r.x, y: r.y });
               }
               if (++n < 40) requestAnimationFrame(tick);
@@ -602,7 +627,7 @@ test.describe("First open", () => {
 test.describe("Narrow chart (phone)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("where neither side has room the tooltip pins beside its point on the roomier side, inside the chart", async ({
+  test("it stays beside its point and inside the viewport at every category", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -610,10 +635,15 @@ test.describe("Narrow chart (phone)", () => {
     const m = await measure(page);
     const tooltip = tooltipOf(page);
     expect(m.chart.width, "the chart is narrower than ~2 tooltips").toBeLessThan(330);
+    // At the last category the viewport has no room on the right: the box flips to the left of the point.
+    const last = m.bands.length - 1;
+    await page.mouse.move(m.chart.x + m.pointX(last), m.chart.y + m.plot.top + 40);
+    await expect(tooltip).toHaveAttribute("data-state", "open");
+    await expect.poll(async () => (await box(tooltip)).x + (await box(tooltip)).width).toBeLessThan(m.chart.x + m.pointX(last));
     for (let i = 0; i < m.bands.length; i++) {
       await page.mouse.move(m.chart.x + m.pointX(i), m.chart.y + m.plot.top + 40);
       await expect(tooltip).toHaveAttribute("data-state", "open");
-      await expectInsideBesidePoint(tooltip, m.chart, m.chart.x + m.pointX(i), `category ${i}`);
+      await expectInViewportBesidePoint(tooltip, m.chart.x + m.pointX(i), `category ${i}`);
     }
   });
 });
@@ -632,7 +662,7 @@ test.describe("Touch", () => {
     await page.touchscreen.tap(m.chart.x + m.pointX(1), y);
     await expect(tooltip).toHaveAttribute("data-state", "open");
     const first = await label.textContent();
-    await expectInside(tooltip, m.chart, "tapped tooltip");
+    await expectInViewport(tooltip, "tapped tooltip");
     await page.waitForTimeout(500);
     await expect(tooltip, "stays after the finger lifted").toHaveAttribute("data-state", "open");
 
@@ -642,7 +672,7 @@ test.describe("Touch", () => {
 
     // Tapping outside the chart (the card's own title) closes it.
     await page.locator("#component-preview-frame .dx-card-title").first().tap();
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
   });
 
   test("dragging a finger across the chart scrubs the tooltip between categories", async ({ page }) => {
@@ -702,15 +732,15 @@ test.describe("A late pointer result never reopens a closed tooltip", () => {
     const stuck = await page.evaluate(async () => {
       const wrapper = document.querySelector('#component-preview-frame [data-slot="chart"]')!;
       const svg = wrapper.querySelector("svg")!;
-      const tip = wrapper.parentElement!.querySelector('[data-slot="chart-tooltip"]')!;
-      const r = wrapper.getBoundingClientRect();
+      const root = wrapper.parentElement!;
+      const r = wrapper.getBoundingClientRect();  // rest-ok: the chart wrapper is static; its only animation is the tooltip fade, which moves opacity only
       let stuck = 0;
       for (let i = 0; i < 30; i++) {
         const o = { bubbles: true, clientX: r.x + 60 + i * 8, clientY: r.y + 60, pointerType: "mouse", pointerId: 1, isPrimary: true };
         svg.dispatchEvent(new PointerEvent("pointermove", o));
         wrapper.dispatchEvent(new PointerEvent("pointerleave", { ...o, bubbles: false, clientX: r.x - 50 }));
         await new Promise((resolve) => setTimeout(resolve, 80));
-        if (tip.getAttribute("data-state") === "open") stuck++;
+        if (root.querySelector('[data-slot="chart-tooltip"]')?.getAttribute("data-state") === "open") stuck++;
       }
       return stuck;
     });
@@ -723,7 +753,7 @@ test.describe("A late pointer result never reopens a closed tooltip", () => {
     const m = await measure(page);
     await page.evaluate(() => {
       const wrapper = document.querySelector('#component-preview-frame [data-slot="chart"]')!;
-      const r = wrapper.getBoundingClientRect();
+      const r = wrapper.getBoundingClientRect();  // rest-ok: the chart wrapper is static; its only animation is the tooltip fade, which moves opacity only
       const o = { bubbles: true, clientX: r.x + 80, clientY: r.y + 60, pointerType: "mouse", pointerId: 1, isPrimary: true };
       wrapper.querySelector("svg")!.dispatchEvent(new PointerEvent("pointermove", o));
       wrapper.dispatchEvent(new PointerEvent("pointerleave", { ...o, bubbles: false }));
@@ -746,7 +776,7 @@ test.describe("defaultIndex: the tooltip starts open", () => {
       await expect(tooltip, `${variant}: open on load`).toHaveAttribute("data-state", "open");
       await expect(tooltip, `${variant}: placed once measured`).toHaveAttribute("data-placed", "true");
       await expect(tooltip, `${variant}: visible`).toBeVisible();
-      await expectInside(tooltip, await box(chartOf(page, frame)), `${variant}: default tooltip`);
+      await expectInViewport(tooltip, `${variant}: default tooltip`);
     }
   });
 
@@ -771,9 +801,9 @@ test.describe("defaultIndex: the tooltip starts open", () => {
     await page.mouse.move(m.chart.x + m.pointX(4), m.chart.y + m.plot.top + 40);
     await expect(label).not.toHaveText(initial!);
     await page.mouse.move(0, 0);
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
     await page.waitForTimeout(300);
-    await expect(tooltip, "the default is not re-applied").toHaveAttribute("data-state", "closed");
+    await expect(tooltip, "the default is not re-applied").toHaveCount(0);
   });
 
   test("the server render already has it open (before the wasm loads)", async ({ request }) => {
@@ -876,7 +906,7 @@ test.describe("Keyboard focus opens the first point", () => {
     await expect(tooltip).toHaveAttribute("data-state", "open");
     await expectTooltipFollows(tooltip, m.chart, { x: m.pointX(0), y: 0 }, { x: true, y: false }, "first point");
     await page.keyboard.press("Tab");
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
   });
 
   test("a click's own focus does not jump to the first point", async ({ page }) => {
@@ -887,19 +917,16 @@ test.describe("Keyboard focus opens the first point", () => {
     await expect(tooltip).toHaveAttribute("data-state", "open");
     const first = await label.textContent();
     await page.keyboard.press("Tab");
-    await expect(tooltip).toHaveAttribute("data-state", "closed");
+    await expect(tooltip).toHaveCount(0);
     // Tab moved focus on and may have scrolled the page: measure again.
     const m = await measure(page);
     await page.evaluate(() => {
-      const label = document.querySelector('#component-preview-frame [data-slot="chart-tooltip"]')!;
+      const frame = document.querySelector("#component-preview-frame")!;
       (window as any).__labels = [];
-      new MutationObserver(() => (window as any).__labels.push(label.textContent)).observe(label, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ["data-state"],
-      });
+      new MutationObserver(() => {
+        const text = document.querySelector('#component-preview-frame [data-slot="chart-tooltip"]')?.textContent;
+        if (text) (window as any).__labels.push(text);
+      }).observe(frame, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-state"] });
     });
     await page.mouse.click(m.chart.x + m.pointX(3), m.chart.y + m.plot.top + 50);
     await expect(tooltip).toHaveAttribute("data-state", "open");

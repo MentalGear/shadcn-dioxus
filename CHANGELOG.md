@@ -7,6 +7,15 @@ below are collected under "Unreleased" and move under a version heading at the f
 
 ### Changed
 
+- **The chart tooltip escapes the chart box.** `ChartTooltip` is now the Tooltip's content layer on the top layer, anchored
+  to one invisible point element that slides between data points, so a small chart no longer squeezes it and a clipping
+  or scrolling ancestor no longer cuts it; it flips at the viewport's edge instead of the chart's, closes on Escape
+  wherever focus is, and a closed tooltip has no element (it is removed after its fade-out). On a browser without CSS
+  anchor positioning it sits beside the data point and jumps from point to point. `data-side-x` and `data-side-y`
+  exist only in the opt-out below. Set the new `allow_escape_view_box: false` (Recharts'
+  `allowEscapeViewBox`, inverted default) to keep the tooltip inside the chart box as before. The theme's
+  `.dx-chart-tooltip` rules split by placement; a stylesheet of your own that positions the tooltip should select
+  `:not([popover])` for the in-box one.
 - **Sheet, Drawer and the modal Popover reverse their entry when closed in the middle of it.** Each enters and exits with
   one transition (`translate` for the two edge panels, `opacity`, `scale` and `translate` for the Popover) instead of a
   keyframe pair, so a close while the panel is still sliding or fading in carries it back from where it is, where it used

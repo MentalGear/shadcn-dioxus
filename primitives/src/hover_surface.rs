@@ -49,6 +49,10 @@ pub(crate) struct HoverSurfaceConfig {
     /// Whose attribute wins a clash on the trigger: the caller's (a tooltip) or the surface's own (a hover
     /// card, row 93's "owned wins"). Listeners run both either way.
     pub(crate) caller_wins: bool,
+    /// Whether the content mounts in the same render as `open` (the server's too), not a few frames after it: a
+    /// surface that is open from the first render (a chart's `default_index`) then has its markup before the
+    /// client runs.
+    pub(crate) mount_with_open: bool,
 }
 
 /// [`crate::tooltip`]'s configuration.
@@ -61,6 +65,7 @@ pub(crate) const TOOLTIP: HoverSurfaceConfig = HoverSurfaceConfig {
     press_closes: true,
     close_on_scroll: true,
     caller_wins: true,
+    mount_with_open: false,
 };
 
 /// [`crate::hover_card`]'s configuration.
@@ -73,7 +78,33 @@ pub(crate) const HOVER_CARD: HoverSurfaceConfig = HoverSurfaceConfig {
     press_closes: false,
     close_on_scroll: false,
     caller_wins: false,
+    mount_with_open: false,
 };
+
+/// The chart tooltip's configuration ([`crate::chart::ChartTooltip`]): a tooltip-kind content that the chart opens
+/// itself, with no trigger. The gap is the offset from the data point, and no scroll closes it (the engine and the
+/// placement script both follow the page's scroll).
+pub(crate) const CHART_TOOLTIP: HoverSurfaceConfig = HoverSurfaceConfig {
+    kind: SurfaceKind::Tooltip,
+    gap: 10,
+    describes: Describes::Always,
+    trigger_role: None,
+    trigger_generated_id: false,
+    press_closes: false,
+    close_on_scroll: false,
+    caller_wins: true,
+    mount_with_open: true,
+};
+
+/// The id an anchor element and its content share: the content's own id, plus `anchor_key` when the anchor is a
+/// point that moves between keys (empty for a trigger).
+fn anchor_id(content_id: &str, anchor_key: &str) -> String {
+    if anchor_key.is_empty() {
+        content_id.to_string()
+    } else {
+        format!("{content_id}-{anchor_key}")
+    }
+}
 
 #[derive(Clone, Copy)]
 struct HoverSurfaceCtx {
@@ -267,6 +298,30 @@ pub(crate) fn HoverSurfaceTrigger(props: HoverSurfaceTriggerProps) -> Element {
     }
 }
 
+/// The props of [`HoverSurfacePointAnchor`].
+#[derive(Props, Clone, PartialEq)]
+pub(crate) struct HoverSurfacePointAnchorProps {
+    /// The anchor's key, the same as the content's `anchor_key`: it is part of the anchor's name, so a new key
+    /// re-binds the content (and re-runs the placement script on an engine without anchor positioning).
+    #[props(default)]
+    pub(crate) anchor_key: String,
+    /// The anchor's own attributes; its position is the caller's, as `style`.
+    #[props(extends = GlobalAttributes)]
+    pub(crate) attributes: Vec<Attribute>,
+}
+
+/// An element that is the surface's anchor in place of a trigger: the caller positions it (a point on a chart),
+/// the content is placed beside it. It carries the anchor name, nothing else.
+#[component]
+pub(crate) fn HoverSurfacePointAnchor(props: HoverSurfacePointAnchorProps) -> Element {
+    let ctx: HoverSurfaceCtx = use_context();
+    let anchor = anchor_id(&ctx.content_id.cloned(), &props.anchor_key);
+    let attributes = crate::top_layer::anchored_trigger_attributes(&anchor, props.attributes);
+    rsx! {
+        div { ..attributes }
+    }
+}
+
 /// The props of [`HoverSurfaceContent`].
 #[derive(Props, Clone, PartialEq)]
 pub(crate) struct HoverSurfaceContentProps {
@@ -279,6 +334,9 @@ pub(crate) struct HoverSurfaceContentProps {
     /// Keeps the content in the DOM, hidden, while it is closed.
     #[props(default = false)]
     pub(crate) force_mount: bool,
+    /// The key of the anchor the content is bound to, for a [`HoverSurfacePointAnchor`] (empty: the trigger).
+    #[props(default)]
+    pub(crate) anchor_key: String,
     #[props(extends = GlobalAttributes)]
     pub(crate) attributes: Vec<Attribute>,
     pub(crate) children: Element,
@@ -306,7 +364,7 @@ pub(crate) fn HoverSurfaceContent(props: HoverSurfaceContentProps) -> Element {
     // is the instance's key, so the content is remounted at each of those edges -- one whose exit
     // animation has finished leaves the top layer by being replaced, exactly as an unmounted one does,
     // and never stays a closed panel that is still painted.
-    let shown = render();
+    let shown = render() || (ctx.config.mount_with_open && (ctx.open)());
     rsx! {
         if shown || props.force_mount {
             HoverSurfaceContentRendered {
@@ -317,6 +375,7 @@ pub(crate) fn HoverSurfaceContent(props: HoverSurfaceContentProps) -> Element {
                 set_open: ctx.set_open,
                 side: props.side,
                 align: props.align,
+                anchor_key: props.anchor_key,
                 attributes: props.attributes,
                 children: props.children,
             }
@@ -356,6 +415,8 @@ fn HoverSurfaceContentRendered(
     side: ContentSide,
     /// Alignment of the content relative to the trigger.
     align: ContentAlign,
+    /// The key of the point anchor the content is bound to (empty: the trigger).
+    anchor_key: String,
     /// Extra HTML attributes for the content element.
     attributes: Vec<Attribute>,
     /// The content's children.
@@ -378,7 +439,7 @@ fn HoverSurfaceContentRendered(
                 popover: crate::top_layer::PopoverKind::Manual,
                 sync: crate::top_layer::PanelSync::WhileMounted,
                 placement: crate::top_layer::AnchoredPlacement::Anchored {
-                    anchor_id: id.clone(),
+                    anchor_id: anchor_id(&id, &anchor_key),
                     side,
                     align,
                     gap: config.gap,
@@ -409,7 +470,7 @@ fn HoverSurfaceContentRendered(
     };
     #[cfg(feature = "native")]
     let attributes = {
-        let _ = (set_open, config);
+        let _ = (set_open, config, anchor_key);
         // Owned by this component: role and the open state win over a caller's own attributes (row 93).
         merge_attributes(vec![
             attributes,

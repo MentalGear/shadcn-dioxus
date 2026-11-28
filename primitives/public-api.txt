@@ -905,6 +905,7 @@ chart::ChartSeries.key  field String
 chart::ChartSeries.label  field String  #[doc = " hidden data table's column header, and as each swatch's accessible"]
 chart::ChartTooltip  fn ChartTooltip(props: ChartTooltipProps) -> Element  #[doc = " `aria-hidden=\"true\"` on the root: this tooltip is a sighted-user"]  #[doc = " convenience, not the accessible data path -- the hidden `<table>`"]  #[component]
 chart::ChartTooltipProps  struct ChartTooltipProps  #[derive(Props, Clone, PartialEq)]
+chart::ChartTooltipProps.allow_escape_view_box  field bool  #[props(default = true)]
 chart::ChartTooltipProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 chart::ChartTooltipProps.children  field Option<Element>  #[props(default)]
 chart::ChartTooltipProps.formatter  field Option<Callback<TooltipRow, Element>>  #[props(default)]
@@ -1636,6 +1637,7 @@ chart::stack_with_mode  use engine::stack_with_mode
 chart::tooltip  mod
 chart::tooltip::ChartTooltip  fn ChartTooltip(props: ChartTooltipProps) -> Element  #[doc = " `aria-hidden=\"true\"` on the root: this tooltip is a sighted-user"]  #[doc = " convenience, not the accessible data path -- the hidden `<table>`"]  #[component]
 chart::tooltip::ChartTooltipProps  struct ChartTooltipProps  #[derive(Props, Clone, PartialEq)]
+chart::tooltip::ChartTooltipProps.allow_escape_view_box  field bool  #[props(default = true)]
 chart::tooltip::ChartTooltipProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 chart::tooltip::ChartTooltipProps.children  field Option<Element>  #[props(default)]
 chart::tooltip::ChartTooltipProps.formatter  field Option<Callback<TooltipRow, Element>>  #[props(default)]

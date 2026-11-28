@@ -1,10 +1,10 @@
 ---
 id: 517
 title: "Chart tooltips are confined to the chart box and get pushed around in small charts: build them on the Tooltip's content layer with a point anchor"
-status: "APPROVED 2026-11-14. The tooltip escapes the chart box by default, hides on scroll where it cannot…"
+status: "BUILT 2026-11-28 on lane/chart-tooltip (awaiting the batch merge). The tooltip escapes the chart box by default on the Tooltip's content layer; `allow_escape_view_box: false` keeps the old in-box placement."
 size: "M (inferred)."
 area: primitives
-updated: 2026-11-18
+updated: 2026-11-28
 ---
 
 # Row 517: the chart tooltip on the Tooltip's content layer
@@ -18,7 +18,7 @@ its container and whether the library's `Tooltip` can be used directly.
 
 ## Status / trigger
 
-APPROVED 2026-11-14. The tooltip escapes the chart box by default, hides on scroll where it cannot follow, and takes the `Tooltip`'s Escape scope. It follows rows 519 and 449, which shape the layer it sits on, and row [528](./528-hoversurface-tooltip-and-hovercard-as-one-surface.md) (`HoverSurface`), whose content half it builds on. It waits for the owner's go after row 528 (`STATUS.md`, "Next").
+APPROVED 2026-11-14; BUILT 2026-11-28 on `lane/chart-tooltip` (see "What was built"). The tooltip escapes the chart box by default and takes the `Tooltip`'s Escape scope. It follows rows 519 and 449, which shape the layer it sits on, and row [528](./528-hoversurface-tooltip-and-hovercard-as-one-surface.md) (`HoverSurface`), whose content half it builds on. It waits for the owner's go after row 528 (`STATUS.md`, "Next").
 
 ## Size
 
@@ -44,3 +44,39 @@ M (inferred).
   and does not track a moving anchor); and the open question of the slide.
 - **Proof.** A spec with the chart inside a clipping ancestor and inside a scrolling one: the tooltip is fully
   visible, stays in the viewport, and hides or follows on scroll.
+
+## What was built (2026-11-28)
+
+- **The construction.** `ChartTooltip` dispatches on `allow_escape_view_box` (default `true`, Recharts' `allowEscapeViewBox`,
+  inverted default). `true`: `ChartTooltipLayer` renders a `HoverSurface` root (`display: contents`, the `CHART_TOOLTIP`
+  config: no scroll close, `mount_with_open`), one `HoverSurfacePointAnchor` (`data-slot="chart-tooltip-anchor"`, an
+  absolutely positioned 0x0 element at the point in the chart's grid area, its `left`/`top` written inline) and one
+  `HoverSurfaceContent` (side right, align start) whose anchor name is `--dxa-<id>-p<index>`. `false`: the old component,
+  unchanged, as `ChartTooltipInBox`. Both share `tooltip_body` for the label and rows. `HoverSurfacePointAnchor` and the
+  content's `anchor_key` are `pub(crate)`; `Tooltip`'s and `HoverCard`'s props and behaviour did not change
+  (`mount_with_open` is `false` for both).
+- **The slide (owner 2026-11-28, option A).** The anchor transitions `left`/`top` on the chart's motion token while
+  `data-motion="true"` (from the second open render on, so a tooltip that has just opened sits at its point); the content
+  follows its anchor through CSS anchor positioning. Reduced motion shortens the transition to the reduced token (a jump).
+  `@supports not (anchor-name: --a)` turns the transition off.
+- **Where anchor positioning is missing.** The placement script puts the content beside the data point and the tooltip
+  jumps from point to point: the anchor's name carries the datum index, so the script (whose dependencies include the
+  anchor id) re-installs per point. It follows the data point, not the pointer's continuous y or x (`Follow::Pointer*`
+  charts), because the script reads the anchor once per install. The content's top edge is on the point's y in both paths.
+- **The vertical offset is 0.** The engine's right-side placement has no vertical gap and any `margin-top` would take the
+  box off its two contract spots and hand it to the script, so the box is 10px right of the point (the script's gap) with
+  its top edge on the point's y, where the in-box tooltip sat 10px below as well. Near the viewport's bottom the box is
+  kept in view (flipped above the point by the engine, or nudged by the script), still beside the point.
+- **Behaviour that changed for the default.** A closed tooltip has no element (the content layer unmounts after its exit
+  animation; `chart_tooltip_fade` and `chart_tooltip_follow` read `count 0` for closed). The fade is the theme's
+  `dx-fade-in`/`dx-fade-out` keyframes on the content, not a transition on an always-rendered box. `data-side-x`/`-y`
+  exist only in the opt-out. An open tooltip (`default_index`) is in the server render (`mount_with_open`), held
+  transparent by `data-placed="false"` until the chart box is measured. Escape closes it wherever focus is (the
+  Tooltip's dismiss scope). It does not hide on scroll: with anchor positioning it follows its anchor, and the script
+  follows a scroll too.
+- **Proof.** See the lane report: `chart_tooltip_layer.spec.ts` (new: top layer and beyond the chart box, a clipping and
+  transformed ancestor, a scrolling ancestor, Escape, the slide, reduced motion, an engine without anchor positioning),
+  the four existing chart tooltip specs (changed where the placement changed), unit tests for both placements, and a
+  negative control (the same specs against a copy of the tree whose default is the in-box placement).
+- **Open.** The opt-out has no demo, so only a unit test covers it. The fallback follows the data point, not the pointer,
+  on `Follow::Pointer*` charts.
