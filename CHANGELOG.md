@@ -7,6 +7,12 @@ below are collected under "Unreleased" and move under a version heading at the f
 
 ### Changed
 
+- **Sheet, Drawer and the modal Popover reverse their entry when closed in the middle of it.** Each enters and exits with
+  one transition (`translate` for the two edge panels, `opacity`, `scale` and `translate` for the Popover) instead of a
+  keyframe pair, so a close while the panel is still sliding or fading in carries it back from where it is, where it used
+  to jump to the open pose and leave from there. Your own `animation` on these panels no longer meets the theme's
+  keyframes; set `transition` for a different motion. A non-modal Popover, the other floating panels and a non-`<dialog>`
+  edge panel keep their keyframes.
 - **Popovers, menus, tooltips, hover cards, select and combobox lists open through one page executor.** The open level
   is decided in Rust and applied by the bridge's executor, which never reports its own show or hide back and stamps a
   light dismiss or Escape with the command it answers, so a late browser event can no longer reopen a menu that was just

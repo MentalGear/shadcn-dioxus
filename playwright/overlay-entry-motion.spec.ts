@@ -322,3 +322,105 @@ test.describe("modal dialog: the entering frame", () => {
     expect(frame.pointerEvents).toBe("auto");
   });
 });
+
+/**
+ * A close in the middle of an edge or floating panel's entry reverses it. Sheet, Drawer and the modal Popover are
+ * `<dialog>` panels the driver renders at their resting pose a frame before `data-open`, so their entry is a transition
+ * a close reverses from where the panel is. Were the entry a keyframe animation, the close would cancel it and the
+ * exit would start from the fully open pose, a visible jump toward the open position. The panel's distance from its
+ * open rect is measured on the frame before the close and on every frame after it: it never shrinks.
+ */
+type MidEntryKind = {
+  name: string;
+  url: string;
+  open: (page: Page) => Promise<void>;
+  panel: string;
+  /** The custom property that sets the entry and exit duration, slowed so a mid-entry close is measurable. */
+  slow: string;
+};
+
+const MID_ENTRY_KINDS: MidEntryKind[] = [
+  {
+    name: "sheet (right side)",
+    url: `${BASE_URL}/component/sheet/`,
+    open: async (page) => {
+      await page.getByRole("button", { name: "Right" }).click();
+    },
+    panel: 'dialog[open][data-dx-surface="edge"]',
+    slow: 'dialog[data-dx-surface="edge"] { --dx-edge-duration-enter: 1600ms !important; --dx-edge-duration-exit: 1600ms !important; }',
+  },
+  {
+    name: "drawer",
+    url: `${BASE_URL}/component/drawer/`,
+    open: async (page) => {
+      await page.getByRole("button", { name: "Move Goal" }).click();
+    },
+    panel: 'dialog[open][data-dx-surface="edge"]',
+    slow: 'dialog[data-dx-surface="edge"] { --dx-edge-duration-enter: 1600ms !important; --dx-edge-duration-exit: 1600ms !important; }',
+  },
+  {
+    name: "modal popover",
+    url: `${BASE_URL}/component/popover/`,
+    // popover demo: the modal variant's one button.
+    open: async (page) => {
+      await demoRole(page, "button", 0, "modal").click();
+    },
+    panel: 'dialog[open][data-dx-surface="floating"]',
+    slow: ":root { --dx-floating-duration: 1600ms !important; }",
+  },
+];
+
+for (const kind of MID_ENTRY_KINDS) {
+  test(`${kind.name}: a close in the middle of the entry reverses it instead of jumping to the open pose`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await gotoHydrated(page, kind.url, GOTO);
+    await page.addStyleTag({ content: kind.slow });
+
+    // The open pose: the panel's rect once the first, uninterrupted entry has settled.
+    await kind.open(page);
+    const panel = page.locator(kind.panel);
+    await expect(panel).toHaveCount(1);
+    await expect.poll(() => panel.evaluate((el) => el.getAnimations().length), { timeout: 15_000 }).toBe(0);
+    const openRect = await panel.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top };
+    });
+    await page.keyboard.press("Escape");
+    await expect(page.locator(kind.panel)).toHaveCount(0, { timeout: 15_000 });
+
+    // The entry again, closed once the panel is visibly on its way in.
+    await kind.open(page);
+    await expect(panel).toHaveCount(1);
+    const result = await page.evaluate(
+      async ({ selector, open }) => {
+        const el = document.querySelector<HTMLElement>(selector)!;
+        const distance = () => {
+          const r = el.getBoundingClientRect();
+          return Math.abs(r.left - open.left) + Math.abs(r.top - open.top) + (1 - Number(getComputedStyle(el).opacity)) * 100;
+        };
+        const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        // Mid-entry: halfway between the resting pose (the first frame's distance) and the open pose.
+        let start = distance();
+        for (let d = start; el.isConnected && !(d < start * 0.65 && d > start * 0.35); d = distance()) {
+          start = Math.max(start, d);
+          await nextFrame();
+        }
+        const before = distance();
+        el.dispatchEvent(new Event("cancel", { cancelable: true }));
+        const after: number[] = [];
+        for (let i = 0; i < 8 && el.isConnected; i++) {
+          await nextFrame();
+          after.push(distance());
+        }
+        return { start, before, after };
+      },
+      { selector: kind.panel, open: openRect },
+    );
+    expect(result.after.length, "the panel went away within a few frames of the close").toBeGreaterThan(3);
+    for (const d of result.after) {
+      // The entry keeps moving for the frames the close takes to land; a keyframe exit would start from the open pose
+      // (distance 0), half the travel away from where the panel was.
+      expect(d, `the panel jumped toward the open pose: start ${result.start}, before ${result.before}, after ${JSON.stringify(result.after)}`).toBeGreaterThanOrEqual(result.before - result.start * 0.15);
+    }
+  });
+}

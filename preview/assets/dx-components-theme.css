@@ -1802,26 +1802,53 @@ html:not([data-dx-press-feedback="off"]) [role="radio"][class*=" dx-"]:not([disa
   color: var(--dx-background);
 }
 
-:where([data-dx-surface="floating"][data-open]) {
+:where([data-dx-surface="floating"]:is(:not(dialog), [popover])[data-open]) {
   animation: var(--dx-floating-enter, dx-pop-in) var(--dx-floating-duration) var(--dx-floating-ease-enter) forwards;
 }
 
-:where([data-dx-surface="floating"][data-closed]) {
+:where([data-dx-surface="floating"]:is(:not(dialog), [popover])[data-closed]) {
   animation: var(--dx-floating-exit, dx-pop-out) var(--dx-floating-duration) var(--dx-floating-ease-exit) forwards;
+}
+
+:where([data-dx-surface="floating"][data-closed]) {
   opacity: 0;
   pointer-events: none;
 }
 
-/* The modal Popover's entering frame renders at the panel's rest, so it is invisible until `data-open` starts
- * `--dx-floating-enter`. It takes pointer events: only `data-closed` is inert. */
-:where([data-dx-surface="floating"][data-entering]) {
+/* The modal Popover (a `<dialog>` opened with `showModal()`, never `[popover]`) enters and exits with one
+ * transition between its rendered resting pose (the pose `dx-pop-in` starts from) and the open pose, for the
+ * reason the edge panels do (see "Edge panel" below): `data-open` lands a frame after `showModal()` rendered
+ * the dialog, so a close in the middle of the entry reverses it. Its entering frame rests at `opacity: 0`
+ * and takes pointer events: only `data-closed` is inert. */
+:where(dialog[data-dx-surface="floating"]:not([popover])) {
   opacity: 0;
+  scale: 0.95;
+  transition:
+    opacity var(--dx-floating-duration) var(--dx-floating-ease-exit),
+    scale var(--dx-floating-duration) var(--dx-floating-ease-exit),
+    translate var(--dx-floating-duration) var(--dx-floating-ease-exit);
+  translate: 0 -2px;
+}
+
+:where(dialog[data-dx-surface="floating"]:not([popover])[open][data-open]:not([data-entering], [data-closed])) {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity var(--dx-floating-duration) var(--dx-floating-ease-enter),
+    scale var(--dx-floating-duration) var(--dx-floating-ease-enter),
+    translate var(--dx-floating-duration) var(--dx-floating-ease-enter);
+  translate: 0 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where([data-dx-surface="floating"][data-open]),
-  :where([data-dx-surface="floating"][data-closed]) {
+  :where([data-dx-surface="floating"]:is(:not(dialog), [popover])[data-open]),
+  :where([data-dx-surface="floating"]:is(:not(dialog), [popover])[data-closed]) {
     animation-duration: var(--dx-motion-duration-reduced);
+  }
+
+  :where(dialog[data-dx-surface="floating"]:not([popover])),
+  :where(dialog[data-dx-surface="floating"]:not([popover])[open][data-open]:not([data-entering], [data-closed])) {
+    transition-duration: var(--dx-motion-duration-reduced);
   }
 }
 
@@ -2231,19 +2258,44 @@ html:not([data-dx-press-feedback="off"]) [role="radio"][class*=" dx-"]:not([disa
   left: var(--dx-edge-travel);
 }
 
-:where([data-dx-surface="edge"][data-open]) {
+:where([data-dx-surface="edge"]:not(dialog)[data-open]) {
   animation: var(--dx-edge-enter) var(--dx-edge-duration-enter, 500ms) var(--dx-edge-ease-enter, ease-in-out) forwards;
 }
 
-:where([data-dx-surface="edge"][data-closed]) {
+:where([data-dx-surface="edge"]:not(dialog)[data-closed]) {
   animation: var(--dx-edge-exit) var(--dx-edge-duration-exit, var(--dx-motion-duration-slower)) var(--dx-edge-ease-exit, ease-in-out) forwards;
+}
+
+:where([data-dx-surface="edge"][data-closed]) {
   pointer-events: none;
 }
 
+/* A `<dialog>` panel (Sheet, Drawer) enters and exits with one `translate` transition between the side's
+ * resting pose above (off screen) and the open pose. `showModal()` renders the dialog at the resting pose
+ * on its first frame, and `data-open` lands a frame later (`use_dialog_open_driver`,
+ * `primitives/src/lib.rs`), so the entry starts from a value the engine has rendered, and a close in the
+ * middle of it reverses the transition from where the panel is instead of restarting an exit keyframe from
+ * the fully open pose. The transition takes the duration and curve of the state it goes TO: the exit's on the
+ * base rule, the entry's on the open rule. `[data-entering]` is the first frame, which carries the caller's
+ * `data-open` as well; `[data-closed]` is the exit. */
+:where(dialog[data-dx-surface="edge"]) {
+  transition: translate var(--dx-edge-duration-exit, var(--dx-motion-duration-slower)) var(--dx-edge-ease-exit, ease-in-out);
+}
+
+:where(dialog[data-dx-surface="edge"][open][data-open]:not([data-entering], [data-closed])) {
+  transition: translate var(--dx-edge-duration-enter, 500ms) var(--dx-edge-ease-enter, ease-in-out);
+  translate: 0 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :where([data-dx-surface="edge"][data-open]),
-  :where([data-dx-surface="edge"][data-closed]) {
+  :where([data-dx-surface="edge"]:not(dialog)[data-open]),
+  :where([data-dx-surface="edge"]:not(dialog)[data-closed]) {
     animation-duration: var(--dx-motion-duration-reduced);
+  }
+
+  :where(dialog[data-dx-surface="edge"]),
+  :where(dialog[data-dx-surface="edge"][open][data-open]:not([data-entering], [data-closed])) {
+    transition-duration: var(--dx-motion-duration-reduced);
   }
 }
 
