@@ -82,6 +82,23 @@ fixture test asserts no disagreement other than `unknown`, and 75 % agreement.
 
 
 
+**Step 2's first case and addition 1 (built 2026-11-28).** `primitives/src/calendar/keys.rs` holds the keyboard decision of
+`Calendar` and `RangeCalendar` as one pure function, `calendar_key_outcome(key, shift, KeyGrid, CalendarKind)`, returning a
+`CalendarKeyOutcome` (`Ignore`, `Consume`, `ClearFocus`, `MoveFocus { view_date, focus }`, `ResetSelection`; its
+`prevents_default()` says whether the handler cancels the key). The two `onkeydown` handlers read the grid into a `KeyGrid`,
+call it and apply the outcome (`apply_key_outcome` in `single.rs`); `RangeCalendar` adds only the hover of the focused date
+and the selection reset. The two handlers differed in exactly two places, both kept behind `CalendarKind`: the range
+calendar moves from the highlighted range's end the anchor is not on while a range is being picked, and `Escape` resets the
+selection there and is ignored in the single calendar. Eleven native unit tests (no `VirtualDom`) cover every key, RTL, the
+month clamp, the view following the focused date at both ends of the visible months, dates outside the bounds, the end of
+time and the range origin. `horizontal_day_step` is gone (its test too; the outcome function resolves the arrow through `Direction::resolve_horizontal`, which `check-direction-keys` requires of the file), and `next_month` in `dates.rs` calls `Month::nth_next(1)` instead of `Month::next()`, the same value:
+the table resolves a bare `.next()` by name and reads it as `WeekdaySetIter::next`, which made every caller `unknown`.
+Addition 1: `scripts/check-core-purity.core.tsv` lists the declared core modules (`keys.rs` first) and
+`scripts/check-core-purity.sh` fails, naming the function and the table's reason column, when a non-test function in one is
+not `pure`; the list has no exception column (a function that cannot be pure moves out of the module), and `--self-test` adds a
+Signal read, a runtime call and a hook to a scratch copy and expects red by name. The kill condition (a quarter of step-2
+functions needing an exception) is not met: 0 of 5 functions of the first module needed one.
+
 ## Size
 
 S-M for the table and the first gate; S per handler for step 2. An estimate from the note, nothing built.

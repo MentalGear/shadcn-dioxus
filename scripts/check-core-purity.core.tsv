@@ -1,0 +1,4 @@
+# path<TAB>reason<TAB>row. The core modules of scripts/check-core-purity.sh: a file, or a directory when the path ends in `/`, relative to the repository root.
+# Every non-test function in a listed path must be `pure` in the item table (scripts/attr-spread-collision-checker/src/bin/item-table.rs): no signal or context read, no runtime or browser call, no hook, no call it cannot resolve. A function that cannot be pure moves out of the module; the list has no exceptions column.
+# A row names a path that exists and holds at least one non-test function, a reason of one sentence and the open or done backlog row that put it here. Add a module only after the gate is green on it.
+primitives/src/calendar/keys.rs	the keyboard decision of Calendar and RangeCalendar: one outcome function the two onkeydown handlers apply	542
