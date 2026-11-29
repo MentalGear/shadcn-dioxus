@@ -45,7 +45,10 @@ lightbox hands each slide's media the source of its item only while that slide i
 when the close starts (its source arrived after the entering frame) reads its own rectangle and the source's and places the
 pose then (`place_on_close`, `primitives/src/dialog_flight.rs`), so the close flies into that item; a source that is gone or
 has no size gives the plain exit. A media that hands its source on stops marking the old item as flying (the item shows
-again), and one that gets a source it already holds a pose for marks it again. The spec case is "a dialog opened with no
+again), and one that gets a source it already holds a pose for marks it again. A source whose owning component is unmounted (a
+virtual list drops the item) is skipped by `try_peek` and `try_write`, so the close is the plain exit. While a media places its
+pose on the entering frame it holds the dialog's entering state (`DialogEntryState::hold`), so `data-open` waits for the pose
+for up to about 120 ms and for two frames after it, and a heavy mount (a lightbox over a carousel) keeps the flight. The spec case is "a dialog opened with no
 source closes into the second thumbnail it is handed while open" in `playwright/dialog-lightbox.spec.ts`; the demo
 (`variants/lightbox`) has a second thumbnail and an "Open without a thumbnail" button for it. Row 543's Lightbox is the
 consumer.

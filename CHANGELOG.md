@@ -28,7 +28,10 @@ below are collected under "Unreleased" and move under a version heading at the f
   during hydration still renders the full list, so the markup matches the server's.
 - **A `DialogMedia` closes into the source it has at the close.** A media handed its `source` after the dialog opened, or
   handed a different one, places its pose when the dialog closes and flies into that source; the item it handed on shows
-  again.
+  again. While a media places its pose on open, the dialog's `data-open` waits for it (bounded), so a heavy mount keeps
+  the flight, and a source whose component has unmounted gives the plain exit instead of a panic.
+- **A windowed `CarouselVirtualContent` that does not loop jumps to a far slide by the plain difference.** A jump from the
+  first slide to the last aimed before the first slide.
 - **The chart tooltip escapes the chart box.** `ChartTooltip` is now the Tooltip's content layer on the top layer, anchored
   to one invisible point element that slides between data points, so a small chart no longer squeezes it and a clipping
   or scrolling ancestor no longer cuts it; it flips at the viewport's edge instead of the chart's, closes on Escape
