@@ -46,7 +46,7 @@ proposing one is closed as out of scope (row 337 is the first).
 
 <!-- BEGIN GENERATED: scripts/backlog-index.sh rewrites everything up to END; edit the row files, not this block -->
 
-## Open rows (76)
+## Open rows (77)
 
 | # | Item | Status / trigger | Size | Area |
 |---|---|---|---|---|
@@ -126,5 +126,6 @@ proposing one is closed as out of scope (row 337 is the first).
 | [526](backlog/526-lane-browser-runs-wait-for-the-whole-release-suite.md) | A lane's browser run waits for the whole release suite: the suite yields between its chunks to one bounded lane run | BACKLOG (found 2026-11-15). Not started. The owner's call: it changes the release-suite procedure… | M: the yield point in run-suite.sh, the… | tests |
 | [527](backlog/527-gallery-cards-move-by-their-content-visibility-estimate.md) | Gallery cards move by their content-visibility estimate when a script scrolls one into view | BACKLOG (found 2026-11-15). Not started. The owner's call: tests already settle the cards, so this… | S: the measured table and its writer… | components |
 | [528](backlog/528-hoversurface-tooltip-and-hovercard-as-one-surface.md) | HoverSurface: Tooltip and HoverCard as one root, trigger and content, configured by one struct | APPROVED 2026-11-14 (owner: "I approve your recommendation for generalizing the components and… | M: one new module… | overlays |
+| [535](backlog/535-lightbox-fly-in-from-the-clicked-item.md) | The dialog family gets a lightbox fly-in: the clicked item grows into the modal's media and shrinks back, proven on the photo wall | BUILT for the modal Dialog, the part the Lightbox's version 1 uses; the rest of the dialog family… | M (inferred): four S to M parts. | primitives |
 
 <!-- END GENERATED -->
