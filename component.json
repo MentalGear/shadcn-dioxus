@@ -46,6 +46,7 @@
     "preview/src/components/item",
     "preview/src/components/kbd",
     "preview/src/components/label",
+    "preview/src/components/lightbox",
     "preview/src/components/line_chart",
     "preview/src/components/markdown",
     "preview/src/components/marker",

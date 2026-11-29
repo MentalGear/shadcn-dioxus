@@ -122,6 +122,7 @@ pub fn Lightbox<T: Clone + PartialEq + 'static>(props: LightboxProps<T>) -> Elem
     let base = attributes!(div {
         class: "dx-lightbox",
         "data-slot": "lightbox",
+        "data-dx-root": "",
         style: "max-width: min(64rem, calc(100% - 2rem)); --dx-dialog-enter-scale: 1;",
     });
     let merged = merge_attributes(vec![base, props.attributes]);
@@ -160,7 +161,12 @@ pub fn Lightbox<T: Clone + PartialEq + 'static>(props: LightboxProps<T>) -> Elem
 
 /// One slide: the item inside the dialog media, which carries the fly-in when it is the slide shown.
 #[component]
-fn LightboxSlide<T: Clone + PartialEq + 'static>(index: usize, item: T) -> Element {
+fn LightboxSlide<T: Clone + PartialEq + 'static>(
+    /// The slide's index in the list.
+    index: usize,
+    /// The slide's item.
+    item: T,
+) -> Element {
     let ctx: LightboxContext<T> = use_context();
     let source = if ctx.current() == index {
         ctx.fly_in.and_then(|fly_in| fly_in.call(index))
@@ -169,7 +175,7 @@ fn LightboxSlide<T: Clone + PartialEq + 'static>(index: usize, item: T) -> Eleme
     };
     rsx! {
         div { class: "dx-lightbox-slide",
-            DialogMedia { source,
+            DialogMedia { source, class: "dx-lightbox-media",
                 {ctx.render_item.call((index, item))}
             }
         }
@@ -217,7 +223,7 @@ fn group(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push('\u{202f}');
         }
         out.push(c);

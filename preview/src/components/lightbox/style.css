@@ -9,7 +9,7 @@
   place-items: center;
 }
 
-.dx-lightbox-slide > .dx-dialog-media {
+.dx-lightbox-media {
   display: flex;
   max-width: 100%;
   max-height: 100%;
@@ -35,9 +35,9 @@
 
 .dx-lightbox-counter {
   margin: 0;
-  margin-inline-start: auto;
   color: var(--dx-muted-foreground);
   font-size: var(--dx-text-sm);
   font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
   white-space: nowrap;
 }

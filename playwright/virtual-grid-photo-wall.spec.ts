@@ -363,7 +363,7 @@ test.describe("photo_wall lightbox", () => {
     await expect(grid.locator('[data-grid-cell="0:1"] [data-photo-img]')).toHaveCSS("visibility", "visible");
   });
 
-  test("the grid layout: a tile scrolled out of the window gives the plain exit, with no flight to its old place", async ({ page }) => {
+  test("the grid layout: a tile scrolled out of the window exits plainly, with no flight to its stale place", async ({ page }) => {
     await recordLightbox(page);
     const grid = await open(page);
     const stale = (await tileRect(page, '[data-grid-cell="0:1"]'))!;

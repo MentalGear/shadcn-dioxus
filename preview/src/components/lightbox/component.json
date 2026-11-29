@@ -10,8 +10,8 @@
     }
   ],
   "componentDependencies": [
-    { "name": "dialog", "git": "https://github.com/MentalGear/shadcn-dioxus" },
     { "name": "carousel", "git": "https://github.com/MentalGear/shadcn-dioxus" },
+    { "name": "dialog", "git": "https://github.com/MentalGear/shadcn-dioxus" },
     { "name": "icons", "git": "https://github.com/MentalGear/shadcn-dioxus" }
   ],
   "globalAssets": ["../../../assets/dx-components-theme.css"]

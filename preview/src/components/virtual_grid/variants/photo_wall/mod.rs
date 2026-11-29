@@ -380,6 +380,10 @@ pub fn Demo() -> Element {
         preview_open.set(true);
     });
     // The wall behind the lightbox follows the slide shown, so the tile the lightbox closes into is on screen.
+    let jump_to = move |row: usize, column: usize| {
+        #[expect(clippy::disallowed_methods, reason = "row 457: this page script is ported by row 457")]
+        let _ = document::eval(JUMP_JS).send((ROOT_ID, row, column, TILE));
+    };
     let follow = move |index: usize| {
         let mut selected = selected;
         selected.set(index);
@@ -387,8 +391,7 @@ pub fn Demo() -> Element {
             // The justified grid reveals the tile written into its active signal.
             active_index.set(index);
         } else {
-            #[expect(clippy::disallowed_methods, reason = "row 457: this page script is ported by row 457")]
-            let _ = document::eval(JUMP_JS).send((ROOT_ID, index / SIDE, index % SIDE, TILE));
+            jump_to(index / SIDE, index % SIDE);
         }
     };
 
@@ -488,8 +491,7 @@ pub fn Demo() -> Element {
                                         // The justified grid reveals and focuses a tile written into its active signal.
                                         active_index.set(row * SIDE + column);
                                     } else {
-                                        #[expect(clippy::disallowed_methods, reason = "row 457: this page script is ported by row 457")]
-                                        let _ = document::eval(JUMP_JS).send((ROOT_ID, row, column, TILE));
+                                        jump_to(row, column);
                                     }
                                 }
                             });
