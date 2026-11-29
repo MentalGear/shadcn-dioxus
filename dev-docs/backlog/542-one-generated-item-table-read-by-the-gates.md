@@ -30,7 +30,7 @@ Three steps, approved by the owner 2026-11-19 (steps 1 and 2: "yes for 1 and 2";
 
 BACKLOG, steps 1-3 approved by the owner 2026-11-19. **The first lane is built (2026-11-27, owner "Ok")**: step 1 and the
 long-function count, below. Step 2 follows the table's proof; step 3 and the other gates are built after it; none of
-them is started.
+them is started. The table's UNKNOWN share is 4.38 % (target 2 %, kill line 10 %; "Missed target (c)" below).
 
 **What the first lane built.**
 - `scripts/attr-spread-collision-checker/src/bin/item-table.rs`: a `syn` binary in the existing member (no dependency
@@ -60,23 +60,70 @@ the gate holds the three crates of row 533.
 three that overstated purity).** The table's pure column is no longer "no effect token found": a function is `pure` only
 when every call site of its body resolves to a pure function of the workspace or to an allow-listed std item, and any
 call the classifier cannot resolve (any path form, a method on a receiver of unknown type, a call through a closure,
-parameter or field, a macro outside the allow-listed data and format macros) makes it `unknown`. Receivers narrow through
-`self`, `self.a.b`, typed parameters and locals bound to a constructor, struct literal or std value; a struct is reactive
+parameter or field, a macro outside the allow-listed data and format macros) makes it `unknown`. Receivers take the
+type their declaration gives them (the paragraph "Receiver typing" below); a struct is reactive
 when any field names a reactive handle or a reactive struct of the crate, a `Callback` field alone does not count (calling
 it is the effect and is seen where it happens). `.clone()` follows its receiver's type: a hand-written `impl Clone` takes
 its own verdict, a derived, std or handle clone is pure, and an untyped `.clone()` is pure only when every hand-written
 `impl Clone` of the workspace is pure. The classifier's module doc states the rules. Measured on this tree: the three
-verified overstatements are `effectful`; zero overstatements on the fixture's 77 hand verdicts (60 agree, the others are
-`unknown`) and on the verifier's 60 (56 agree); long-function counts unchanged (primitives 17, cli 5); a run takes under
-2 s.
+verified overstatements are `effectful`; zero overstatements on the fixture's 77 hand verdicts (69 agree, the other 8 are
+`unknown`; 60 agreed before the receiver typing below) and on the verifier's 60 (56 agree when measured); the long-function
+counts do not rise (primitives 17, cli 4); a run takes about 2 s.
 
-**Missed target (c).** UNKNOWN is 315 of 3,972 functions (7.93 %) against the 2 % target (kill line 10 %); primitives is
-9.94 %, cli 15.46 %. Causes by count (before the `.clone()` rule, 272 in all): 94 mixed callee sets, mostly a method name
-that a std type and a crate type share on an untyped receiver (`is_empty` 14, `get` 12, `active` 9, `window`, `size`,
-`next`, `take`, `skip`), plus contagion through UNKNOWN callees; 27 calls through a closure or function-pointer parameter;
-25 external-crate methods outside the allow-lists (`syn` accessors, `into_format`); 16 external paths (`dioxus::launch`,
-`syn::parse`); 8 macros outside the allow-list (`attributes!`); the untyped `.clone()` rule adds 43. Closing them needs
-type inference for receivers, which the row rules out. The planned purity gate (gate 2) applies only to declared core
+**Receiver typing.** The table types a receiver from declarations only, never by inference, and a receiver without a type
+keeps the by-name rule above. A receiver has a type when it is `self`; a field chain from `self` or from a typed value
+(the struct's declared field types); a parameter or a `let x: T`; a binding of a call (`let x = f(..)`, `Type::f(..)`,
+`a.f(..)`: the callee's declared return type, `Self` read as the impl's type, an `impl Iterator` return a std iterator);
+a struct literal; a member of a tuple; an element of a `Vec`, slice or array; a `const` or `static`; the value inside an
+`Option` or `Result` (`?`, `unwrap`, a `Some(x)` or `Ok(x)` pattern of a typed scrutinee); the item of a `for` loop or an
+iterator closure over a typed collection; or the result of a comparison. The head of the declared type decides which
+methods are candidates: a std collection or `Option` keeps its own std methods, and only `Box`, `Rc`, `Arc`, `Cow`, `Ref`
+and `RefMut` pass the lookup on to their argument. No type is assumed for a generic parameter, an alias, an associated
+type, a `dyn`, an `impl` other than a std iterator, a type that implements `Deref`, or a name bound twice in one scope (a
+binding lasts from its `let` to the end of its block, arm or closure). A default method of a trait is a candidate for the
+types that implement the trait and a blanket impl for every type. `Clone` joins `Debug` and `Display` as an inert trait:
+copying a handle reads nothing, so a hand-written `clone` of a reactive struct is judged by its body. External crates
+enter by name only through `EXTERNAL_METHODS` and `EXTERNAL_PATHS` in the tool, each entry with the type family that makes
+it a pure read or construction (syn and proc_macro2 accessors, `serde_json::Value` reads, `chrono` and `palette` values,
+`std::path::Path` string operations, `fmt` builders, dioxus event data; an external name that is effectful for every type
+that carries it is listed as effectful), and the workspace's `attributes!` and `asset!`
+are data macros whose arguments are walked. A name no list holds stays `unknown`. `ITEM_TABLE_WHY=<path substring>` prints how each call site of the matching functions
+resolved.
+
+**Missed target (c), measured 2026-11-29 after the receiver typing, the effectful external names and the four soundness
+rules below.** UNKNOWN is 178 of 4,060 functions (4.38 %) against the 2 % target (kill line 10 %); it was 323 of 4,027
+(8.02 %) on the same tree before. Per crate, before and after: primitives 9.76 % to 5.24 % (188 to 101), cli 15.18 % to
+4.46 % (17 to 5), preview 1.98 % to 0.66 % (36 to 12), decision-kernel 24.32 % to 8.11 % (9 to 3), test-harness 33.33 % to
+0 %, dioxus-attributes 66.67 % (2 of 3, unchanged), the checker's own member 53.03 % to 33.33 % (70 to 55). Without the
+checker's member, which is both measured and changed here, it is 253 of 3,895 (6.50 %) to 123 of 3,895 (3.16 %). The target
+is not met. Causes of the 178, by the roots of each function's unknown callees (a function can have several roots;
+contagion through an unknown callee is followed to its roots):
+- 71 reach a mixed callee set on a receiver without a declared type, 54 of them directly: a method name that a std type and
+  an effectful crate type share (`get`, `is_empty`, `step`, `key`, `end`, `take`, `clear`, and `flag`, which the signal
+  impls of `state_attrs` make mixed for the generic `presence` family), on a value that comes out of a `match` or `if` arm,
+  an operator, a closure result or an untyped closure parameter. About 29 are the checker's own `syn` visitors.
+- 63 reach a call through a closure or function-pointer parameter, 31 of them directly. The callee is whatever the caller
+  passes, so the function is as pure as its argument and the table does not say; a closure literal's own calls are counted
+  at the function that contains it.
+- 32 reach an external item no list holds (17 directly): `peek` and `borrow` (an iterator's and a `Borrow`'s are pure, a
+  signal's and a `RefCell`'s are not), `for_each_branch`, `is_likely_event`, `is_static` (`dioxus_rsx`), the `dioxus_code`
+  constructors, `Route::static_routes`, and the `site!` macro of `bridge/behaviours.rs`.
+- 10 reach a call on a trait object or a method whose only candidate is its caller: `selection.rs`'s `eq` and
+  `downcast_ref`, `EagerHeadDocument::set_title` and `create_head_component`, `SizeEstimates::evaluate`, `Value::encode`.
+Four rules keep a verdict from overstating purity. A function that calls `asset!` is effectful: the macro's value resolves
+its path from the environment at run time (`asset` is in `EFFECTFUL_MACROS`, the simplest sound version; a function that
+resolves an `Asset` value without the macro is not seen). A method on a receiver whose declared type, `Self` of an impl
+included, is a reactive handle (`Signal`, `ReadSignal`, `Memo`, `CopyValue`, `Store`, `Resource` and the like) is a
+reactive read whatever the std list says of its name, except `clone`, which copies the handle; the `IntoFlag` impls of
+`state_attrs` are effectful and the generic `presence` family over them is unknown. A method call on a `dyn` receiver is
+unknown, as is an untyped call whose only candidate is the caller (a std-named method excepted), so a call never resolves
+by reaching itself; cloning an `Rc` or `Arc` of a trait object is still pure. `LazyLock`, `LazyCell` and `OnceLock` join
+`OnceCell` in `SHARED_MUT`, so a function that reads such a static is effectful, and `write!` and `writeln!` are pure
+only when the destination is typed `Formatter`, `String` or `Vec`. An external name that is effectful for every type that
+carries it is settled, not unknown: `exists`, `is_dir`, `is_file`, `get_or_init` and `dioxus_ssr::render_element` are
+`effectful`. Closing the first two classes needs the type of a closure's result, of an operator and of a generic call, which
+is type inference, and a decision on whether a function that takes a callable is judged by its body or by its argument;
+the third needs one reasoned entry per name. The planned purity gate (gate 2) applies only to declared core
 modules, where an UNKNOWN function must be resolved (split, or its callee typed) before the module can be declared. The
 fixture test asserts no disagreement other than `unknown`, and 75 % agreement.
 
