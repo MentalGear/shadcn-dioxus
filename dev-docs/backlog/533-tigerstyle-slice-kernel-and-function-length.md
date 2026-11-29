@@ -32,7 +32,7 @@ Adopt the narrow slice of TigerStyle that fits this repository (the rest, and wh
    and stands the kind down after three, so the cap closes a trap, not a page failure.
 
 **Function length outside components:** a gate that holds the NUMBER of non-component functions over 70 lines per crate
-and lets it only shrink (primitives 17, cli 5 today; kernel 0), through `scripts/lib/ratchet.py`. A function is a
+and lets it only shrink (primitives 17, cli 4 today; kernel 0), through `scripts/lib/ratchet.py`. A function is a
 component when it carries `#[component]` or returns `Element`; test code is out. Clippy's `too_many_lines` cannot skip
 components (87 of 364 in primitives exceed 70), hence a script.
 

@@ -41,7 +41,7 @@ them is started. The table's UNKNOWN share is 4.38 % (target 2 %, kill line 10 %
   the token stream, `rsx!` bodies included. The "a unit test reaches it" column is not built: it needs call resolution
   through types, which the row does not describe.
 - `scripts/check-fn-length.sh`: the first gate. It counts the non-component functions over 70 lines per crate
-  (primitives 17, cli 5, decision-kernel 0) through `scripts/lib/ratchet.py`; its baseline
+  (primitives 17, cli 4, decision-kernel 0) through `scripts/lib/ratchet.py`; its baseline
   `scripts/check-fn-length.baseline.tsv` holds the counts, not names. `long_fns` joins `GRANT_COLUMNS` in
   `scripts/lib/rows.py`. `--self-test` plants a long non-component function in a scratch copy and expects red.
 - `scripts/attr-spread-collision-checker/fixtures/item-table-hand-verdicts.tsv`: the 60 hand-read functions and the 17
@@ -153,7 +153,7 @@ S-M for the table and the first gate; S per handler for step 2. An estimate from
 ## Detail
 
 **What it takes over.** The function-length gate of [row 533](./533-tigerstyle-slice-kernel-and-function-length.md) (the
-per-crate shrink-only count, primitives 17 and cli 5) and the `syn` checker of
+per-crate shrink-only count, primitives 17 and cli 4) and the `syn` checker of
 [row 537](./537-rust-shape-gates-are-text-patterns-and-have-bypasses.md) (the Rust-shape gates that are text patterns) are
 consumers of this table and are built here, once. Row 533 keeps the kernel lints, the assertions, the const assertions and
 the `dx_input` cap; row 537 keeps `check-history-comments`, which reads prose, and the CI-freeze note.
