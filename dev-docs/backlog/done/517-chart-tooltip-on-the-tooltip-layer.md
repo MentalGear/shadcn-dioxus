@@ -1,10 +1,10 @@
 ---
 id: 517
 title: "Chart tooltips are confined to the chart box and get pushed around in small charts: build them on the Tooltip's content layer with a point anchor"
-status: "APPROVED 2026-11-14; BUILT 2026-11-28 on lane/chart-tooltip (see \"What was built\"). The tooltip…"
+status: "LANDED in PR #203 (the batch of 2026-11-27) APPROVED 2026-11-14; on main since PR #203 (the batch…"
 size: "M (inferred)."
 area: primitives
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Row 517: the chart tooltip on the Tooltip's content layer
@@ -18,7 +18,7 @@ its container and whether the library's `Tooltip` can be used directly.
 
 ## Status / trigger
 
-APPROVED 2026-11-14; BUILT 2026-11-28 on `lane/chart-tooltip` (see "What was built"). The tooltip escapes the chart box by default and takes the `Tooltip`'s Escape scope. It follows rows 519 and 449, which shape the layer it sits on, and row [528](./528-hoversurface-tooltip-and-hovercard-as-one-surface.md) (`HoverSurface`), whose content half it builds on. It waits for the owner's go after row 528 (`STATUS.md`, "Next").
+LANDED in PR #203 (the batch of 2026-11-27) APPROVED 2026-11-14; on main since PR #203 (the batch of 2026-11-27; see "What was built"). The tooltip escapes the chart box by default and takes the `Tooltip`'s Escape scope. It builds on rows 519 and 449, which shape the layer it sits on, and on row [528](./528-hoversurface-tooltip-and-hovercard-as-one-surface.md) (`HoverSurface`), whose content half it uses.
 
 ## Size
 
@@ -36,16 +36,16 @@ M (inferred).
 - **Decided before the build (owner 2026-11-28, option A).** The slide between points (`data-motion`) is kept: one
   point-anchor element moves between points with a CSS transition and the tooltip is anchored to it, so engines without
   anchor positioning jump between points instead of sliding. Built after row 528 (the HoverSurface the tooltip layer is
-  now part of). The (escaping the chart box deviates from Recharts' `allowEscapeViewBox: false`; the opt-out prop carries that
-  name).
-- **From the audit** ([overlay layering audit](../research/overlay-layering-audit-2026-11-14.md)). Three small props on
+  part of). Escaping the chart box deviates from Recharts' `allowEscapeViewBox: false`; the opt-out prop carries that
+  name.
+- **From the audit** ([overlay layering audit](../../research/overlay-layering-audit-2026-11-14.md)). Three small props on
   `Tooltip` (an inert anchor, no ARIA linkage, no trigger handlers); the Escape-scope decision (the Tooltip's dismiss
   layer is document-wide); the fallback's anchor that moves while open (placement re-runs only on dependency change
   and does not track a moving anchor); and the open question of the slide.
 - **Proof.** A spec with the chart inside a clipping ancestor and inside a scrolling one: the tooltip is fully
   visible, stays in the viewport, and hides or follows on scroll.
 
-## What was built (2026-11-28)
+## What was built (2026-11-28, on main in PR #203)
 
 - **The construction.** `ChartTooltip` dispatches on `allow_escape_view_box` (default `true`, Recharts' `allowEscapeViewBox`,
   inverted default). `true`: `ChartTooltipLayer` renders a `HoverSurface` root (`display: contents`, the `CHART_TOOLTIP`
@@ -74,11 +74,15 @@ M (inferred).
   transparent by `data-placed="false"` until the chart box is measured. Escape closes it wherever focus is (the
   Tooltip's dismiss scope). It does not hide on scroll: with anchor positioning it follows its anchor, and the script
   follows a scroll too.
-- **Proof.** See the lane report: `chart_tooltip_layer.spec.ts` (new: top layer and beyond the chart box, a clipping and
+- **Proof.** `playwright/chart_tooltip_layer.spec.ts` (new: top layer and beyond the chart box, a clipping and
   transformed ancestor, a scrolling ancestor, Escape, the slide, reduced motion, an engine without anchor positioning),
   the four existing chart tooltip specs (changed where the placement changed), unit tests for both placements, and a
   negative control (the same specs against a copy of the tree whose default is the in-box placement).
-- **Open.** The opt-out has no demo, so only a unit test covers it. The fallback follows the data point, not the pointer,
-  on `Follow::Pointer*` charts.
-
 - **Server-render parity.** `chart_tooltip_parity` reads the open tooltip's class and indicator from its opening tag (the content layer writes attributes between them), and `polar_parity` reads tooltip presence from the always-rendered point anchor (a closed tooltip has no element).
+
+## Known limits
+
+These are properties of the built design, not work this row still owns.
+
+- The opt-out has no demo, so only a unit test covers it. The fallback follows the data point, not the pointer,
+  on `Follow::Pointer*` charts.

@@ -1,7 +1,7 @@
 ---
 id: 533
 title: "The TigerStyle slice: kernel lints and assertions, and a shrink-only count of long non-component functions"
-status: "Kernel items 1-4 are built (2026-11-27). Item 5 waits for the owner's ratchet grant; the length…"
+status: "Kernel items 1-4 are on main since PR #203 (the batch of 2026-11-27). Item 5 (the dx_input cap) is…"
 size: "M: kernel items 1-4 are S; item 5 is S…"
 area: tooling
 updated: 2026-11-27
@@ -38,7 +38,7 @@ components (87 of 364 in primitives exceed 70), hence a script.
 
 ## Status / trigger
 
-Kernel items 1-4 are built (2026-11-27). Item 5 waits for the owner's ratchet grant; the length gate is built by row 542.
+Kernel items 1-4 are on main since PR #203 (the batch of 2026-11-27). Item 5 (the `dx_input` cap) is not built: it changes the committed kernel wasm bytes and waits for the owner's ratchet grant and the budget update, which nobody has given (checked 2026-11-29: `dx_input` in `decision-kernel/src/ffi.rs` still resizes to the caller's `u32`). The length gate is built by row 542.
 
 **Built (items 1-4).** `decision-kernel/clippy.toml` sets `too-many-lines-threshold = 70` and the three allow-in-tests switches
 (clippy reads the nearest `clippy.toml` per crate, so the two test sites in `decision.rs` stay as written); `lib.rs` denies

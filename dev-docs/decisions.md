@@ -124,7 +124,7 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   from the measured growth at merge and reported after the fact with the numbers. Allow-table rows (a new qualified
   call in the preview, a hot event, a legacy script) stay the owner's.
 - Chart tooltips hide on scroll where their position cannot follow the page (owner 2026-11-14: "hide on scroll"), row
-  [517](./backlog/517-chart-tooltip-on-the-tooltip-layer.md).
+  [517](./backlog/done/517-chart-tooltip-on-the-tooltip-layer.md).
 - An entry animation does not depend on `@starting-style` or on animating from `display: none`, anywhere in the
   library (owner 2026-11-14: "good to fix the same pattern everywhere"), row
   [516](./backlog/done/516-overlay-entry-motion-without-starting-style.md). The engine that showed the missing
@@ -144,8 +144,8 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   kept or shown not to hold any more (owner 2026-11-14, on the overlays' fade-in from `display: none`: "make sure it
   wasnt made like this for a reason before changing those").
 - Approved 2026-11-14 (owner: "I approve your recommendation for generalizing the components and tooltip as well"):
-  row 519 (landed), the `HoverSurface` follow-on (row [528](./backlog/528-hoversurface-tooltip-and-hovercard-as-one-surface.md))
-  and row [517](./backlog/517-chart-tooltip-on-the-tooltip-layer.md) (the chart tooltip on the `Tooltip`'s layer).
+  row 519 (landed), the `HoverSurface` follow-on (row [528](./backlog/done/528-hoversurface-tooltip-and-hovercard-as-one-surface.md))
+  and row [517](./backlog/done/517-chart-tooltip-on-the-tooltip-layer.md) (the chart tooltip on the `Tooltip`'s layer).
 - The receipt rule is standing (owner 2026-11-19: "yes, make the receipt rule standing"): a delegated report's findings
   carry receipts in a ledger and `scripts/report-receipts.py` checks them before the main loop relays anything
   ([`agent-rules/delegation-and-models.md`](../agent-rules/delegation-and-models.md)).
