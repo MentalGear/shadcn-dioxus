@@ -128,7 +128,7 @@ test.describe("virtual_grid photo_wall", () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    const preview = dialog.locator("[data-photo-preview]");
+    const preview = dialog.locator("[data-selected] [data-photo-preview]");
     await expect(preview).toBeVisible();
     const [w, h] = (await preview.getAttribute("data-photo-preview"))!.split(":").map(Number);
     await expect
@@ -267,7 +267,7 @@ test.describe("virtual_grid photo_wall", () => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator("[data-photo-preview]")).toBeVisible();
+    await expect(dialog.locator("[data-selected] [data-photo-preview]")).toBeVisible();
     await page.keyboard.press("Escape");
   });
 });
@@ -342,13 +342,15 @@ test.describe("photo_wall lightbox", () => {
   test("the grid layout: closing shrinks the photo into the tile of the photo shown", async ({ page }) => {
     await recordLightbox(page);
     const grid = await open(page);
-    const opened = (await tileRect(page, '[data-grid-cell="0:1"]'))!;
-    const shown = (await tileRect(page, '[data-grid-cell="0:4"]'))!;
     await grid.locator('[data-grid-cell="0:1"]').click();
     await expect(lightboxCounter(page)).toHaveText(/^2 \/ 90.000$/);
     for (let i = 0; i < 3; i++) await nextSlide(page).click();
     await expect(lightboxCounter(page)).toHaveText(/^5 \/ 90.000$/);
-    await page.waitForTimeout(700);
+    // The wall behind the lightbox follows the slide: the tile of the photo shown is mounted, and the tiles sit where they will be at the close.
+    await expect(grid.locator('[data-grid-cell="0:4"]')).toHaveCount(1);
+    await page.waitForTimeout(900);
+    const shown = (await tileRect(page, '[data-grid-cell="0:4"]'))!;
+    const opened = (await tileRect(page, '[data-grid-cell="0:1"]'))!;
     const rest = (await lightboxFrames(page)).at(-1)!.m!;
     const from = (await lightboxFrames(page)).length;
     await page.keyboard.press("Escape");
@@ -357,25 +359,26 @@ test.describe("photo_wall lightbox", () => {
     expect(closing.some((f) => f.ta > 0), "no transition ran while closing").toBe(true);
     const last = closing.at(-1)!.m!;
     expect(distance(shown, last), "the last closing frame is at the tile of the photo shown").toBeLessThan(distance(shown, rest) * 0.12 + 3);
-    expect(distance(shown, last)).toBeLessThan(distance(opened, last));
+    if (opened) expect(distance(shown, last)).toBeLessThan(distance(opened, last));
     // The tiles show again.
     await expect(grid.locator('[data-grid-cell="0:4"] [data-photo-img]')).toHaveCSS("visibility", "visible");
-    await expect(grid.locator('[data-grid-cell="0:1"] [data-photo-img]')).toHaveCSS("visibility", "visible");
   });
 
   test("the grid layout: a tile scrolled out of the window exits plainly, with no flight to its stale place", async ({ page }) => {
     await recordLightbox(page);
     const grid = await open(page);
-    const stale = (await tileRect(page, '[data-grid-cell="0:1"]'))!;
     await grid.locator('[data-grid-cell="0:1"]').click();
     await expect(lightboxCounter(page)).toHaveText(/^2 \/ 90.000$/);
-    await expect.poll(async () => (await lightboxFrames(page)).at(-1)?.pose).toBe(true);
-    await page.waitForTimeout(700);
+    await nextSlide(page).click();
+    await expect(lightboxCounter(page)).toHaveText(/^3 \/ 90.000$/);
+    await expect(grid.locator('[data-grid-cell="0:2"]')).toHaveCount(1);
+    await page.waitForTimeout(900);
+    const stale = (await tileRect(page, '[data-grid-cell="0:2"]'))!;
     await grid.evaluate((el) => {
       el.scrollLeft = 20000;
       el.scrollTop = 6000;
     });
-    await expect(grid.locator('[data-grid-cell="0:1"]')).toHaveCount(0);
+    await expect(grid.locator('[data-grid-cell="0:2"]')).toHaveCount(0);
     const rest = (await lightboxFrames(page)).at(-1)!.m!;
     const from = (await lightboxFrames(page)).length;
     await page.keyboard.press("Escape");

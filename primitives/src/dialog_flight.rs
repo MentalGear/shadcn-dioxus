@@ -54,6 +54,21 @@ pub fn use_lightbox_source() -> LightboxSource {
 }
 
 impl LightboxSource {
+    /// The source element's handle, `None` before it is mounted or once the component that created the
+    /// source is gone (a virtual list unmounts the item the handle belongs to).
+    #[cfg(not(feature = "native"))]
+    fn element(&self) -> Option<Rc<MountedData>> {
+        self.mounted.try_peek().ok().and_then(|mounted| mounted.clone())
+    }
+
+    /// Marks the source's item as hidden behind the flying media. A source whose owner is gone has no
+    /// item to mark, and the write is skipped.
+    fn set_flying(&mut self, flying: bool) {
+        if let Ok(mut state) = self.flying.try_write() {
+            *state = flying;
+        }
+    }
+
     /// The attributes that register an element as the source: its `onmounted` (the handle reads the
     /// element's rectangle through it), `data-dx-lightbox-source` and, while the media is up,
     /// `data-dx-lightbox-flying`.
@@ -217,7 +232,7 @@ pub fn DialogMedia(props: DialogMediaProps) -> Element {
     let mut last_source = use_signal(|| props.source);
     use_drop(move || {
         if let Some(mut source) = *last_source.peek() {
-            source.flying.set(false);
+            source.set_flying(false);
         }
     });
     use_effect(use_reactive!(|source| {
@@ -226,12 +241,12 @@ pub fn DialogMedia(props: DialogMediaProps) -> Element {
         let previous = *last_source.peek();
         if previous != source {
             if let Some(mut previous) = previous {
-                previous.flying.set(false);
+                previous.set_flying(false);
             }
             last_source.set(source);
         }
         if let (Some(mut source), true) = (source, posed) {
-            source.flying.set(true);
+            source.set_flying(true);
         }
     }));
 
@@ -329,7 +344,7 @@ async fn place(
     mut pose: Signal<Option<Pose>>,
 ) {
     use crate::state_attrs::OpenState;
-    let (Some(media), Some(origin)) = (element.peek().clone(), source.mounted.peek().clone())
+    let (Some(media), Some(origin)) = (element.peek().clone(), source.element())
     else {
         return;
     };
@@ -351,7 +366,7 @@ async fn place(
         return;
     }
     pose.set(Some(Pose::new(media_rect, source_rect)));
-    source.flying.set(true);
+    source.set_flying(true);
 }
 
 /// On close, for a media that has no pose: reads the two rectangles and writes the pose, unless the
@@ -364,7 +379,7 @@ async fn place_on_close(
     mut pose: Signal<Option<Pose>>,
 ) {
     use crate::state_attrs::OpenState;
-    let (Some(media), Some(origin)) = (element.peek().clone(), source.mounted.peek().clone())
+    let (Some(media), Some(origin)) = (element.peek().clone(), source.element())
     else {
         return;
     };
@@ -376,20 +391,20 @@ async fn place_on_close(
         return;
     }
     pose.set(Some(Pose::new(media_rect, source_rect)));
-    source.flying.set(true);
+    source.set_flying(true);
 }
 
 /// On close: a source that is gone clears the pose (the plain exit), a source that moved updates it.
 #[cfg(not(feature = "native"))]
 async fn refresh(mut source: LightboxSource, mut pose: Signal<Option<Pose>>) {
-    let Some(origin) = source.mounted.peek().clone() else {
+    let Some(origin) = source.element() else {
         return;
     };
     let Some(current) = *pose.peek() else { return };
     match read_rect(&origin).await {
         None => {
             pose.set(None);
-            source.flying.set(false);
+            source.set_flying(false);
         }
         Some(rect) => {
             let next = current.with_source(rect);

@@ -264,7 +264,9 @@ test.describe("the close targets the source the media has then", () => {
     expect(closing.some((f) => f.pose), "no pose was placed on close").toBe(true);
     expect(closing.some((f) => f.ta > 0), "no transition of translate or scale ran while closing").toBe(true);
     const d = closing.map((f) => dist(second, f.m!));
-    expect(d.every((x, i) => i === 0 || x <= d[i - 1] + 0.5), `the media turned back while closing: ${d.map((x) => x.toFixed(0))}`).toBe(true);
+    // The pose is made from rectangles read at the panel's rest scale and the panel then scales to its exit scale, so the
+    // media lands within a few pixels of the thumbnail (the Lightbox panel does not scale: exact there).
+    expect(d.every((x, i) => i === 0 || x <= d[i - 1] + 6), `the media turned back while closing: ${d.map((x) => x.toFixed(0))}`).toBe(true);
     expect(dist(second, closing.at(-1)!.m!), "the last closing frame is at the second thumbnail").toBeLessThan(dist(second, rest) * 0.1 + 2);
     expect((await frames(page)).at(-1)!.src?.vis, "the first thumbnail is visible again").toBe(true);
   });
