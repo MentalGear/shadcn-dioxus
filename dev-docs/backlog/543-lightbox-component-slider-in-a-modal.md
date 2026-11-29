@@ -179,10 +179,10 @@ green, 111 of 111, one worker; the fly-in cases 12 of 12 more).** The cases:
 - The public API snapshot is unchanged (`check-public-api`: OK, 4163 items). JavaScript added: none; bridge bytes: none; the
   photo wall keeps its two `document::eval` sites (the jump script is called from one function now).
 
-**Budget delta (not updated here).** `scripts/check-output-budgets.sh --site`: the lightbox sheet adds 557 B to every page's
-stylesheet bytes (101 existing pages, e.g. `component/virtual_list` 464,597 to 465,154) and the new page
-`component/lightbox/index.html` is 458,475 B; a grant of `bytes=514732` covers the sum. The JS volume, hot-event and
-bridge ratchets do not rise.
+**CSS budget.** The lightbox sheet adds 557 B to every page's stylesheet bytes (101 existing pages, e.g.
+`component/virtual_list` 464,597 to 465,154), and the new page `component/lightbox/index.html` is 458,475 B. The owner
+granted the raise (2026-11-29: "Grant, from merged build"), so `scripts/check-output-budgets.css.budgets.tsv` holds the
+values of the release build of the merged batch of 2026-11-29. The JS volume, hot-event and bridge ratchets do not rise.
 
 **Residue.** The Carousel inside the modal Dialog works with the focus hand-off through `initial_focus` and no change to the
 Carousel root; the arrow keys page under the dialog's focus trap. The Carousel's virtual window re-anchors only once a

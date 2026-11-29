@@ -217,3 +217,7 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   AlertDialog, Sheet, Drawer and the modal Popover, and row [523](./backlog/523-edge-and-floating-close-mid-entry-under-a-keyframe.md)'s
   non-modal floating and non-`<dialog>` edge panels, whose delayed open state goes with row
   [456](./backlog/456-port-3-ov-overlay-core-escape-dismiss-open-focus.md)'s rewrite of `use_animated_open`.
+- Row [543](./backlog/543-lightbox-component-slider-in-a-modal.md)'s Lightbox may raise the CSS budget of row 532 (owner
+  2026-11-29: "Grant, from merged build"): its stylesheet adds 557 B to the shared component bundle every page loads, and
+  its own page is new, so `scripts/check-output-budgets.css.budgets.tsv` is written from the release build of the merged
+  batch of 2026-11-29 once its suite is green.
