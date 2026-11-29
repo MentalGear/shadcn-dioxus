@@ -175,7 +175,9 @@ fn LightboxSlide<T: Clone + PartialEq + 'static>(
     };
     rsx! {
         div { class: "dx-lightbox-slide",
-            DialogMedia { source, class: "dx-lightbox-media",
+            DialogMedia {
+                source,
+                style: "display: flex; max-width: 100%; max-height: 100%; align-items: center; justify-content: center;",
                 {ctx.render_item.call((index, item))}
             }
         }
