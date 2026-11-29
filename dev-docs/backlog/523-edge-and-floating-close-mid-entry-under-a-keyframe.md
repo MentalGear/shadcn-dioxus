@@ -1,10 +1,10 @@
 ---
 id: 523
 title: "Sheet, Drawer and the modal Popover still enter with a keyframe: a close in the middle of that entry cancels it and the exit keyframe starts from the fully open pose"
-status: "PARTLY BUILT 2026-11-27 on lane/overlays; awaits the batch merge. The owner's go: \"Ok\" to the batch…"
+status: "PARTLY BUILT 2026-11-27, on main since PR #203 (the batch of 2026-11-27; the owner's go: \"Ok\"). The…"
 size: "S."
 area: overlays
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Row 523: an edge or floating overlay closed in the middle of its keyframe entry
@@ -22,8 +22,8 @@ slide. Found 2026-11-15 by the dialog lane, which did not touch it.
 
 ## Status / trigger
 
-PARTLY BUILT 2026-11-27 on `lane/overlays`; awaits the batch merge. The owner's go: "Ok" to the batch of 2026-11-27, which
-covers rows 528, 523 and 517.
+PARTLY BUILT 2026-11-27, on main since PR #203 (the batch of 2026-11-27; the owner's go: "Ok"). The remainder below goes
+with row 456 (owner 2026-11-29, asked whether to build it before the ports: "Keep both after the ports").
 
 Built: the `<dialog>` panels the modal driver renders (`use_dialog_open_driver` lands `data-open` a frame after
 `showModal()`) enter and exit with one transition, so a close in the middle of the entry reverses it from where the

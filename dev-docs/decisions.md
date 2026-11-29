@@ -212,3 +212,8 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   535 carries `js-grant: mounted=2`, recorded on main ahead of the batch (owner: "Yes, grant PR first") because the
   ratchet reads a grant only from a row open at the merge base.
 
+- The two remainders that wait for the ports stay there (owner 2026-11-29, asked whether to build them in the batch of
+  2026-11-29: "Keep both after the ports"): row [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md)'s fly-in for
+  AlertDialog, Sheet, Drawer and the modal Popover, and row [523](./backlog/523-edge-and-floating-close-mid-entry-under-a-keyframe.md)'s
+  non-modal floating and non-`<dialog>` edge panels, whose delayed open state goes with row
+  [456](./backlog/456-port-3-ov-overlay-core-escape-dismiss-open-focus.md)'s rewrite of `use_animated_open`.
