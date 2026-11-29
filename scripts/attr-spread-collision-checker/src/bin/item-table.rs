@@ -18,14 +18,28 @@
 //!
 //! Purity fails closed. A function is `pure` only when every call site of its body resolves; a call that does not
 //! resolve makes it `unknown`, never `pure`. The call sites are read from the syntax tree, every form: `f(..)`,
-//! `Self::f(..)`, `Type::f(..)`, `crate::m::f(..)`, `m::f(..)`, `std::..::f(..)`, `x.f(..)` (a receiver of `self`,
-//! `self.field` or a typed parameter or local narrows the callee to the methods of that type; any other receiver
-//! takes every method of that name in the crate), a call through a closure, a parameter or a field (`unknown`), and
-//! every macro (only the allow-listed `format!`, `vec!`, `assert!`, `matches!` family resolves, its arguments are
-//! walked; any other macro is `unknown`). A callee set resolves when all its members are `pure` (the call is
-//! fine), all `effectful` or components (the caller is `effectful`), or all hooks (the caller is a hook); a mixed
-//! set is `unknown`. A name no crate function carries resolves through the allow-lists of std types, modules,
-//! methods and bare functions (`STD_*` below); a name in neither is unresolved.
+//! `Self::f(..)`, `Type::f(..)`, `crate::m::f(..)`, `m::f(..)`, `std::..::f(..)`, `x.f(..)` (see receiver typing
+//! below; a receiver whose type is not known takes every method of that name in the crate), a call through a
+//! closure, a parameter or a field (`unknown`), and every macro (only the allow-listed `format!`, `vec!`, `assert!`,
+//! `matches!`, `attributes!` family resolves, its arguments are walked; any other macro is `unknown`). A callee set
+//! resolves when all its members are `pure` (the call is fine), all `effectful` or components (the caller is
+//! `effectful`), or all hooks (the caller is a hook); a mixed set is `unknown`. A name no crate function carries
+//! resolves through the allow-lists of std types, modules, methods and bare functions (`STD_*` below) and of
+//! external value types (`EXTERNAL_*`, each entry with its reason); a name in none is unresolved.
+//!
+//! Receiver typing is syntactic, from declarations only, and fails closed. A receiver has a type when it is `self`,
+//! a field chain from `self` or from a typed value (the struct's declared field types), a parameter or a `let x: T`
+//! (the declared type), a binding of a call (`let x = f(..)`, `Type::f(..)`, `a.f(..)`: the callee's declared return
+//! type, `Self` read as the impl's type; an `impl Iterator` return is a std iterator), a struct literal, a tuple
+//! member, an element of a `Vec`, slice or array, a `const` or `static` (its declared type), the value inside an
+//! `Option` or `Result` (`?`, `unwrap`, `Some(x)`, `Ok(x)` patterns of a typed scrutinee), the item of a `for` loop
+//! or of an iterator closure over a typed collection, or the result of a comparison. The head of the type decides: a
+//! std collection or `Option` keeps its own std methods and only `Box`, `Rc`, `Arc`, `Cow`, `Ref` and `RefMut` pass
+//! the method lookup on to their argument. A generic parameter, an alias, an associated type, a `dyn`, an `impl`
+//! other than a std iterator, a type that implements `Deref` and a name bound twice in one scope (the later binding
+//! wins from its `let` to the end of its block, arm or closure) have no type. A default method of a trait reaches
+//! the types that implement the trait, and a blanket impl reaches every type. A call through `syn::visit::visit_*`
+//! or the default `Visit` methods is as pure as every `impl Visit` method of the crate.
 //!
 //! A `.clone()` call follows its receiver's type: a type with a hand-written `impl Clone` takes that impl's verdict; a
 //! resolved type without one (derived, std, a reactive handle: copying a handle reads nothing) is pure; an untyped
@@ -45,9 +59,12 @@
 //! - `reasons` is the matched effect tokens (`browser:gloo_timers;runtime-call:spawn`), `;`-joined.
 //!
 //! Not covered: functions defined by `macro_rules!` expansions or inside `macro_rules!` bodies; trait dispatch and
-//! generic receivers (a method of unknown receiver type resolves by name over the crate); type inference (a receiver
-//! whose type needs inference is `Other`); whether a unit test reaches a function (that needs call resolution
-//! through types, which the row does not describe).
+//! generic receivers (a method of unknown receiver type resolves by name over the crate); type inference beyond the
+//! declarations above (the result type of a closure, an operator, a generic call, a `match` or `if` value is
+//! unknown); whether a unit test reaches a function (that needs call resolution through types, which the row does
+//! not describe).
+//!
+//! `ITEM_TABLE_WHY=<path substring>` prints, to stderr, how each call site of the matching functions resolved.
 //!
 //! Usage: `item-table [--root <workspace dir>] [--out <file>] [--summary] [--long <n>]`
 //!   --root     the workspace root holding `Cargo.toml` with `members = [..]` (default `.`)
@@ -194,13 +211,19 @@ struct Rec {
     name: String,
     path: String,
     impl_target: String,
-    /// A method of an `impl Debug` or `impl Display`: it renders its receiver and cannot act on a signal's runtime; a
-    /// body that does names the token itself.
+    /// The trait a default method is declared in; empty for any other function.
+    trait_decl: String,
+    /// The trait an `impl Trait for Type` method belongs to; empty for any other function.
+    of_trait: String,
+    /// A method of an `impl Debug`, `impl Display` or `impl Clone`: it renders or copies its receiver and cannot act
+    /// on a signal's runtime; a body that does names the token itself.
     fmt_impl: bool,
     cfg: Vec<String>,
     body_cfg: BTreeSet<String>,
     has_self: bool,
     sig: Vec<String>,
+    /// The tokens of the declared return type.
+    ret: Vec<String>,
     body: Vec<String>,
     kind: Kind,
     reasons: Vec<String>,
@@ -216,11 +239,25 @@ enum Recv {
     /// `self.a.b`: the field names from `self` down
     SelfField(Vec<String>),
     /// `param.a.b`: the parameter's declared type and the field names below it
-    FieldOf(BTreeSet<String>, Vec<String>),
-    /// A parameter or annotated local: the identifiers of its declared type.
-    Typed(BTreeSet<String>),
+    FieldOf(Vec<String>, Vec<String>),
+    /// A parameter or annotated local: the tokens of its declared type.
+    Typed(Vec<String>),
     /// The result of a std method (an iterator, a string), a literal or a cast: a std value.
     Std(String),
+    /// A `const` or `static` of the crate by name: its declared type.
+    Const(String),
+    /// The value a call returns: its declared return type, read where the call resolves.
+    Ret(Box<Site>),
+    /// `x?`, `x.unwrap()`, `x.expect(..)`: the value inside the receiver's `Option` or `Result`.
+    Peel(Box<Recv>),
+    /// A field of a value whose type is read where the call resolves.
+    Field(Box<Recv>, String),
+    /// `x[i]`, `x[a..b]`: an element of the receiver's `Vec`, slice or array, or (a range) a slice of it.
+    Index(Box<Recv>, bool),
+    /// The `n`th member of the tuple the receiver's declared type is.
+    Elem(Box<Recv>, usize),
+    /// An item of the receiver as an iterator or a collection: what `for x in recv` and an iterator closure bind.
+    Item(Box<Recv>),
     Other,
 }
 
@@ -256,6 +293,12 @@ struct Corpus {
     /// (crate, struct) -> field name -> identifiers of the field's type
     fields: HashMap<(String, String), HashMap<String, BTreeSet<String>>>,
     generics: HashSet<(String, String)>,
+    /// (crate, name) -> identifiers of the declared type of a `const` or `static`
+    consts: HashMap<(String, String), Vec<String>>,
+    /// (crate, struct) -> field name -> tokens of the field's declared type
+    field_toks: HashMap<(String, String), HashMap<String, Vec<String>>>,
+    /// (crate, type, trait) of every `impl Trait for Type`
+    implements: HashSet<(String, String, String)>,
 }
 
 struct Collector<'a> {
@@ -265,10 +308,14 @@ struct Collector<'a> {
     test: bool,
     mods: Vec<String>,
     impls: Vec<String>,
+    traits: Vec<String>,
+    impl_of: Vec<String>,
     fmt_impls: Vec<bool>,
 }
 
-const INERT_TRAITS: &[&str] = &["Debug", "Display"];
+/// Traits whose methods only render or copy their receiver: `Debug` and `Display` read it, `Clone` copies a handle
+/// without reading what it points to. A body that acts on a runtime names the token itself.
+const INERT_TRAITS: &[&str] = &["Debug", "Display", "Clone"];
 
 fn type_target(t: &Type) -> String {
     match t {
@@ -355,11 +402,17 @@ impl Collector<'_> {
             name: sig.ident.to_string(),
             path: path.join("::"),
             impl_target: self.impls.last().cloned().unwrap_or_default(),
+            trait_decl: self.traits.last().cloned().unwrap_or_default(),
+            of_trait: self.impl_of.last().cloned().unwrap_or_default(),
             fmt_impl: self.fmt_impls.last().copied().unwrap_or(false),
             cfg,
             body_cfg: body_cfg.0,
             has_self,
             sig: sigt,
+            ret: match &sig.output {
+                ReturnType::Type(_, t) if !test => tokens_of(&**t),
+                _ => Vec::new(),
+            },
             body: bodyt,
             kind: if test {
                 Kind::Test
@@ -382,70 +435,107 @@ impl Collector<'_> {
         });
     }
 
-    fn scoped<F: FnOnce(&mut Self)>(&mut self, attrs: &[Attribute], f: F) {
-        let before = self.cfg.len();
-        let was_test = self.test;
+    /// Enters an item's `cfg` and test scope; `leave` restores what `enter` returned.
+    fn enter(&mut self, attrs: &[Attribute]) -> (usize, bool) {
+        let state = (self.cfg.len(), self.test);
         let cfgs = cfgs_of(attrs);
         if cfgs.iter().any(|c| is_test_cfg(c)) {
             self.test = true;
         }
         self.cfg.extend(cfgs);
-        f(self);
-        self.cfg.truncate(before);
-        self.test = was_test;
+        state
+    }
+
+    fn leave(&mut self, state: (usize, bool)) {
+        self.cfg.truncate(state.0);
+        self.test = state.1;
+    }
+
+    /// A function body is no impl or trait: an item nested in it has no `Self`.
+    fn enter_body(&mut self) {
+        self.impls.push(String::new());
+        self.traits.push(String::new());
+        self.impl_of.push(String::new());
+        self.fmt_impls.push(false);
+    }
+
+    fn leave_body(&mut self) {
+        self.impls.pop();
+        self.traits.pop();
+        self.impl_of.pop();
+        self.fmt_impls.pop();
     }
 }
 
 impl<'ast> Visit<'ast> for Collector<'_> {
     fn visit_item_mod(&mut self, m: &'ast ItemMod) {
-        self.scoped(&m.attrs, |s| {
-            s.mods.push(m.ident.to_string());
-            syn::visit::visit_item_mod(s, m);
-            s.mods.pop();
-        });
+        let st = self.enter(&m.attrs);
+        self.mods.push(m.ident.to_string());
+        syn::visit::visit_item_mod(self, m);
+        self.mods.pop();
+        self.leave(st);
     }
     fn visit_item_impl(&mut self, i: &'ast ItemImpl) {
-        self.scoped(&i.attrs, |s| {
-            s.impls.push(type_target(&i.self_ty));
-            s.fmt_impls.push(
-                i.trait_
-                    .as_ref()
-                    .and_then(|(_, p, _)| p.segments.last())
-                    .is_some_and(|t| INERT_TRAITS.contains(&t.ident.to_string().as_str())),
-            );
-            syn::visit::visit_item_impl(s, i);
-            s.impls.pop();
-            s.fmt_impls.pop();
-        });
+        let st = self.enter(&i.attrs);
+        let tr = i
+            .trait_
+            .as_ref()
+            .and_then(|(_, p, _)| p.segments.last())
+            .map(|t| t.ident.to_string());
+        self.impls.push(type_target(&i.self_ty));
+        self.traits.push(String::new());
+        self.impl_of.push(tr.clone().unwrap_or_default());
+        if let Some(t) = &tr {
+            self.corpus.implements.insert((
+                self.ctx.krate.clone(),
+                type_target(&i.self_ty),
+                t.clone(),
+            ));
+        }
+        self.fmt_impls
+            .push(tr.is_some_and(|t| INERT_TRAITS.contains(&t.as_str())));
+        syn::visit::visit_item_impl(self, i);
+        self.impls.pop();
+        self.traits.pop();
+        self.impl_of.pop();
+        self.fmt_impls.pop();
+        self.leave(st);
     }
     fn visit_item_trait(&mut self, t: &'ast ItemTrait) {
-        self.scoped(&t.attrs, |s| {
-            s.impls.push(String::new());
-            s.fmt_impls.push(false);
-            syn::visit::visit_item_trait(s, t);
-            s.impls.pop();
-            s.fmt_impls.pop();
-        });
+        let st = self.enter(&t.attrs);
+        self.impls.push(String::new());
+        self.traits.push(t.ident.to_string());
+        self.impl_of.push(String::new());
+        self.fmt_impls.push(false);
+        syn::visit::visit_item_trait(self, t);
+        self.leave_body();
+        self.leave(st);
     }
     fn visit_item_fn(&mut self, f: &'ast ItemFn) {
-        self.scoped(&f.attrs, |s| {
-            s.add_fn(&f.attrs, &f.sig, &f.block, f.sig.receiver().is_some());
-            syn::visit::visit_item_fn(s, f);
-        });
+        let st = self.enter(&f.attrs);
+        self.add_fn(&f.attrs, &f.sig, &f.block, f.sig.receiver().is_some());
+        self.enter_body();
+        syn::visit::visit_item_fn(self, f);
+        self.leave_body();
+        self.leave(st);
     }
     fn visit_impl_item_fn(&mut self, f: &'ast ImplItemFn) {
-        self.scoped(&f.attrs, |s| {
-            s.add_fn(&f.attrs, &f.sig, &f.block, f.sig.receiver().is_some());
-            syn::visit::visit_impl_item_fn(s, f);
-        });
+        let st = self.enter(&f.attrs);
+        self.add_fn(&f.attrs, &f.sig, &f.block, f.sig.receiver().is_some());
+        self.enter_body();
+        syn::visit::visit_impl_item_fn(self, f);
+        self.leave_body();
+        self.leave(st);
     }
     fn visit_trait_item_fn(&mut self, f: &'ast TraitItemFn) {
-        self.scoped(&f.attrs, |s| {
-            if let Some(b) = &f.default {
-                s.add_fn(&f.attrs, &f.sig, b, f.sig.receiver().is_some());
-            }
-            syn::visit::visit_trait_item_fn(s, f);
-        });
+        let st = self.enter(&f.attrs);
+        if let Some(b) = &f.default {
+            self.add_fn(&f.attrs, &f.sig, b, f.sig.receiver().is_some());
+        }
+        self.enter_body();
+        syn::visit::visit_trait_item_fn(self, f);
+        self.leave_body();
+        self.leave(st);
     }
     fn visit_item_struct(&mut self, s: &'ast syn::ItemStruct) {
         let mut idents = BTreeSet::new();
@@ -456,11 +546,17 @@ impl<'ast> Visit<'ast> for Collector<'_> {
                 .ident
                 .as_ref()
                 .map_or_else(|| i.to_string(), ToString::to_string);
+            let n_tok = n.clone();
             self.corpus
                 .fields
                 .entry(key.clone())
                 .or_default()
                 .insert(n, ts.clone());
+            self.corpus
+                .field_toks
+                .entry(key.clone())
+                .or_default()
+                .insert(n_tok, tokens_of(&f.ty));
             idents.extend(ts);
         }
         self.corpus
@@ -483,6 +579,27 @@ impl<'ast> Visit<'ast> for Collector<'_> {
             .or_default()
             .extend(idents);
         syn::visit::visit_item_enum(self, e);
+    }
+    fn visit_item_const(&mut self, c: &'ast syn::ItemConst) {
+        self.corpus.consts.insert(
+            (self.ctx.krate.clone(), c.ident.to_string()),
+            tokens_of(&c.ty),
+        );
+        syn::visit::visit_item_const(self, c);
+    }
+    fn visit_item_static(&mut self, c: &'ast syn::ItemStatic) {
+        self.corpus.consts.insert(
+            (self.ctx.krate.clone(), c.ident.to_string()),
+            tokens_of(&c.ty),
+        );
+        syn::visit::visit_item_static(self, c);
+    }
+    fn visit_item_type(&mut self, t: &'ast syn::ItemType) {
+        // an alias hides the type behind its name: no method is narrowed by it
+        self.corpus
+            .generics
+            .insert((self.ctx.krate.clone(), t.ident.to_string()));
+        syn::visit::visit_item_type(self, t);
     }
     fn visit_type_param(&mut self, p: &'ast syn::TypeParam) {
         self.corpus
@@ -556,6 +673,7 @@ const RUNTIME_CALLS: &[&str] = &[
     "sleep",
     "eval",
     "queue_effect",
+    "launch",
 ];
 const SIGNAL_METHODS: &[&str] = &[
     "set",
@@ -725,6 +843,13 @@ const PURE_MACROS: &[&str] = &[
     "anyhow",
     "ensure",
     "json",
+    // `Token![..]` names a token type
+    "Token",
+    // the workspace's `attributes!` builds a `Vec<Attribute>` from `name: value` entries; a handler value is an
+    // inert closure, a value expression is walked like a `json!` value
+    "attributes",
+    // `asset!("/path")` names a bundled file at compile time
+    "asset",
 ];
 
 /// The arguments of an allow-listed macro as expressions; `None` when they do not parse as such.
@@ -735,15 +860,39 @@ fn macro_exprs(name: &str, ts: &TokenStream) -> Option<Vec<syn::Expr>> {
         Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated(input)
     };
     if name == "matches" {
-        // `matches!(expr, pattern if guard)`: the expression, and a guard is not walked, so it is refused.
+        // `matches!(expr, pattern if guard)`: the expression, and the guard when there is one.
         let p = |input: syn::parse::ParseStream| {
             let e: syn::Expr = input.parse()?;
             let rest: TokenStream = input.parse()?;
             Ok((e, rest))
         };
         let (e, rest) = p.parse2(ts.clone()).ok()?;
-        let has_guard = tokens_of(&rest).iter().any(|t| t == "if");
-        return (!has_guard).then_some(vec![e]);
+        // the pattern is data; a guard after `if` is an expression and is walked
+        let mut out = vec![e];
+        let toks: Vec<TokenTree> = rest.into_iter().collect();
+        if let Some(i) = toks
+            .iter()
+            .position(|t| matches!(t, TokenTree::Ident(id) if id == "if"))
+        {
+            out.push(syn::parse2::<syn::Expr>(toks[i + 1..].iter().cloned().collect()).ok()?);
+        }
+        return Some(out);
+    }
+    if name == "Token" {
+        // `Token![,]` names a token type: its argument is a token, not an expression
+        return Some(Vec::new());
+    }
+    if name == "attributes" {
+        let mut it = ts.clone().into_iter();
+        it.next()?;
+        return match it.next() {
+            Some(TokenTree::Group(g))
+                if g.delimiter() == Delimiter::Brace && it.next().is_none() =>
+            {
+                json_exprs(g.stream())
+            }
+            _ => None,
+        };
     }
     if name == "json" {
         return json_exprs(ts.clone());
@@ -882,28 +1031,110 @@ const STD_RESULT_METHODS: &[&str] = &[
     "cycle",
     "by_ref",
     "collect_string",
+    "trim_matches",
+    "trim_start_matches",
+    "trim_end_matches",
+    "replace",
+    "replacen",
+    "repeat",
+    "matches",
+    "rmatches",
+    "match_indices",
+    "rsplitn",
+    "split_terminator",
+    "split_ascii_whitespace",
 ];
 
-/// `Type::f(..)` with an upper-case `Type`: the type the constructor-like call most likely builds.
-fn type_of_constructor(func: &syn::Expr) -> Option<BTreeSet<String>> {
+/// The call site a `f(..)` or `Type::f(..)` expression is, for reading the declared return type of its callee.
+fn callee_site(func: &syn::Expr) -> Option<Site> {
     let syn::Expr::Path(p) = func else {
         return None;
     };
-    let n = p.path.segments.len();
-    if n < 2 {
+    if p.qself.is_some() {
         return None;
     }
-    let ty = p.path.segments[n - 2].ident.to_string();
-    upper_first(&ty).then(|| BTreeSet::from([ty]))
+    let mut names = path_names(&p.path);
+    while matches!(
+        names.first().map(String::as_str),
+        Some("crate" | "self" | "super")
+    ) && names.len() > 1
+    {
+        names.remove(0);
+    }
+    let name = names.pop()?;
+    Some(if names.is_empty() {
+        Site::Bare(name)
+    } else {
+        Site::Path {
+            prefix: names,
+            name,
+        }
+    })
 }
 
+/// Methods whose result has the receiver's declared type (or a reference to it): the result's methods are the
+/// receiver's.
+const SAME_TYPE_METHODS: &[&str] = &[
+    "clone", "to_owned", "as_ref", "as_mut", "as_deref", "cloned", "copied",
+];
+
+/// Iterator methods whose closure takes the iterator's item as its first parameter.
+const ITEM_CLOSURE_METHODS: &[&str] = &[
+    "map",
+    "filter",
+    "for_each",
+    "filter_map",
+    "flat_map",
+    "find",
+    "find_map",
+    "any",
+    "all",
+    "position",
+    "take_while",
+    "skip_while",
+    "inspect",
+    "max_by_key",
+    "min_by_key",
+    "map_while",
+    "partition",
+];
+
 impl SiteCollector {
+    /// Types the identifiers a pattern binds from the value it matches: a plain name has the value's type, `Some(x)`
+    /// and `Ok(x)` the type inside the `Option` or `Result`, a tuple pattern the members of the value's tuple.
+    fn bind_pat(&mut self, pat: &syn::Pat, r: &Recv, members: Option<&[Recv]>) {
+        if matches!(r, Recv::Other) && members.is_none() {
+            return;
+        }
+        match pat {
+            syn::Pat::Ident(i) if i.subpat.is_none() && !upper_first(&i.ident.to_string()) => {
+                self.typed.insert(i.ident.to_string(), r.clone());
+            }
+            syn::Pat::Reference(rp) => self.bind_pat(&rp.pat, r, None),
+            // a declared type (noted by `visit_pat_type`) is what the name has
+            syn::Pat::Type(_) => {}
+            syn::Pat::TupleStruct(ts) if ts.elems.len() == 1 => {
+                let last = ts.path.segments.last().map(|s| s.ident.to_string());
+                if matches!(last.as_deref(), Some("Some" | "Ok")) {
+                    self.bind_pat(&ts.elems[0], &Recv::Peel(Box::new(r.clone())), None);
+                }
+            }
+            syn::Pat::Tuple(pt) => {
+                for (n, p) in pt.elems.iter().enumerate() {
+                    let m = match members {
+                        Some(ms) => ms[n].clone(),
+                        None => Recv::Elem(Box::new(r.clone()), n),
+                    };
+                    self.bind_pat(p, &m, None);
+                }
+            }
+            _ => {}
+        }
+    }
     fn note_typed(&mut self, pat: &syn::Pat, ty: &Type) {
         if let syn::Pat::Ident(i) = pat {
-            self.typed.insert(
-                i.ident.to_string(),
-                Recv::Typed(tokens_of(ty).into_iter().collect()),
-            );
+            self.typed
+                .insert(i.ident.to_string(), Recv::Typed(tokens_of(ty)));
         }
     }
     fn recv_of(&self, e: &syn::Expr) -> Recv {
@@ -911,18 +1142,37 @@ impl SiteCollector {
             syn::Expr::Paren(p) => self.recv_of(&p.expr),
             syn::Expr::Reference(r) => self.recv_of(&r.expr),
             syn::Expr::Path(p) if p.path.is_ident("self") => Recv::SelfValue,
-            syn::Expr::Call(c) => type_of_constructor(&c.func).map_or(Recv::Other, Recv::Typed),
-            syn::Expr::Struct(st) => Recv::Typed(BTreeSet::from([st
+            syn::Expr::Call(c) => match callee_site(&c.func) {
+                Some(Site::Bare(n)) if self.bound.contains(&n) => Recv::Other,
+                Some(site) => Recv::Ret(Box::new(site)),
+                None => Recv::Other,
+            },
+            syn::Expr::Index(i) => Recv::Index(
+                Box::new(self.recv_of(&i.expr)),
+                matches!(&*i.index, syn::Expr::Range(_)),
+            ),
+            syn::Expr::Try(t) => Recv::Peel(Box::new(self.recv_of(&t.expr))),
+            syn::Expr::Await(a) => self.recv_of(&a.base),
+            syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => self.recv_of(&u.expr),
+            syn::Expr::Struct(st) => Recv::Typed(vec![st
                 .path
                 .segments
                 .last()
                 .map(|s| s.ident.to_string())
-                .unwrap_or_default()])),
-            syn::Expr::Path(p) => p
-                .path
-                .get_ident()
-                .and_then(|i| self.typed.get(&i.to_string()))
-                .map_or(Recv::Other, Clone::clone),
+                .unwrap_or_default()]),
+            syn::Expr::Path(p) => match p.path.get_ident().map(ToString::to_string) {
+                Some(n) => self.typed.get(&n).cloned().unwrap_or_else(|| {
+                    if !self.bound.contains(&n)
+                        && n.chars()
+                            .all(|c| c.is_uppercase() || c == '_' || c.is_ascii_digit())
+                    {
+                        Recv::Const(n)
+                    } else {
+                        Recv::Other
+                    }
+                }),
+                None => Recv::Other,
+            },
             syn::Expr::Field(f) => match (&*f.base, &f.member) {
                 (syn::Expr::Path(p), m) if p.path.is_ident("self") => {
                     Recv::SelfField(vec![member_name(m)])
@@ -937,14 +1187,38 @@ impl SiteCollector {
                         c.push(member_name(m));
                         Recv::FieldOf(t, c)
                     }
-                    _ => Recv::Other,
+                    Recv::Other => Recv::Other,
+                    base => Recv::Field(Box::new(base), member_name(m)),
                 },
             },
-            syn::Expr::MethodCall(m)
-                if STD_RESULT_METHODS.contains(&m.method.to_string().as_str()) =>
+            // a comparison or a logical operator yields a `bool`, whatever the operands
+            syn::Expr::Binary(b)
+                if matches!(
+                    b.op,
+                    syn::BinOp::Eq(_)
+                        | syn::BinOp::Ne(_)
+                        | syn::BinOp::Lt(_)
+                        | syn::BinOp::Le(_)
+                        | syn::BinOp::Gt(_)
+                        | syn::BinOp::Ge(_)
+                        | syn::BinOp::And(_)
+                        | syn::BinOp::Or(_)
+                ) =>
             {
-                Recv::Std(m.method.to_string())
+                Recv::Std(String::new())
             }
+            syn::Expr::MethodCall(m)
+                if matches!(
+                    m.method.to_string().as_str(),
+                    "unwrap" | "expect" | "unwrap_or_default" | "unwrap_or" | "unwrap_or_else"
+                ) =>
+            {
+                Recv::Peel(Box::new(self.recv_of(&m.receiver)))
+            }
+            syn::Expr::MethodCall(m) => Recv::Ret(Box::new(Site::Method {
+                recv: self.recv_of(&m.receiver),
+                name: m.method.to_string(),
+            })),
             syn::Expr::Lit(_)
             | syn::Expr::Cast(_)
             | syn::Expr::Array(_)
@@ -961,25 +1235,103 @@ impl SiteCollector {
 impl<'ast> Visit<'ast> for SiteCollector {
     fn visit_item(&mut self, _: &'ast Item) {}
     fn visit_pat_ident(&mut self, p: &'ast syn::PatIdent) {
-        self.bound.insert(p.ident.to_string());
+        // a binding hides what the name was before, in this scope
+        let name = p.ident.to_string();
+        self.typed.remove(&name);
+        self.bound.insert(name);
         syn::visit::visit_pat_ident(self, p);
     }
     fn visit_local(&mut self, l: &'ast syn::Local) {
-        // `let x = Type::new(..)` / `let x = Type { .. }`: x is a `Type`
+        // `let x = Type::new(..)` / `let x = Type { .. }` / `let x = f(..)`: x has the type the initializer has. The
+        // initializer is read before the pattern rebinds the name.
+        let init_recv = l.init.as_ref().map(|init| {
+            self.visit_expr(&init.expr);
+            if let Some((_, d)) = &init.diverge {
+                self.visit_expr(d);
+            }
+            self.recv_of(&init.expr)
+        });
+        let members = match (&l.pat, l.init.as_ref().map(|i| &*i.expr)) {
+            (syn::Pat::Tuple(pt), Some(syn::Expr::Tuple(et)))
+                if et.elems.len() == pt.elems.len() =>
+            {
+                Some(et.elems.iter().map(|e| self.recv_of(e)).collect::<Vec<_>>())
+            }
+            _ => None,
+        };
+        self.visit_pat(&l.pat);
         if let (syn::Pat::Ident(i), Some(init)) = (&l.pat, &l.init) {
             if matches!(&*init.expr, syn::Expr::Closure(_)) {
                 self.closures.insert(i.ident.to_string());
             }
-            let r = self.recv_of(&init.expr);
-            if !matches!(r, Recv::Other) {
-                self.typed.entry(i.ident.to_string()).or_insert(r);
-            }
         }
-        syn::visit::visit_local(self, l);
+        if let Some(r) = init_recv {
+            self.bind_pat(&l.pat, &r, members.as_deref());
+        }
+    }
+    fn visit_expr_match(&mut self, m: &'ast syn::ExprMatch) {
+        self.visit_expr(&m.expr);
+        let scrut = self.recv_of(&m.expr);
+        for arm in &m.arms {
+            let saved = self.typed.clone();
+            self.visit_pat(&arm.pat);
+            self.bind_pat(&arm.pat, &scrut, None);
+            if let Some((_, g)) = &arm.guard {
+                self.visit_expr(g);
+            }
+            self.visit_expr(&arm.body);
+            self.typed = saved;
+        }
+    }
+    fn visit_expr_let(&mut self, l: &'ast syn::ExprLet) {
+        self.visit_expr(&l.expr);
+        let r = self.recv_of(&l.expr);
+        self.visit_pat(&l.pat);
+        self.bind_pat(&l.pat, &r, None);
+    }
+    fn visit_expr_if(&mut self, e: &'ast syn::ExprIf) {
+        // a binding of the condition lasts through the `then` block only
+        let saved = self.typed.clone();
+        self.visit_expr(&e.cond);
+        self.visit_block(&e.then_branch);
+        self.typed = saved.clone();
+        if let Some((_, other)) = &e.else_branch {
+            self.visit_expr(other);
+        }
+        self.typed = saved;
+    }
+    fn visit_expr_for_loop(&mut self, e: &'ast syn::ExprForLoop) {
+        self.visit_expr(&e.expr);
+        let item = Recv::Item(Box::new(self.recv_of(&e.expr)));
+        let saved = self.typed.clone();
+        self.visit_pat(&e.pat);
+        self.bind_pat(&e.pat, &item, None);
+        self.visit_block(&e.body);
+        self.typed = saved;
     }
     fn visit_pat_type(&mut self, p: &'ast syn::PatType) {
-        self.note_typed(&p.pat, &p.ty);
         syn::visit::visit_pat_type(self, p);
+        self.note_typed(&p.pat, &p.ty);
+    }
+    fn visit_block(&mut self, b: &'ast syn::Block) {
+        let saved = self.typed.clone();
+        syn::visit::visit_block(self, b);
+        self.typed = saved;
+    }
+    fn visit_arm(&mut self, a: &'ast syn::Arm) {
+        let saved = self.typed.clone();
+        syn::visit::visit_arm(self, a);
+        self.typed = saved;
+    }
+    fn visit_expr_closure(&mut self, c: &'ast syn::ExprClosure) {
+        let saved = self.typed.clone();
+        syn::visit::visit_expr_closure(self, c);
+        self.typed = saved;
+    }
+    fn visit_expr_while(&mut self, e: &'ast syn::ExprWhile) {
+        let saved = self.typed.clone();
+        syn::visit::visit_expr_while(self, e);
+        self.typed = saved;
     }
     fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
         match &*c.func {
@@ -1017,7 +1369,26 @@ impl<'ast> Visit<'ast> for SiteCollector {
             recv: self.recv_of(&m.receiver),
             name: m.method.to_string(),
         });
-        syn::visit::visit_expr_method_call(self, m);
+        self.visit_expr(&m.receiver);
+        let item = ITEM_CLOSURE_METHODS
+            .contains(&m.method.to_string().as_str())
+            .then(|| Recv::Item(Box::new(self.recv_of(&m.receiver))));
+        for a in &m.args {
+            match (a, &item) {
+                (syn::Expr::Closure(c), Some(item)) => {
+                    let saved = self.typed.clone();
+                    for (n, input) in c.inputs.iter().enumerate() {
+                        self.visit_pat(input);
+                        if n == 0 {
+                            self.bind_pat(input, item, None);
+                        }
+                    }
+                    self.visit_expr(&c.body);
+                    self.typed = saved;
+                }
+                _ => self.visit_expr(a),
+            }
+        }
     }
     fn visit_macro(&mut self, m: &'ast syn::Macro) {
         let name = m
@@ -1044,12 +1415,12 @@ impl<'ast> Visit<'ast> for SiteCollector {
 /// Every call site of a function, a name it binds itself resolved as a dynamic call.
 fn collect_sites(sig: &syn::Signature, block: &syn::Block) -> Vec<Site> {
     let mut c = SiteCollector::default();
+    c.visit_signature(sig);
     for a in &sig.inputs {
         if let syn::FnArg::Typed(t) = a {
             c.note_typed(&t.pat, &t.ty);
         }
     }
-    c.visit_signature(sig);
     c.visit_block(block);
     let (bound, closures) = (c.bound, c.closures);
     c.out
@@ -1222,6 +1593,156 @@ const STD_BARE: &[&str] = &[
     "successors",
     "repeat_with",
 ];
+/// Methods of external value types (a parsed syntax tree, a JSON value, a color, a date, a path, a formatter's
+/// builder) that read or convert the receiver and its arguments and act on nothing else: no clock, no IO, no shared
+/// state. Each entry names the type family that makes it so; consulted wherever `STD_METHODS` is, and only for a name
+/// no function of the crate carries.
+const EXTERNAL_METHODS: &[(&str, &str)] = &[
+    // syn, proc_macro2, quote: parsed tokens and syntax-tree values
+    ("is_ident", "syn::Path: compares its single segment"),
+    ("delimiter", "proc_macro2::Group: the group's delimiter"),
+    ("stream", "proc_macro2::Group: the group's token stream"),
+    ("path", "syn::Attribute and syn::Meta: the attribute's path"),
+    ("receiver", "syn::Signature: the `self` parameter, if any"),
+    ("as_char", "proc_macro2::Punct: the punctuation character"),
+    (
+        "spacing",
+        "proc_macro2::Punct: whether the next token follows closely",
+    ),
+    (
+        "span_open",
+        "proc_macro2::Group: the span of the opening delimiter",
+    ),
+    (
+        "span_close",
+        "proc_macro2::Group: the span of the closing delimiter",
+    ),
+    (
+        "span",
+        "proc_macro2 and syn: the source span of a token or node",
+    ),
+    (
+        "get_ident",
+        "syn::Path: the single segment, if the path is one",
+    ),
+    (
+        "parse_args",
+        "syn::Attribute: parses the attribute's own tokens",
+    ),
+    ("to_token_stream", "quote::ToTokens: renders a syntax node"),
+    // serde_json::Value accessors
+    ("as_f64", "serde_json::Value: reads the number"),
+    ("as_array", "serde_json::Value: reads the array"),
+    ("is_null", "serde_json::Value: tests for null"),
+    // chrono dates and durations
+    ("whole_days", "chrono::Duration: arithmetic on the value"),
+    (
+        "checked_add_signed",
+        "chrono::NaiveDate: arithmetic on the value",
+    ),
+    ("is_zero", "chrono::Duration: tests the value"),
+    // palette colors
+    ("into_format", "palette color: converts the component type"),
+    (
+        "into_components",
+        "palette color: splits the value into its components",
+    ),
+    (
+        "with_alpha",
+        "palette color: adds an alpha component to the value",
+    ),
+    ("into_degrees", "palette hue: the angle in degrees"),
+    // std types the allow-lists above do not name
+    ("len_utf16", "char: the UTF-16 length"),
+    ("as_mut_slice", "Vec: borrows its buffer"),
+    ("into_owned", "Cow: takes or clones the value"),
+    (
+        "display",
+        "std::path::Path: a Display adapter over the path string",
+    ),
+    (
+        "components",
+        "std::path::Path: splits the path string, no filesystem access",
+    ),
+    (
+        "as_os_str",
+        "std::path::Path: the path as a string slice, no filesystem access",
+    ),
+    (
+        "is_relative",
+        "std::path::Path: inspects the path string, no filesystem access",
+    ),
+    (
+        "file_stem",
+        "std::path::Path: splits the path string, no filesystem access",
+    ),
+    (
+        "debug_struct",
+        "fmt::Formatter: starts a builder that writes into the formatter",
+    ),
+    (
+        "field",
+        "fmt::DebugStruct: writes into the formatter it was built from",
+    ),
+    (
+        "finish_non_exhaustive",
+        "fmt::DebugStruct: writes into the formatter it was built from",
+    ),
+    // dioxus event data
+    (
+        "modifiers",
+        "dioxus keyboard data: the modifier set the event carried",
+    ),
+    ("ctrl", "dioxus Modifiers: tests one flag of the set"),
+    ("meta", "dioxus Modifiers: tests one flag of the set"),
+];
+
+/// `Type::name(..)` and `module::name(..)` calls of external crates that build or parse a value from their arguments
+/// and act on nothing else: (last path segment before the name, name, why).
+const EXTERNAL_PATHS: &[(&str, &str, &str)] = &[
+    ("TokenStream", "from_str", "proc_macro2: lexes a string"),
+    ("syn", "parse", "syn: parses a token stream"),
+    ("syn", "parse2", "syn: parses a token stream"),
+    (
+        "Punctuated",
+        "parse_terminated",
+        "syn: parses a token stream",
+    ),
+    (
+        "Path",
+        "new",
+        "std::path: wraps a string, no filesystem access",
+    ),
+    (
+        "PathBuf",
+        "from",
+        "std::path: wraps a string, no filesystem access",
+    ),
+    ("Srgba", "from_color", "palette: converts a color value"),
+    ("Color", "from_str", "palette: parses a color string"),
+    ("Table", "new", "toml_edit: an empty table"),
+    ("DefaultHasher", "new", "std: a hasher with a fixed key"),
+    (
+        "FormData",
+        "new",
+        "dioxus: builds the form-data value from its arguments",
+    ),
+    (
+        "Error",
+        "custom",
+        "serde::de::Error: builds an error from a message",
+    ),
+    (
+        "Parser",
+        "new",
+        "pulldown_cmark: a lazy parser over a string",
+    ),
+];
+
+fn is_std_method(n: &str) -> bool {
+    STD_METHODS.contains(&n) || EXTERNAL_METHODS.iter().any(|(m, _)| *m == n)
+}
+
 /// Std methods that act on nothing but the receiver and the arguments; consulted only for a method name no function
 /// of the crate carries (or when the receiver's declared type holds no crate type with that method).
 const STD_METHODS: &[&str] = &[
@@ -1666,31 +2187,651 @@ struct Index {
     any_crate: HashMap<String, Vec<usize>>,
     /// (crate, module names) of every function: a module a `m::f` call can name
     modules: HashSet<(String, String)>,
+    /// every type name the workspace defines: a struct, an enum, or the target of an impl
+    types: HashSet<String>,
 }
 
 fn upper_first(s: &str) -> bool {
     s.chars().next().is_some_and(char::is_uppercase)
 }
 
-/// The declared type's identifiers of the field reached by `chain` from a value of one of `types`; `None` when a link
+/// What is known of the type of a receiver.
+#[derive(Debug)]
+enum Ty {
+    /// The declared types it may have (tokens each); the receiver is one of them.
+    Decl(Vec<Vec<String>>),
+    /// A std value; the string names the std method it came from (`impl`: an `impl Iterator` result).
+    Std(String),
+    Unknown,
+}
+
+/// `impl Trait` returns of std traits whose methods are the std methods (a crate type can stand behind them, which
+/// the caller checks by name).
+const STD_IMPL_TRAITS: &[&str] = &[
+    "Iterator",
+    "IntoIterator",
+    "DoubleEndedIterator",
+    "ExactSizeIterator",
+];
+
+/// Std wrappers that dereference to their argument: a method not found on the wrapper is the argument's.
+const DEREF_WRAPPERS: &[&str] = &["Box", "Rc", "Arc", "Cow", "Ref", "RefMut"];
+
+/// The head of a declared type: the last segment of its leading path, whether the path starts at `Self` or has more
+/// segments, and the tokens of the generic arguments. `None` for a `dyn`, `impl`, `fn` or pointer type.
+struct Head {
+    name: String,
+    /// a path of several segments that starts at a type (`Self::Item`, `T::Output`): an associated type
+    qualified_assoc: bool,
+    args: Vec<Vec<String>>,
+}
+
+fn split_head(t: &[String]) -> Option<Head> {
+    let mut i = 0;
+    while i < t.len() {
+        match t[i].as_str() {
+            "&" | "mut" => i += 1,
+            "'" => i += 2,
+            _ => break,
+        }
+    }
+    let first = t.get(i)?;
+    if matches!(first.as_str(), "[" | "(") {
+        return Some(Head {
+            name: first.clone(),
+            qualified_assoc: false,
+            args: Vec::new(),
+        });
+    }
+    if !first
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$')
+        || matches!(
+            first.as_str(),
+            "dyn" | "impl" | "fn" | "unsafe" | "extern" | "for" | "const"
+        )
+    {
+        return None;
+    }
+    let (mut segs, mut name) = (0, String::new());
+    while let Some(tok) = t.get(i) {
+        name = tok.clone();
+        segs += 1;
+        i += 1;
+        if t.get(i).map(String::as_str) == Some("::") && t.get(i + 1).is_some_and(|n| n != "<") {
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    let assoc = segs > 1 && upper_first(&t[0]);
+    let mut args = Vec::new();
+    if t.get(i).map(String::as_str) == Some("::") {
+        i += 1;
+    }
+    if t.get(i).map(String::as_str) == Some("<") {
+        let (mut depth, mut cur) = (0usize, Vec::new());
+        i += 1;
+        depth += 1;
+        while let Some(tok) = t.get(i) {
+            let arrow = tok == ">" && t.get(i.wrapping_sub(1)).is_some_and(|p| p == "-");
+            if tok == "<" {
+                depth += 1;
+            } else if tok == ">" && !arrow {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            if tok == "," && depth == 1 {
+                args.push(std::mem::take(&mut cur));
+            } else {
+                cur.push(tok.clone());
+            }
+            i += 1;
+        }
+        args.push(cur);
+    }
+    Some(Head {
+        name,
+        qualified_assoc: assoc,
+        args,
+    })
+}
+
+/// The type names a method call on a value of the declared type `t` can reach: the head, and through a dereferencing
+/// wrapper the argument's. `None` when the head is a generic parameter, an alias, an associated type, a `dyn` or
+/// `impl`, a type that derefs to another, or when `Self` has no impl.
+fn heads_of(
+    corpus: &Corpus,
+    krate: &str,
+    impl_target: &str,
+    t: &[String],
+) -> Option<BTreeSet<String>> {
+    let h = split_head(t)?;
+    if h.qualified_assoc {
+        return None;
+    }
+    let name = if h.name == "Self" {
+        if impl_target.is_empty() {
+            return None;
+        }
+        impl_target.to_string()
+    } else {
+        h.name.clone()
+    };
+    let k = |n: &str| (krate.to_string(), n.to_string());
+    if corpus.generics.contains(&k(&name))
+        || corpus
+            .implements
+            .contains(&(krate.to_string(), name.clone(), "Deref".to_string()))
+        || corpus
+            .implements
+            .contains(&(krate.to_string(), name.clone(), "DerefMut".to_string()))
+    {
+        return None;
+    }
+    let mut out = BTreeSet::from([name.clone()]);
+    if DEREF_WRAPPERS.contains(&name.as_str()) {
+        let inner = h.args.first()?;
+        out.extend(heads_of(corpus, krate, impl_target, inner)?);
+    }
+    Some(out)
+}
+
+/// `Option<T>` and `Result<T, E>` to `T`: what `?`, `unwrap` and `expect` leave.
+fn peel(t: &[String]) -> Option<Vec<String>> {
+    let h = split_head(t)?;
+    (matches!(h.name.as_str(), "Option" | "Result") && !h.args.is_empty())
+        .then(|| h.args[0].clone())
+}
+
+/// The element type of a `Vec<T>`, `[T]`, `[T; N]` or `VecDeque<T>`; with `range` the slice itself (kept when the
+/// type is one of those, `None` otherwise).
+fn element(t: &[String], range: bool) -> Option<Vec<String>> {
+    let h = split_head(t)?;
+    match h.name.as_str() {
+        "[" => {
+            let close = t.iter().rposition(|x| x == "]")?;
+            let open = t.iter().position(|x| x == "[")?;
+            let mut inner = &t[open + 1..close];
+            if let Some(semi) = inner.iter().rposition(|x| x == ";") {
+                inner = &inner[..semi];
+            }
+            Some(inner.to_vec())
+        }
+        "Vec" | "VecDeque" if !h.args.is_empty() => Some(h.args[0].clone()),
+        "str" | "String" if range => Some(vec!["str".to_string()]),
+        _ => None,
+    }
+}
+
+/// The marker type of a value of an external crate: no method of the workspace is its.
+const EXTERNAL: &str = "$External";
+
+/// The result of a lookup on a std collection of declared elements: `get`, `first`, `pop` and the like return an
+/// `Option` of the element.
+fn collection_ret(recv: &Ty, name: &str) -> Option<Ty> {
+    let Ty::Decl(ds) = recv else {
+        return None;
+    };
+    let out: Option<Vec<Vec<String>>> = ds
+        .iter()
+        .map(|d| {
+            let h = split_head(d)?;
+            let elem = match (h.name.as_str(), name) {
+                (
+                    "Vec" | "VecDeque" | "[",
+                    "get" | "get_mut" | "first" | "last" | "first_mut" | "last_mut" | "pop"
+                    | "pop_front" | "pop_back" | "front" | "back",
+                ) => item_of(d)?,
+                ("HashMap" | "BTreeMap", "get" | "get_mut" | "remove") => h.args.get(1)?.clone(),
+                (
+                    ITER,
+                    "next" | "last" | "nth" | "find" | "min" | "max" | "min_by_key" | "max_by_key"
+                    | "next_back",
+                ) => h.args.first()?.clone(),
+                _ => return None,
+            };
+            let mut v = vec!["Option".to_string(), "<".to_string()];
+            v.extend(elem);
+            v.push(">".to_string());
+            Some(v)
+        })
+        .collect();
+    out.map(Ty::Decl)
+}
+
+/// The marker type of an iterator over `T`: `$Iter<T>`. No source type is spelled so; its methods are std's.
+const ITER: &str = "$Iter";
+
+/// What a loop or an iterator closure binds when it walks a value of the declared type `t`: the element of a
+/// collection, the item of a `$Iter`, the key and value of a map as a tuple.
+fn item_of(t: &[String]) -> Option<Vec<String>> {
+    let h = split_head(t)?;
+    match h.name.as_str() {
+        ITER | "Vec" | "VecDeque" | "HashSet" | "BTreeSet" | "BinaryHeap" | "Option" => {
+            h.args.first().cloned()
+        }
+        "[" => element(t, false),
+        "HashMap" | "BTreeMap" if h.args.len() == 2 => {
+            let mut v = vec!["(".to_string()];
+            v.extend(h.args[0].clone());
+            v.push(",".to_string());
+            v.extend(h.args[1].clone());
+            v.push(")".to_string());
+            Some(v)
+        }
+        _ => None,
+    }
+}
+
+fn iter_of(item: Vec<String>) -> Vec<String> {
+    let mut v = vec![ITER.to_string(), "<".to_string()];
+    v.extend(item);
+    v.push(">".to_string());
+    v
+}
+
+/// The type of `recv.name()` when `name` starts or continues an iterator over declared elements.
+fn iter_ty(recv: &Ty, name: &str) -> Option<Ty> {
+    let Ty::Decl(ds) = recv else {
+        return None;
+    };
+    let out: Option<Vec<Vec<String>>> = ds
+        .iter()
+        .map(|d| {
+            let h = split_head(d)?;
+            let is_iter = h.name == ITER;
+            match name {
+                "iter" | "iter_mut" | "into_iter" | "drain" if !is_iter => item_of(d).map(iter_of),
+                "values" | "values_mut" if matches!(h.name.as_str(), "HashMap" | "BTreeMap") => {
+                    h.args.get(1).cloned().map(iter_of)
+                }
+                "keys" if matches!(h.name.as_str(), "HashMap" | "BTreeMap") => {
+                    h.args.first().cloned().map(iter_of)
+                }
+                "filter" | "skip" | "take" | "rev" | "skip_while" | "take_while" | "peekable"
+                | "cloned" | "copied" | "inspect" | "by_ref" | "step_by" | "fuse" | "chain"
+                | "cycle"
+                    if is_iter =>
+                {
+                    Some(d.clone())
+                }
+                "filter" | "take" | "or" | "or_else" | "xor" | "inspect" if h.name == "Option" => {
+                    Some(d.clone())
+                }
+                "enumerate" if is_iter => {
+                    let mut v = vec!["(".to_string(), "usize".to_string(), ",".to_string()];
+                    v.extend(h.args.first()?.clone());
+                    v.push(")".to_string());
+                    Some(iter_of(v))
+                }
+                _ => None,
+            }
+        })
+        .collect();
+    out.map(Ty::Decl)
+}
+
+/// The `n`th member of a tuple type `(A, B, ..)`.
+fn tuple_member(t: &[String], n: usize) -> Option<Vec<String>> {
+    let open = t.iter().position(|x| x == "(")?;
+    if t[..open].iter().any(|x| x != "&" && x != "mut") {
+        return None;
+    }
+    let (mut depth, mut cur, mut members) = (0usize, Vec::new(), Vec::new());
+    for (i, tok) in t.iter().enumerate().skip(open) {
+        match tok.as_str() {
+            "(" | "<" | "[" => {
+                depth += 1;
+                if depth > 1 {
+                    cur.push(tok.clone());
+                }
+            }
+            ")" | ">" | "]" => {
+                if tok == ">" && i > 0 && t[i - 1] == "-" {
+                    cur.push(tok.clone());
+                    continue;
+                }
+                depth -= 1;
+                if depth == 0 {
+                    if !cur.is_empty() {
+                        members.push(std::mem::take(&mut cur));
+                    }
+                    break;
+                }
+                cur.push(tok.clone());
+            }
+            "," if depth == 1 => members.push(std::mem::take(&mut cur)),
+            _ => cur.push(tok.clone()),
+        }
+    }
+    members.into_iter().nth(n)
+}
+
+/// The declared type of a function's result: `Self` read as the impl's type.
+fn ret_decl(c: &Rec) -> Ty {
+    let toks = &c.ret;
+    if toks.is_empty() || toks.iter().any(|t| t == "dyn") {
+        return Ty::Unknown;
+    }
+    if let Some(i) = toks.iter().position(|t| t == "impl") {
+        return if toks
+            .get(i + 1)
+            .is_some_and(|t| STD_IMPL_TRAITS.contains(&t.as_str()))
+            && toks.iter().filter(|t| *t == "impl").count() == 1
+        {
+            Ty::Std("impl".to_string())
+        } else {
+            Ty::Unknown
+        };
+    }
+    let mut out = Vec::with_capacity(toks.len());
+    for (i, t) in toks.iter().enumerate() {
+        if t == "Self" && toks.get(i + 1).map(String::as_str) != Some("::") {
+            if c.impl_target.is_empty() {
+                return Ty::Unknown;
+            }
+            out.push(c.impl_target.clone());
+        } else {
+            out.push(t.clone());
+        }
+    }
+    Ty::Decl(vec![out])
+}
+
+/// The type of a call's result from the declared return types of the callees; `Unknown` unless every callee's return
+/// type is known and of one sort.
+fn union_ret(corpus: &Corpus, cands: &[usize]) -> Ty {
+    let (mut decls, mut std) = (Vec::new(), false);
+    if cands.is_empty() {
+        return Ty::Unknown;
+    }
+    for &i in cands {
+        match ret_decl(&corpus.recs[i]) {
+            Ty::Decl(d) => decls.extend(d),
+            Ty::Std(_) => std = true,
+            Ty::Unknown => return Ty::Unknown,
+        }
+    }
+    match (decls.is_empty(), std) {
+        (false, false) => Ty::Decl(decls),
+        (true, true) => Ty::Std("impl".to_string()),
+        _ => Ty::Unknown,
+    }
+}
+
+/// The declared types of the field reached by `chain` from a value of the declared types `start`; `None` when a link
 /// is not a named field of a struct of the crate.
 fn field_chain(
     corpus: &Corpus,
     krate: &str,
-    types: &BTreeSet<String>,
+    impl_target: &str,
+    start: &[Vec<String>],
     chain: &[String],
-) -> Option<BTreeSet<String>> {
-    let mut cur = types.clone();
+) -> Option<Vec<Vec<String>>> {
+    let mut cur: Vec<Vec<String>> = start.to_vec();
     for f in chain {
-        let next = cur.iter().find_map(|t| {
-            corpus
-                .fields
-                .get(&(krate.to_string(), t.clone()))
-                .and_then(|m| m.get(f))
-        })?;
-        cur = next.clone();
+        let mut next = Vec::new();
+        for t in &cur {
+            for h in heads_of(corpus, krate, impl_target, t)? {
+                if DEREF_WRAPPERS.contains(&h.as_str()) {
+                    continue;
+                }
+                next.push(
+                    corpus
+                        .field_toks
+                        .get(&(krate.to_string(), h))
+                        .and_then(|m| m.get(f))?
+                        .clone(),
+                );
+            }
+        }
+        cur = next;
     }
     Some(cur)
+}
+
+fn recv_ty(corpus: &Corpus, ix: &Index, r: &Rec, recv: &Recv) -> Ty {
+    let own = vec![vec![r.impl_target.clone()]];
+    let chain = |start: &[Vec<String>], c: &[String]| {
+        field_chain(corpus, &r.krate, &r.impl_target, start, c).map_or(Ty::Unknown, Ty::Decl)
+    };
+    match recv {
+        Recv::SelfValue if r.impl_target.is_empty() => Ty::Unknown,
+        Recv::SelfValue => Ty::Decl(own),
+        Recv::SelfField(c) if r.impl_target.is_empty() => {
+            let _ = c;
+            Ty::Unknown
+        }
+        Recv::SelfField(c) => chain(&own, c),
+        Recv::FieldOf(t, c) => chain(std::slice::from_ref(t), c),
+        Recv::Typed(t) => Ty::Decl(vec![t.clone()]),
+        Recv::Std(v) => Ty::Std(v.clone()),
+        Recv::Const(n) => corpus
+            .consts
+            .get(&(r.krate.clone(), n.clone()))
+            .map_or(Ty::Unknown, |t| Ty::Decl(vec![t.clone()])),
+        Recv::Ret(site) => ret_ty(corpus, ix, r, site),
+        Recv::Peel(inner) => match recv_ty(corpus, ix, r, inner) {
+            Ty::Decl(ds) => ds
+                .iter()
+                .map(|d| peel(d))
+                .collect::<Option<Vec<_>>>()
+                .map_or(Ty::Unknown, Ty::Decl),
+            _ => Ty::Unknown,
+        },
+        Recv::Index(base, range) => match recv_ty(corpus, ix, r, base) {
+            Ty::Decl(ds) => ds
+                .iter()
+                .map(|d| element(d, *range))
+                .collect::<Option<Vec<_>>>()
+                .map_or(Ty::Unknown, |v| {
+                    if *range {
+                        Ty::Std(String::new())
+                    } else {
+                        Ty::Decl(v)
+                    }
+                }),
+            Ty::Std(v) if *range => Ty::Std(v),
+            _ => Ty::Unknown,
+        },
+        Recv::Field(inner, f) => match recv_ty(corpus, ix, r, inner) {
+            Ty::Decl(ds) => chain(&ds, std::slice::from_ref(f)),
+            _ => Ty::Unknown,
+        },
+        Recv::Item(inner) => match recv_ty(corpus, ix, r, inner) {
+            Ty::Decl(ds) => ds
+                .iter()
+                .map(|d| item_of(d))
+                .collect::<Option<Vec<_>>>()
+                .map_or(Ty::Unknown, Ty::Decl),
+            _ => Ty::Unknown,
+        },
+        Recv::Elem(inner, n) => match recv_ty(corpus, ix, r, inner) {
+            Ty::Decl(ds) => ds
+                .iter()
+                .map(|d| tuple_member(d, *n))
+                .collect::<Option<Vec<_>>>()
+                .map_or(Ty::Unknown, Ty::Decl),
+            _ => Ty::Unknown,
+        },
+        Recv::Other => Ty::Unknown,
+    }
+}
+
+/// The type names of every alternative of a declared type; `None` when one has no usable head.
+fn heads_all(corpus: &Corpus, r: &Rec, ds: &[Vec<String>]) -> Option<BTreeSet<String>> {
+    let mut out = BTreeSet::new();
+    for d in ds {
+        out.extend(heads_of(corpus, &r.krate, &r.impl_target, d)?);
+    }
+    Some(out)
+}
+
+fn reaches(corpus: &Corpus, c: &Rec, types: &BTreeSet<String>) -> bool {
+    if !c.impl_target.is_empty() {
+        // a blanket impl (`impl<T: Bound> Trait for T`) reaches every type
+        return types.contains(&c.impl_target)
+            || corpus
+                .generics
+                .contains(&(c.krate.clone(), c.impl_target.clone()));
+    }
+    // a trait's default method reaches the types that implement the trait and the trait's own names
+    c.trait_decl.is_empty()
+        || types.contains(&c.trait_decl)
+        || types.iter().any(|t| {
+            corpus
+                .implements
+                .contains(&(c.krate.clone(), t.clone(), c.trait_decl.clone()))
+        })
+}
+
+fn methods_of(
+    corpus: &Corpus,
+    ix: &Index,
+    r: &Rec,
+    name: &str,
+    types: &BTreeSet<String>,
+) -> Vec<usize> {
+    let pick = |v: Option<&Vec<usize>>| -> Vec<usize> {
+        v.map(|v| {
+            v.iter()
+                .copied()
+                .filter(|&i| {
+                    let c = &corpus.recs[i];
+                    c.has_self && reaches(corpus, c, types)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+    };
+    let own = pick(ix.by_name.get(&(r.krate.clone(), name.to_string())));
+    if own.is_empty() && !is_std_method(name) {
+        pick(ix.any_crate.get(name))
+    } else {
+        own
+    }
+}
+
+fn ret_ty(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Ty {
+    let own_free = |name: &str, keep: &dyn Fn(&Rec) -> bool| -> Vec<usize> {
+        ix.by_name
+            .get(&(r.krate.clone(), name.to_string()))
+            .map(|v| {
+                v.iter()
+                    .copied()
+                    .filter(|&i| keep(&corpus.recs[i]))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    match site {
+        Site::Method { recv, name } => {
+            let inner = recv_ty(corpus, ix, r, recv);
+            if SAME_TYPE_METHODS.contains(&name.as_str()) {
+                return inner;
+            }
+            if let Some(t) = iter_ty(&inner, name) {
+                return t;
+            }
+            if let Some(t) = collection_ret(&inner, name) {
+                return t;
+            }
+            if let Ty::Decl(ds) = &inner {
+                // an external value type's accessor returns an external value: no crate method is its
+                if EXTERNAL_METHODS.iter().any(|(m, _)| m == name)
+                    && !ix.by_name.contains_key(&(r.krate.clone(), name.clone()))
+                    && heads_all(corpus, r, ds)
+                        .is_some_and(|hs| hs.iter().all(|h| !ix.types.contains(h)))
+                {
+                    return Ty::Decl(vec![vec![EXTERNAL.to_string()]]);
+                }
+            }
+            if STD_RESULT_METHODS.contains(&name.as_str()) {
+                return Ty::Std(name.clone());
+            }
+            match inner {
+                Ty::Decl(ds) => heads_all(corpus, r, &ds).map_or(Ty::Unknown, |ts| {
+                    union_ret(corpus, &methods_of(corpus, ix, r, name, &ts))
+                }),
+                _ => Ty::Unknown,
+            }
+        }
+        Site::Bare(name) => {
+            let free = own_free(name, &|c| !c.has_self && c.impl_target.is_empty());
+            let same: Vec<usize> = free
+                .iter()
+                .copied()
+                .filter(|&i| corpus.recs[i].file == r.file)
+                .collect();
+            let cands = if same.is_empty() { free } else { same };
+            if !cands.is_empty() {
+                union_ret(corpus, &cands)
+            } else if upper_first(name) {
+                Ty::Decl(vec![vec![name.clone()]])
+            } else {
+                Ty::Unknown
+            }
+        }
+        Site::Path { prefix, name } => {
+            let last = prefix.last().map_or("", String::as_str);
+            if upper_first(last) {
+                let ty = if last == "Self" {
+                    r.impl_target.as_str()
+                } else {
+                    last
+                };
+                let cands = own_free(name, &|c| c.impl_target == ty);
+                if !cands.is_empty() {
+                    union_ret(corpus, &cands)
+                } else {
+                    // a constructor of a type outside the crate's own functions: that type
+                    Ty::Decl(vec![vec![ty.to_string()]])
+                }
+            } else {
+                let cands = own_free(name, &|c| {
+                    !c.has_self && c.impl_target.is_empty() && c.module == last
+                });
+                union_ret(corpus, &cands)
+            }
+        }
+        Site::Dynamic(_) | Site::Macro(_) => Ty::Unknown,
+    }
+}
+
+/// `syn::visit::visit_*(v, node)` and the default `v.visit_*(node)` walk a syntax tree and call back into the
+/// visitor's own `visit_*` methods: they are as pure as every method of the crate's `impl Visit` / `impl VisitMut`
+/// blocks. `None` when the name is not one of the walkers or the crate defines it itself.
+fn syn_visit(corpus: &Corpus, ix: &Index, r: &Rec, name: &str, walker_path: bool) -> Option<Res> {
+    if !(name.starts_with("visit_") || name.starts_with("visit_mut_")) {
+        return None;
+    }
+    if !walker_path
+        && ix
+            .by_name
+            .contains_key(&(r.krate.clone(), name.to_string()))
+    {
+        return None;
+    }
+    let cands: Vec<usize> = corpus
+        .recs
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| {
+            c.krate == r.krate
+                && matches!(c.of_trait.as_str(), "Visit" | "VisitMut")
+                && c.kind != Kind::Test
+        })
+        .map(|(i, _)| i)
+        .collect();
+    Some(if cands.is_empty() {
+        Res::Ok
+    } else {
+        Res::Cands(cands, "syn-visit".to_string(), true)
+    })
 }
 
 fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
@@ -1715,8 +2856,8 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
     let named = |name: &str, keep: &dyn Fn(&Rec) -> bool| named_in(name, keep, true);
     // A std method name on a receiver of a type outside the crate is the std method, not a same-named one of another
     // crate.
-    let named_method = |name: &str| named_in(name, &|c| c.has_self, !STD_METHODS.contains(&name));
-    let std_method = |n: &str| STD_METHODS.contains(&n);
+    let named_method = |name: &str| named_in(name, &|c| c.has_self, !is_std_method(name));
+    let std_method = is_std_method;
     match site {
         Site::Dynamic(d) => Res::Unresolved(format!("dynamic:{d}")),
         Site::Macro(m) => Res::Unresolved(format!("macro:{m}")),
@@ -1739,36 +2880,34 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
         }
         Site::Method { recv, name } => {
             let own = named_method(name);
-            let typed: Option<BTreeSet<String>> = match recv {
-                Recv::SelfValue => Some(BTreeSet::from([r.impl_target.clone()])),
-                Recv::SelfField(c) => field_chain(
-                    corpus,
-                    &r.krate,
-                    &BTreeSet::from([r.impl_target.clone()]),
-                    c,
-                ),
-                Recv::FieldOf(t, c) => field_chain(corpus, &r.krate, t, c),
-                Recv::Typed(t) => Some(t.clone()),
-                Recv::Std(via) => {
-                    if std_method(name) && (via.is_empty() || named_method(via).is_empty()) {
+            match recv_ty(corpus, ix, r, recv) {
+                Ty::Std(via) if via == "impl" => {
+                    // a crate type can stand behind `impl Iterator`: a crate method of that name is as possible
+                    if own.is_empty() && std_method(name) {
                         return Res::Ok;
                     }
-                    None
                 }
-                Recv::Other => None,
-            };
-            if let Some(types) = typed {
-                let narrowed: Vec<usize> = own
-                    .iter()
-                    .copied()
-                    .filter(|&i| types.contains(&corpus.recs[i].impl_target))
-                    .collect();
-                if !narrowed.is_empty() {
-                    return Res::Cands(narrowed, name.clone(), false);
+                Ty::Std(via) => {
+                    if std_method(name) && (via.is_empty() || named_method(via.as_str()).is_empty())
+                    {
+                        return Res::Ok;
+                    }
                 }
-                if std_method(name) {
-                    return Res::Ok;
+                Ty::Decl(ds) => {
+                    if let Some(types) = heads_all(corpus, r, &ds) {
+                        let narrowed = methods_of(corpus, ix, r, name, &types);
+                        if !narrowed.is_empty() {
+                            return Res::Cands(narrowed, name.clone(), false);
+                        }
+                        if std_method(name) {
+                            return Res::Ok;
+                        }
+                    }
                 }
+                Ty::Unknown => {}
+            }
+            if let Some(v) = syn_visit(corpus, ix, r, name, false) {
+                return v;
             }
             if name == "clone" {
                 // an untyped `.clone()` is pure only when every hand-written `impl Clone` of the workspace is
@@ -1800,6 +2939,27 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
         Site::Path { prefix, name } => {
             let first = prefix.first().map_or("", String::as_str);
             let last = prefix.last().map_or("", String::as_str);
+            if matches!(last, "visit" | "visit_mut") {
+                if let Some(v) = syn_visit(corpus, ix, r, name, true) {
+                    return v;
+                }
+            }
+            if EXTERNAL_PATHS
+                .iter()
+                .any(|(l, n, _)| l == &last && n == name)
+            {
+                let local = ix
+                    .by_name
+                    .get(&(r.krate.clone(), name.clone()))
+                    .is_some_and(|v| {
+                        v.iter().any(|&i| {
+                            corpus.recs[i].impl_target == last || corpus.recs[i].module == last
+                        })
+                    });
+                if !local {
+                    return Res::Ok;
+                }
+            }
             if matches!(first, "std" | "core" | "alloc") {
                 let m = prefix.get(1).map_or("", String::as_str);
                 return if prefix.len() == 1 || STD_TYPES.contains(&m) {
@@ -1840,9 +3000,7 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
                     Res::Cands(in_module, label, false)
                 } else if STD_TYPES.contains(&last) {
                     Res::Ok
-                } else if !free.is_empty()
-                    && ix.modules.contains(&(r.krate.clone(), last.to_string()))
-                {
+                } else if !free.is_empty() && ix.modules.iter().any(|(_, m)| m == last) {
                     // a re-export: the module names the function through a `pub use`
                     Res::Cands(free, label, false)
                 } else {
@@ -1910,7 +3068,9 @@ fn classify(corpus: &mut Corpus, statics: &HashMap<String, HashSet<String>>) {
             r.reasons.push(format!("reactive-self:{}", r.impl_target));
         }
         for (i, tok) in r.sig.iter().enumerate() {
-            if is_react(&r.krate, tok) && at(&r.sig, i + 1) != "=" {
+            // `Self::Item` names an associated type, not the crate's struct of that name
+            let assoc = i >= 2 && r.sig[i - 1] == "::" && r.sig[i - 2] == "Self";
+            if is_react(&r.krate, tok) && at(&r.sig, i + 1) != "=" && !assoc {
                 r.reasons.push(format!("reactive-param:{tok}"));
                 break;
             }
@@ -1923,6 +3083,12 @@ fn classify(corpus: &mut Corpus, statics: &HashMap<String, HashSet<String>>) {
         by_name: HashMap::new(),
         any_crate: HashMap::new(),
         modules: HashSet::new(),
+        types: corpus
+            .structs
+            .keys()
+            .map(|(_, n)| n.clone())
+            .chain(corpus.implements.iter().map(|(_, t, _)| t.clone()))
+            .collect(),
     };
     for (i, r) in corpus
         .recs
@@ -1936,6 +3102,15 @@ fn classify(corpus: &mut Corpus, statics: &HashMap<String, HashSet<String>>) {
             .push(i);
         ix.any_crate.entry(r.name.clone()).or_default().push(i);
         ix.modules.insert((r.krate.clone(), r.module.clone()));
+        if !r.impl_target.is_empty() {
+            ix.types.insert(r.impl_target.clone());
+        }
+        // a directory of the file's path is a module a `pub use` can name
+        for part in Path::new(&r.file).components() {
+            let part = part.as_os_str().to_string_lossy();
+            ix.modules
+                .insert((r.krate.clone(), part.trim_end_matches(".rs").to_string()));
+        }
     }
     let resolved: Vec<Vec<Res>> = corpus
         .recs
@@ -1949,6 +3124,21 @@ fn classify(corpus: &mut Corpus, statics: &HashMap<String, HashSet<String>>) {
         })
         .collect();
     let paths: Vec<String> = corpus.recs.iter().map(|r| r.path.clone()).collect();
+    // `ITEM_TABLE_WHY=<path substring>` prints how each call site of the matching functions resolved.
+    if let Ok(w) = std::env::var("ITEM_TABLE_WHY") {
+        for (r, rs) in corpus.recs.iter().zip(&resolved) {
+            if r.path.contains(&w) {
+                for (site, res) in r.sites.iter().zip(rs) {
+                    let how = match res {
+                        Res::Ok => "ok".to_string(),
+                        Res::Cands(c, l, amb) => format!("cands {l} x{} amb={amb}", c.len()),
+                        Res::Unresolved(w) => format!("unresolved {w}"),
+                    };
+                    eprintln!("why {}:{} {site:?} -> {how}", r.file, r.line);
+                }
+            }
+        }
+    }
     // A pure function takes the class of its callees; a cycle of pure functions stays pure.
     loop {
         let kinds: Vec<Kind> = corpus.recs.iter().map(|r| r.kind).collect();
@@ -2202,6 +3392,8 @@ fn build(root: &Path) -> Result<Table, String> {
             test: false,
             mods: Vec::new(),
             impls: Vec::new(),
+            traits: Vec::new(),
+            impl_of: Vec::new(),
             fmt_impls: Vec::new(),
         };
         c.visit_file(ast);
@@ -2460,16 +3652,91 @@ mod tests { fn helper() {} }
     fn clone_follows_its_receivers_type_and_an_untyped_one_the_workspace() {
         let t = table_of(&[(
             "src/lib.rs",
-            "struct E { n: u8 }\nimpl Clone for E { fn clone(&self) -> Self { spawn(async {}); E { n: self.n } } }\n#[derive(Clone)]\nstruct D { n: u8 }\nfn typed_derived(d: &D) -> D { d.clone() }\nfn typed_effectful(e: &E) -> E { e.clone() }\nfn untyped(xs: Vec<E>) -> usize { xs.iter().map(|e| e.clone()).count() }\n",
+            "struct E { n: u8 }\nimpl Clone for E { fn clone(&self) -> Self { spawn(async {}); E { n: self.n } } }\n#[derive(Clone)]\nstruct D { n: u8 }\nfn typed_derived(d: &D) -> D { d.clone() }\nfn typed_effectful(e: &E) -> E { e.clone() }\nfn through_closure(xs: &[E]) -> usize { xs.iter().map(|e| e.clone()).count() }\nfn untyped(xs: &[E]) -> usize { let c = if xs.is_empty() { xs } else { xs }; c.iter().map(|e| e.clone()).count() }\n",
         )]);
         assert_eq!(kind_of(&t, "typed_derived"), "pure");
         assert_eq!(kind_of(&t, "typed_effectful"), "effectful");
+        assert_eq!(kind_of(&t, "through_closure"), "effectful");
         assert_eq!(kind_of(&t, "untyped"), "unknown");
         let safe = table_of(&[(
             "src/lib.rs",
             "struct P { n: u8 }\nimpl Clone for P { fn clone(&self) -> Self { P { n: self.n } } }\nfn untyped(xs: Vec<P>) -> usize { xs.iter().map(|e| e.clone()).count() }\n",
         )]);
         assert_eq!(kind_of(&safe, "untyped"), "pure");
+    }
+
+    const TYPED: &str = "struct W { n: u8 }
+impl W { fn is_empty(&self) -> bool { self.n == 0 } fn new() -> Self { W { n: 0 } } fn pair(&self) -> (W, u8) { (W { n: 1 }, 2) } fn each(&self) -> impl Iterator<Item = W> { std::iter::empty() } }
+struct D { n: u8 }
+impl D { fn is_empty(&self) -> bool { spawn(async {}); self.n == 0 } }
+fn make() -> W { W::new() }
+fn make_d() -> D { D { n: 0 } }
+fn by_return() -> bool { let w = make(); w.is_empty() }
+fn by_chain() -> bool { W::new().is_empty() }
+fn by_tuple() -> bool { let (a, _b) = (make(), 1); a.is_empty() }
+fn by_elem() -> bool { let (a, _b) = make().pair(); a.is_empty() }
+fn by_for(ws: Vec<W>) -> usize { let mut n = 0; for w in ws.iter() { if w.is_empty() { n += 1; } } n }
+fn by_closure(ws: &[W]) -> usize { ws.iter().filter(|w| w.is_empty()).count() }
+fn by_match(o: Option<W>) -> bool { match o { Some(w) => w.is_empty(), None => true } }
+fn by_if_let(o: Option<W>) -> bool { if let Some(w) = o { w.is_empty() } else { true } }
+fn by_impl_iter(w: &W) -> usize { w.each().count() }
+fn shadowed() -> bool { let x = make_d(); let x = make(); x.is_empty() }
+fn leaks_scope() -> bool { let c = make_d(); { let c = make(); let _ = c.is_empty(); } c.is_empty() }
+fn else_branch(o: Option<W>) -> bool { let w = make_d(); if let Some(w) = o { let _ = w.is_empty(); } else { return w.is_empty(); } true }
+fn generic<T: Sized>(x: T) -> bool { x.is_empty() }
+";
+
+    #[test]
+    fn a_receiver_takes_the_type_a_declaration_gives_it() {
+        let t = table_of(&[("src/lib.rs", TYPED)]);
+        for pure in [
+            "by_return",
+            "by_chain",
+            "by_tuple",
+            "by_elem",
+            "by_for",
+            "by_closure",
+            "by_match",
+            "by_if_let",
+            "by_impl_iter",
+            "shadowed",
+        ] {
+            assert_eq!(kind_of(&t, pure), "pure", "{pure}");
+        }
+        // a binding ends with its scope: after the block `c` is the effectful struct again
+        assert_eq!(kind_of(&t, "leaks_scope"), "effectful");
+        assert_eq!(kind_of(&t, "else_branch"), "effectful");
+        // a generic parameter says nothing of its methods
+        assert_eq!(kind_of(&t, "generic"), "unknown");
+    }
+
+    #[test]
+    fn external_names_nested_fns_and_inert_trait_impls_resolve() {
+        let t = table_of(&[(
+            "src/lib.rs",
+            "struct H { s: Signal<u8> }
+impl Clone for H { fn clone(&self) -> Self { H { s: self.s } } }
+struct Item { s: Signal<u8> }
+struct It { n: u8 }
+impl Iterator for It { type Item = u8; fn next(&mut self) -> Option<Self::Item> { None } }
+struct X;
+impl X { fn outer(&self) -> u8 { fn helper() -> u8 { 1 } helper() } }
+fn is_a(p: &syn::Path) -> bool { p.is_ident(\"a\") }
+fn spawns(x: u8) -> bool { spawn(async {}); x > 0 }
+fn guarded(k: u8) -> bool { matches!(k, x if spawns(x)) }
+fn attrs(v: u8) -> Vec<Attribute> { attributes!(div { \"data-x\": v.to_string() }) }
+fn path_value() -> std::path::PathBuf { PathBuf::from(\"a\") }
+fn unlisted(p: &syn::Path) -> bool { p.is_something_else() }
+",
+        )]);
+        assert_eq!(kind_of(&t, "clone"), "pure");
+        assert_eq!(kind_of(&t, "next"), "pure");
+        assert_eq!(kind_of(&t, "outer"), "pure");
+        assert_eq!(kind_of(&t, "is_a"), "pure");
+        assert_eq!(kind_of(&t, "guarded"), "effectful");
+        assert_eq!(kind_of(&t, "attrs"), "pure");
+        assert_eq!(kind_of(&t, "path_value"), "pure");
+        assert_eq!(kind_of(&t, "unlisted"), "unknown");
     }
 
     #[test]
