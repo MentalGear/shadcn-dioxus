@@ -10,16 +10,22 @@
 //!   aspect, rows filling the canvas edge to edge, rows and the tiles of each row windowed.
 //!
 //! Each photo is one `<img src="data:image/svg+xml,...">` (one DOM node per tile, not a dozen SVG
-//! elements). The counter, drag-to-pan, the minimap, the random jump and the preview work in both.
+//! elements). The counter, drag-to-pan, the minimap, the random jump and the lightbox work in both. The lightbox
+//! pages through all 90,000 photos, grows out of the pressed tile and closes into the tile of the photo shown; the
+//! wall behind it follows the slide, so that tile is on screen when the lightbox closes.
 use super::super::component::*;
 use crate::components::button::{Button, ButtonVariant};
-use crate::components::dialog::{Dialog, DialogDescription, DialogHeader, DialogTitle};
+use crate::components::dialog::use_lightbox_source;
 use crate::components::field::{Field, FieldLabel, FieldOrientation};
+use crate::components::lightbox::Lightbox;
 use crate::components::switch::Switch;
 use crate::components::toggle::ToggleVariant;
 use crate::components::toggle_group::{ToggleGroup, ToggleItem};
 use dioxus::prelude::*;
-use std::collections::HashSet;
+use dioxus_primitives::dialog::LightboxSource;
+use dioxus_primitives::dioxus_attributes::attributes;
+use dioxus_primitives::merge_attributes;
+use std::collections::{HashMap, HashSet};
 use dioxus_primitives::js_listener::{use_js_listeners, JsListeners};
 
 /// Tiles per side: the wall is `SIDE x SIDE` = 90,000 photos.
@@ -249,11 +255,87 @@ enum Layout {
     Justified,
 }
 
+/// The registered fly-in sources of the mounted tiles, by photo index.
+type Sources = Signal<HashMap<usize, LightboxSource>>;
+
+/// Registers a tile's photo as the fly-in source of `index` while the tile is mounted.
+fn use_photo_source(index: usize, mut sources: Sources) -> LightboxSource {
+    let source = use_lightbox_source();
+    use_effect(move || {
+        sources.write().insert(index, source);
+    });
+    use_drop(move || {
+        let mut map = sources.write();
+        if map.get(&index) == Some(&source) {
+            map.remove(&index);
+        }
+    });
+    source
+}
+
+/// One cell of the two-axis grid: a mat with the photo on it.
+#[component]
+fn GridPhoto(index: usize, sources: Sources, on_open: Callback<usize>) -> Element {
+    let source = use_photo_source(index, sources);
+    let (aw, ah) = aspect(index);
+    let image = merge_attributes(vec![
+        attributes!(img {
+            "data-photo-img": "{aw}:{ah}",
+            src: photo_src(index),
+            alt: "",
+            draggable: "false",
+        }),
+        source.attributes(),
+    ]);
+    rsx! {
+        div {
+            // Fills the cell past the grid sheet's inline padding: a thin mat the photo sits on
+            // (6px of 128: the long side of every photo fills about 90% of the cell).
+            style: "box-sizing: border-box; width: calc(100% + 2 * var(--dx-space-2)); height: 100%; margin-inline: calc(-1 * var(--dx-space-2)); padding: 6px; background: var(--dx-muted); cursor: pointer; user-select: none; -webkit-user-select: none;",
+            onclick: move |_| on_open.call(index),
+            // The name is on the mat, the image has an empty alt (a loading photo would paint its alt text).
+            role: "img",
+            "aria-label": "Generated landscape {index + 1}",
+            img { ..image }
+        }
+    }
+}
+
+/// One tile of the justified grid.
+#[component]
+fn JustifiedPhoto(index: usize, sources: Sources, on_open: Callback<usize>) -> Element {
+    let source = use_photo_source(index, sources);
+    let (aw, ah) = aspect(index);
+    let image = merge_attributes(vec![
+        attributes!(img {
+            "data-photo-img": "{aw}:{ah}",
+            src: photo_src(index),
+            alt: "",
+            draggable: "false",
+            style: "cursor: pointer; border-radius: inherit;",
+            onclick: move |_| on_open.call(index),
+        }),
+        source.attributes(),
+    ]);
+    rsx! {
+        div {
+            // The name is on the wrapper, the image has an empty alt (a loading photo would paint its alt text).
+            role: "img",
+            "aria-label": "Generated landscape {index + 1}",
+            style: "width: 100%; height: 100%; border-radius: inherit;",
+            img { ..image }
+        }
+    }
+}
+
 #[component]
 pub fn Demo() -> Element {
     let mut wall = use_signal(WallState::default);
     let selected = use_signal(|| 0usize);
     let mut preview_open = use_signal(|| false);
+    let sources: Sources = use_signal(HashMap::new);
+    let photos = use_signal(|| (0..SIDE * SIDE).collect::<Vec<usize>>());
+    let fly_in = use_callback(move |index: usize| sources.read().get(&index).copied());
     // The active photo by index, shared by both layouts (the justified grid owns it two-way).
     let mut active_index = use_signal(|| 0usize);
     let mut cover = use_signal(|| false);
@@ -291,12 +373,26 @@ pub fn Demo() -> Element {
     let view_height = pct(state.ch, state.sh);
     let current = active_index();
     let chosen = selected();
-    let (aw, ah) = aspect(chosen);
     let justified = layout() == Layout::Justified;
-    let open_photo = move |index: usize| {
+    let open_photo = use_callback(move |index: usize| {
         let (mut selected, mut preview_open) = (selected, preview_open);
         selected.set(index);
         preview_open.set(true);
+    });
+    // The wall behind the lightbox follows the slide shown, so the tile the lightbox closes into is on screen.
+    let jump_to = move |row: usize, column: usize| {
+        #[expect(clippy::disallowed_methods, reason = "row 457: this page script is ported by row 457")]
+        let _ = document::eval(JUMP_JS).send((ROOT_ID, row, column, TILE));
+    };
+    let follow = move |index: usize| {
+        let mut selected = selected;
+        selected.set(index);
+        if *layout.peek() == Layout::Justified {
+            // The justified grid reveals the tile written into its active signal.
+            active_index.set(index);
+        } else {
+            jump_to(index / SIDE, index % SIDE);
+        }
     };
 
     rsx! {
@@ -347,7 +443,7 @@ pub fn Demo() -> Element {
                 onkeydown: move |event: KeyboardEvent| {
                     if matches!(event.key(), Key::Enter) || event.key() == Key::Character(" ".into()) {
                         event.prevent_default();
-                        open_photo(*active_index.peek());
+                        open_photo.call(*active_index.peek());
                     }
                 },
                 if justified {
@@ -357,20 +453,7 @@ pub fn Demo() -> Element {
                         canvas_width: Some(JUSTIFIED_CANVAS),
                         active: active_index,
                         render_tile: move |(index, _rect): (usize, TileRect)| rsx! {
-                            div {
-                                // The name is on the wrapper, the image has an empty alt (a loading photo would paint its alt text).
-                                role: "img",
-                                "aria-label": "Generated landscape {index + 1}",
-                                style: "width: 100%; height: 100%; border-radius: inherit;",
-                                img {
-                                    "data-photo-img": "{aspect(index).0}:{aspect(index).1}",
-                                    src: photo_src(index),
-                                    alt: "",
-                                    draggable: "false",
-                                    style: "cursor: pointer; border-radius: inherit;",
-                                    onclick: move |_| open_photo(index),
-                                }
-                            }
+                            JustifiedPhoto { index, sources, on_open: open_photo }
                         },
                         "aria-label": "Justified photo wall, 90,000 photos",
                         style: "height: 28rem; cursor: grab; touch-action: pan-x pan-y;",
@@ -381,25 +464,8 @@ pub fn Demo() -> Element {
                         column_count: SIDE,
                         row_height: |_| TILE,
                         column_width: |_| TILE,
-                        render_cell: move |(row, column): (usize, usize)| {
-                            let index = row * SIDE + column;
-                            rsx! {
-                                div {
-                                    // Fills the cell past the grid sheet's inline padding: a thin mat the photo sits on
-                                    // (6px of 128: the long side of every photo fills about 90% of the cell).
-                                    style: "box-sizing: border-box; width: calc(100% + 2 * var(--dx-space-2)); height: 100%; margin-inline: calc(-1 * var(--dx-space-2)); padding: 6px; background: var(--dx-muted); cursor: pointer; user-select: none; -webkit-user-select: none;",
-                                    onclick: move |_| open_photo(index),
-                                    // The name is on the mat, the image has an empty alt (a loading photo would paint its alt text).
-                                    role: "img",
-                                    "aria-label": "Generated landscape {index + 1}",
-                                    img {
-                                        "data-photo-img": "{aspect(index).0}:{aspect(index).1}",
-                                        src: photo_src(index),
-                                        alt: "",
-                                        draggable: "false",
-                                    }
-                                }
-                            }
+                        render_cell: move |(row, column): (usize, usize)| rsx! {
+                            GridPhoto { index: row * SIDE + column, sources, on_open: open_photo }
                         },
                         row_buffer: 3usize,
                         column_buffer: 3usize,
@@ -425,8 +491,7 @@ pub fn Demo() -> Element {
                                         // The justified grid reveals and focuses a tile written into its active signal.
                                         active_index.set(row * SIDE + column);
                                     } else {
-                                        #[expect(clippy::disallowed_methods, reason = "row 457: this page script is ported by row 457")]
-                                        let _ = document::eval(JUMP_JS).send((ROOT_ID, row, column, TILE));
+                                        jump_to(row, column);
                                     }
                                 }
                             });
@@ -466,20 +531,35 @@ pub fn Demo() -> Element {
                     }
                 }
             }
-            Dialog { open: preview_open(), on_open_change: move |open| preview_open.set(open),
-                DialogHeader {
-                    DialogTitle { "Photo {chosen + 1}" }
-                    DialogDescription {
-                        "Row {chosen / SIDE + 1}, column {chosen % SIDE + 1} of the grid; aspect ratio {aw}:{ah}."
+            Lightbox::<usize> {
+                items: photos,
+                render_item: move |(_, index): (usize, usize)| {
+                    let (aw, ah) = aspect(index);
+                    rsx! {
+                        // The photo at its real aspect ratio, whole.
+                        img {
+                            "data-photo-preview": "{aw}:{ah}",
+                            src: photo_src(index),
+                            alt: "Generated landscape {index + 1}",
+                            style: "display: block; width: min(100%, calc(min(60vh, 32rem) * {aw} / {ah})); height: auto; aspect-ratio: {aw} / {ah}; object-fit: contain;",
+                        }
                     }
-                }
-                // The photo at its real aspect ratio, whole.
-                img {
-                    "data-photo-preview": "{aw}:{ah}",
-                    src: photo_src(chosen),
-                    alt: "Generated landscape {chosen + 1}",
-                    style: "display: block; width: 100%; max-width: 28rem; max-height: 60vh; aspect-ratio: {aw} / {ah}; object-fit: contain; margin-inline: auto;",
-                }
+                },
+                caption: move |(index, _): (usize, usize)| {
+                    let (aw, ah) = aspect(index);
+                    Some(format!(
+                        "Photo {}: row {}, column {} of the grid; aspect ratio {aw}:{ah}.",
+                        index + 1,
+                        index / SIDE + 1,
+                        index % SIDE + 1
+                    ))
+                },
+                open: preview_open(),
+                on_open_change: move |open| preview_open.set(open),
+                index: chosen,
+                on_index_change: follow,
+                fly_in,
+                label: "Photo wall",
             }
         }
     }

@@ -12,12 +12,22 @@ const PHOTO: &str = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/
 
 /// A lightbox: the clicked thumbnail appears to grow into the dialog's media and shrinks back on close
 /// (`DialogMedia` with the thumbnail's `use_lightbox_source` handle). "Remove thumbnail" takes the source out of the page
-/// while the dialog is open: the close is then the plain fade-and-scale.
+/// while the dialog is open: the close is then the plain fade-and-scale. The media's source is the target of the close:
+/// the second thumbnail's source becomes the media's while the dialog is open ("Close into the second thumbnail"), and a
+/// dialog opened without a source ("Open without a thumbnail") still closes into it.
 #[component]
 pub fn Demo() -> Element {
     let mut open = use_signal(|| false);
     let mut thumbnail = use_signal(|| true);
     let source = use_lightbox_source();
+    let second = use_lightbox_source();
+    // The source the media flies to: the thumbnail that opened it, the second one, or none.
+    let mut target = use_signal(|| Some(0usize));
+    let media_source = match target() {
+        Some(0) => Some(source),
+        Some(_) => Some(second),
+        None => None,
+    };
 
     let thumbnail_attributes = merge_attributes(vec![
         attributes!(img {
@@ -30,14 +40,48 @@ pub fn Demo() -> Element {
         source.attributes(),
     ]);
 
+    let second_attributes = merge_attributes(vec![
+        attributes!(img {
+            src: PHOTO,
+            alt: "The same sunset, second thumbnail",
+            width: "64",
+            height: "48",
+            style: "display: block; border-radius: var(--dx-radius-md);",
+        }),
+        second.attributes(),
+    ]);
+
     rsx! {
         if thumbnail() {
             button {
                 r#type: "button",
                 aria_label: "Open photo",
                 style: "display: inline-block; padding: 0; border: 0; border-radius: var(--dx-radius-md); background: none; cursor: zoom-in;",
-                onclick: move |_| open.set(true),
+                onclick: move |_| {
+                    target.set(Some(0));
+                    open.set(true);
+                },
                 img { ..thumbnail_attributes }
+            }
+            button {
+                r#type: "button",
+                aria_label: "Open photo from the second thumbnail",
+                style: "display: inline-block; margin-inline-start: var(--dx-space-3); padding: 0; border: 0; border-radius: var(--dx-radius-md); background: none; cursor: zoom-in;",
+                onclick: move |_| {
+                    target.set(Some(1));
+                    open.set(true);
+                },
+                img { ..second_attributes }
+            }
+            Button {
+                r#type: "button",
+                variant: ButtonVariant::Outline,
+                style: "margin-inline-start: var(--dx-space-3);",
+                onclick: move |_| {
+                    target.set(None);
+                    open.set(true);
+                },
+                "Open without a thumbnail"
             }
         } else {
             Button {
@@ -52,7 +96,7 @@ pub fn Demo() -> Element {
             on_open_change: move |v| open.set(v),
             style: "max-width: min(32rem, calc(100% - 2rem));",
             DialogMedia {
-                source,
+                source: media_source,
                 style: "line-height: 0;",
                 img {
                     src: PHOTO,
@@ -69,6 +113,13 @@ pub fn Demo() -> Element {
                 variant: ButtonVariant::Outline,
                 onclick: move |_| thumbnail.set(false),
                 "Remove thumbnail"
+            }
+            Button {
+                r#type: "button",
+                variant: ButtonVariant::Outline,
+                "data-lightbox-demo": "to-second",
+                onclick: move |_| target.set(Some(1)),
+                "Close into the second thumbnail"
             }
         }
     }

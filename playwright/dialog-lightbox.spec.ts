@@ -237,3 +237,37 @@ test.describe("rapid open and close", () => {
     await expect(demoFrame(page, VARIANT).locator("[data-dx-lightbox-media]")).toHaveCount(0);
   });
 });
+
+test.describe("the close targets the source the media has then", () => {
+  test("a dialog opened with no source closes into the second thumbnail it is handed while open", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await record(page);
+    await gotoHydrated(page, URL, GOTO);
+    // lightbox demo, button order: the two thumbnails, then "Open without a thumbnail".
+    const plain = demoRole(page, "button", 2, VARIANT);
+    await plain.scrollIntoViewIfNeeded();
+    const second = await page.evaluate(() => {
+      const r = document.querySelectorAll("[data-dx-lightbox-source]")[1].getBoundingClientRect();
+      return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, w: r.width };
+    });
+    await plain.click();
+    await expect(page.locator("dialog[open]")).toBeVisible();
+    await settled(page);
+    const opened = (await frames(page)).filter((f) => f.dlg && f.m);
+    expect(opened.some((f) => f.pose), "a pose was placed although the media had no source").toBe(false);
+    const rest = (await frames(page)).at(-1)!.m!;
+    await page.locator('dialog[open] [data-lightbox-demo="to-second"]').click();
+    const from = (await frames(page)).length;
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await frames(page)).at(-1)?.dlg, { timeout: 10_000 }).toBe(false);
+    const closing = (await since(page, from)).filter((f) => f.dlg && f.m);
+    expect(closing.some((f) => f.pose), "no pose was placed on close").toBe(true);
+    expect(closing.some((f) => f.ta > 0), "no transition of translate or scale ran while closing").toBe(true);
+    const d = closing.map((f) => dist(second, f.m!));
+    // The pose is made from rectangles read at the panel's rest scale and the panel then scales to its exit scale, so the
+    // media lands within a few pixels of the thumbnail (the Lightbox panel does not scale: exact there).
+    expect(d.every((x, i) => i === 0 || x <= d[i - 1] + 6), `the media turned back while closing: ${d.map((x) => x.toFixed(0))}`).toBe(true);
+    expect(dist(second, closing.at(-1)!.m!), "the last closing frame is at the second thumbnail").toBeLessThan(dist(second, rest) * 0.1 + 2);
+    expect((await frames(page)).at(-1)!.src?.vis, "the first thumbnail is visible again").toBe(true);
+  });
+});
