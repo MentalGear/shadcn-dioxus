@@ -1,9 +1,10 @@
 ---
 id: 543
 title: "A Lightbox component: a Dialog around a Carousel, with the fly-in of row 535, fed by a list of items"
-status: "BUILT 2026-11-29 (version 1), on lane/lightbox. Approved by the owner 2026-11-21 (\"ok\"), ordered…"
+status: "BUILT 2026-11-29 (version 1), in the batch of 2026-11-29. Approved by the owner 2026-11-21 (\"ok\")…"
 size: "M (estimate): the generic composition…"
 area: components
+js-grant: bytes=514732
 updated: 2026-11-29
 ---
 
@@ -21,7 +22,7 @@ non-goals ("ok").
 
 ## Status / trigger
 
-BUILT 2026-11-29 (version 1), on `lane/lightbox`. Approved by the owner 2026-11-21 ("ok"), ordered before the Rust ports
+BUILT 2026-11-29 (version 1), in the batch of 2026-11-29. Approved by the owner 2026-11-21 ("ok"), ordered before the Rust ports
 2026-11-28, and limited to version 1 then ("only lightbox v1 before the rust port, not the full version"); the non-goals of
 version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports, each as its own row when
 the owner asks for it.
@@ -181,8 +182,9 @@ green, 111 of 111, one worker; the fly-in cases 12 of 12 more).** The cases:
 
 **CSS budget.** The lightbox sheet adds 557 B to every page's stylesheet bytes (101 existing pages, e.g.
 `component/virtual_list` 464,597 to 465,154), and the new page `component/lightbox/index.html` is 458,475 B. The owner
-granted the raise (2026-11-29: "Grant, from merged build"), so `scripts/check-output-budgets.css.budgets.tsv` holds the
-values of the release build of the merged batch of 2026-11-29. The JS volume, hot-event and bridge ratchets do not rise.
+granted the raise (2026-11-29: "Grant, from merged build"): the front matter's `js-grant: bytes=514732` is the summed
+raise (101 x 557 + 458,475), and once it is on main, `scripts/check-output-budgets.css.budgets.tsv` takes the values of
+the release build of the merged batch of 2026-11-29 through `--update-baseline --allow-raise "row 543 ..."`. The JS volume, hot-event and bridge ratchets do not rise.
 
 **Residue.** The Carousel inside the modal Dialog works with the focus hand-off through `initial_focus` and no change to the
 Carousel root; the arrow keys page under the dialog's focus trap. The Carousel's virtual window re-anchors only once a

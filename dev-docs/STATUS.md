@@ -4,9 +4,9 @@
 the page as stale and check `git log` and the flag files named here.** What each batch contained is in `git log` and the
 backlog row files, not here: this page says only what is deployed, what runs, what is next and what waits for the owner.
 
-Last updated: **2026-11-19**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
-Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves main `19d63c14`, built from `5b5adef1` (PRs #186-#197;
-release suite 4204 passed, 0 failed, 0 flaky, 19 skipped on that exact tree, the `@timing` cases deactivated per row 494). Check
+Last updated: **2026-11-29**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
+Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-11-29 (row 543's Lightbox version 1;
+release suite 4245 passed, 0 failed, 0 flaky, 19 skipped on the batch tree, the `@timing` cases deactivated per row 494). Check
 `git log origin/main -1` for the exact tip rather than trusting a SHA frozen here.
 
 Session `session_01MsL6RCeq7QSe81nNBiuKP1` owned merges and deploys through PR #173 and is archived; session
@@ -29,7 +29,12 @@ components root) is proposed as the first of the new rows because it is a destru
 non-dialog edge panels still jump mid-entry, with row 456) are built and merged on this branch; rows 517 (the chart tooltip on the
 Tooltip layer, the slide kept, owner 2026-11-28), 535 (the fly-in on the modal Dialog, for the Lightbox's version 1) and
 542's step 2 with both additions (the calendar outcome function, the core-purity gate, the duplicate count) followed.
-Next in the order: row 543 (the Lightbox's version 1), then row 544 (only with the owner's approval), then the ports. The same session evaluated a functional core and a graph as the single source of truth
+The batch of 2026-11-27 is on main (PR #203, deployed by PR #204). The batch of 2026-11-29 follows it: row 543's
+version 1 (the `Lightbox` component, with the fly-in on the photo wall), row 535's per-item close targeting, the item
+table's typing pass (its unknown share fell from 7.93 % to 4.38 %, against a 2 % target that needs type inference), the
+popover fade-out and preview Style-tab specs made stable, and rows 517, 528 and 530 closed. Row 535's fly-in for the
+rest of the dialog family and row 523's remainder wait until after the ports (owner 2026-11-29: "Keep both after the
+ports"). Next in the order: row 544 (only with the owner's approval), then the ports. The same session evaluated a functional core and a graph as the single source of truth
 ([`research/functional-core-and-graph-ssot-2026-11-19.md`](./research/functional-core-and-graph-ssot-2026-11-19.md)); its
 steps 1 and 2 are row 542 (approved), and its step 3 (the code graph explorer reads the item table) is approved too, to be
 built after the table passes its proof (owner 2026-11-19: "ok"). On 2026-11-20 the owner held the batch ("Not yet") for an evaluation of the Vine
@@ -138,8 +143,8 @@ ports), its working form is [`js-interop.md`](./js-interop.md), and every item h
    section 2.2: "the watchdog belongs to the gate, not to the executor"). Item 0.5 (row 450) waits for a desktop
    machine. Item 0.7 (row 447) leaves its consumers to row **515**. Row 448's `prevent` witness waits for an rsx
    `onbeforeinput` on Dioxus 0.8 (row **525**).
-8. The Lightbox's version 1 comes before any port in this step (owner 2026-11-28): row **535**'s fly-in on the modal
-   Dialog, then row **543**'s version 1; the fly-in for the rest of the dialog family and every Lightbox feature beyond
+8. The Lightbox's version 1 came before any port in this step (owner 2026-11-28): row **535**'s fly-in on the modal
+   Dialog and row **543**'s version 1 are on main (the batches of 2026-11-27 and 2026-11-29); the fly-in for the rest of the dialog family and every Lightbox feature beyond
    version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports. Row 456's rewrite of
    `use_animated_open` keeps 535's fly-out working. Then row **544** (evaluate React Aria's scroll-driven sheet for the Drawer and the
    other swipe and drag components, owner 2026-11-28; it starts only with the owner's approval, as it is expensive),
@@ -202,9 +207,9 @@ ports), its working form is [`js-interop.md`](./js-interop.md), and every item h
   [`research/overlay-layering-audit-2026-11-14.md`](./research/overlay-layering-audit-2026-11-14.md).
 - Decided 2026-11-14 (owner): the chart tooltip without a fade-in was Firefox; row 516's construction removes the
   dependency ([`decisions.md`](./decisions.md)).
-- Waits for the owner's go to start (both approved 2026-11-14; the go lifts the run limit): row 528 (`HoverSurface`,
-  with row 523 in its lane) and then row 517, with the batch of 2026-11-19 beside them (rows 529, 530, 542's first lane,
-  532, 533's kernel items; see "Next"). Optional, each the owner's call: row
+- Open with the owner (2026-11-29): row **544** starts only with the owner's approval; row **529** leaves the
+  validation of the user's own roots; row **532** leaves the demo-source step and grant columns for `css_bytes` and
+  `hydration_ms`; row **533**'s item 5 (the `dx_input` cap) needs a ratchet grant. Optional, each the owner's call: row
   **526** (a lane's browser run waits for the whole release suite) and row **527** (gallery cards move by their
   content-visibility estimate when a script scrolls one into view).
 - Settled by construction (main loop, 2026-11-18): no upstream request for `ToggleData` / `CancelData` payloads, since a
