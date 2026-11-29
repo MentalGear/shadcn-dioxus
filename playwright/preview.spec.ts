@@ -39,17 +39,16 @@ test.describe("details", () => {
 });
 
 test.describe("style tab", () => {
-  test("shows the component's real, current CSS via the debug-build lazy fetch", async ({
+  test("shows the component's real, current CSS in the Style tab", async ({
     page,
   }) => {
     // Regression guard for the `css_highlight!` construction
     // (preview/src/components/mod.rs, preview/src/main.rs -- dev-docs/
-    // dev-loop.md's CSS section, backlog rows 72/76): in debug builds the
-    // Style tab does not compile-time-embed `style.css` via
-    // `dioxus_code::code!()` (that macro's `include_str!` would force a full
-    // rebuild on every edit); it fetches the file's own `asset!()` URL at
-    // runtime instead. This asserts that fetch actually lands real CSS
-    // text, not a blank/loading/error placeholder.
+    // dev-loop.md's CSS section, backlog rows 72/76): a release build embeds
+    // `style.css` with `dioxus_code::code!()`; a debug build fetches the
+    // file's own `asset!()` URL at run time instead (the macro's
+    // `include_str!` would force a full rebuild on every edit). Either way
+    // the Style tab shows real CSS text, not a blank/loading/error placeholder.
     await gotoHydrated(page, `${BASE_URL}/component/kbd/`);
 
     await page.getByRole("heading", { level: 1, name: "kbd" }).waitFor({ state: "visible" });
