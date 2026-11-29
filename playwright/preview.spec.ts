@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures";
 import { expectNoAxeViolations, EXCLUDE_VENDORED_CODE_HIGHLIGHT } from "./axe";
 import { BASE_URL } from "./base-url";
 import { gotoHydrated } from "./hydration";
+import { awaitAnimationsSettled } from "./animations";
 
 test.describe("homepage", () => {
   test("should not have any automatically detectable accessibility issues", async ({
@@ -60,9 +61,16 @@ test.describe("style tab", () => {
     await expect(manual).not.toHaveAttribute("data-open");
     await page.locator("h3#installation > button").click();
     await expect(manual).not.toHaveAttribute("data-open");
-    await manual.locator("> .dx-collapsible-trigger").click();
+    // Each click lands inside a panel that has just opened. Its open animation resizes and moves
+    // the panel, so a click aimed while it runs can reach the panel's body instead of the control
+    // (the collapsible then stays closed): act on the settled panel, never on a moving one.
+    const manualTrigger = manual.locator("> .dx-collapsible-trigger");
+    await awaitAnimationsSettled(manualTrigger);
+    await manualTrigger.click();
     await expect(manual).toHaveAttribute("data-open", "");
-    await page.getByRole("tab", { name: "style.css" }).click();
+    const styleTab = page.getByRole("tab", { name: "style.css" });
+    await awaitAnimationsSettled(styleTab);
+    await styleTab.click();
 
     const styleCode = page.locator("pre code", { hasText: ".dx-kbd" });
     await expect(styleCode).toBeVisible({ timeout: 10_000 });
