@@ -1,25 +1,8 @@
 //! Defines the [`Tooltip`] component and its sub-components, which provide contextual information when hovering or focusing on elements.
 
-use crate::hover_timers::{use_hover_dismiss, use_hover_timers, HoverTimers};
-use crate::state_attrs;
-use crate::{
-    merge_attributes, use_animated_open, use_controlled, use_id_or, use_unique_id, AsChild,
-    ContentAlign, ContentSide,
-};
+use crate::hover_surface::{HoverSurface, HoverSurfaceContent, HoverSurfaceTrigger, TOOLTIP};
+use crate::{AsChild, ContentAlign, ContentSide};
 use dioxus::prelude::*;
-use dioxus_attributes::attributes;
-
-#[derive(Clone, Copy)]
-struct TooltipCtx {
-    // State
-    open: Memo<bool>,
-    set_open: Callback<bool>,
-    // Pointer delays (`delay` / `close_delay`); focus and Escape bypass them
-    timers: HoverTimers,
-
-    // ARIA attributes
-    tooltip_id: Signal<String>,
-}
 
 /// Default [`TooltipProps::delay`], in milliseconds: how long the pointer must
 /// rest on the trigger before the tooltip opens. Base UI's `Tooltip.Trigger`
@@ -140,63 +123,18 @@ pub struct TooltipProps {
 /// - `data-disabled`: Indicates if the tooltip is disabled. Values are `true` or `false`.
 #[component]
 pub fn Tooltip(props: TooltipProps) -> Element {
-    // Install the shared anchor-positioning stylesheet (`top_layer.rs`'s
-    // `ensure_anchor_positioning_styles`) as early as possible -- from this
-    // always-mounted root, not only from `use_anchor_position_fallback`
-    // (called only once `TooltipContent` first opens). Necessary, not just
-    // tidier: CSS Anchor Positioning's `anchor()`
-    // resolution needs the stylesheet to have been part of the document for
-    // at least one full rendering lifecycle before the *very first* anchored
-    // element ever measures against it -- installing it only in the same
-    // script as that first measurement leaves a real, if
-    // narrow, window where `anchor()` has not yet resolved by the time
-    // `getBoundingClientRect()` runs, wrongly tripping the JS fallback on a
-    // cold first open. Mounting `Tooltip` happens well before hover/focus
-    // can ever open its content, so by the time a real user (or a test)
-    // triggers the first open, the browser has had many rendering
-    // opportunities to establish it -- mirrors `scroll_lock.rs`'s own
-    // `ensure_scrollbar_gutter_baseline` being called from every
-    // scroll-lock-capable primitive's *root* component for the identical
-    // "must exist before first open" reason.
-    #[cfg(not(feature = "native"))]
-    use_effect(crate::top_layer::ensure_anchor_positioning_styles);
-
-    let (open, set_open) = use_controlled(props.open, props.default_open, props.on_open_change);
-    let tooltip_id = use_unique_id();
-
-    let timers = use_hover_timers(
-        open,
-        set_open,
-        props.disabled,
-        props.delay,
-        props.close_delay,
-    );
-
-    // Escape closes an open tooltip wherever focus is, and cancels a pointer's open delay (the
-    // dismiss core, [`crate::dismiss::Policy::ESCAPE`]): a hover surface has no press or focus arm,
-    // because the pointer leaving or the trigger blurring already closes it.
-    use_hover_dismiss(tooltip_id, timers);
-
-    let _ctx = use_context_provider(|| TooltipCtx {
-        open,
-        set_open,
-        timers,
-        tooltip_id,
-    });
-
-    // Owned by this component -- open/disabled state must win over a
-    // caller's own attributes (`dev-docs/backlog.md` row 93's
-    // duplicate-attribute hazard).
-    let attributes = merge_attributes(vec![
-        props.attributes,
-        attributes!(div {
-            ..state_attrs::open(open()),
-            ..state_attrs::presence(state_attrs::Flag::Disabled, (props.disabled)()),
-        }),
-    ]);
-
     rsx! {
-        div { ..attributes, {props.children} }
+        HoverSurface {
+            config: TOOLTIP,
+            open: props.open,
+            default_open: props.default_open,
+            on_open_change: props.on_open_change,
+            disabled: props.disabled,
+            delay: props.delay,
+            close_delay: props.close_delay,
+            attributes: props.attributes,
+            {props.children}
+        }
     }
 }
 
@@ -252,83 +190,12 @@ pub struct TooltipTriggerProps {
 /// ```
 #[component]
 pub fn TooltipTrigger(props: TooltipTriggerProps) -> Element {
-    let ctx: TooltipCtx = use_context();
-
-    // Pointer events wait `delay` / `close_delay`; focus, blur and Escape are
-    // keyboard-driven and never do (`HoverTimers`' doc).
-    //
-    // Hover is a mouse's (and a pen's): a tap fires compatibility `mouseenter` events that
-    // carry no pointer type, so the open side reads `pointerenter` and ignores `touch`
-    // (Base UI `useHoverReferenceInteraction`, backlog row 478).
-    let handle_pointer_enter = move |event: PointerEvent| {
-        if event.pointer_type() != "touch" {
-            ctx.timers.pointer_enter();
-        }
-    };
-    let handle_mouse_leave = move |_: Event<MouseData>| ctx.timers.pointer_leave();
-
-    // A press on the trigger closes the tooltip (Base UI `closeOnClick`). The focus that the
-    // same press moves onto the trigger must not reopen it: only keyboard focus opens a
-    // tooltip (Base UI `useFocus` `visibleOnly`), so the press marks the next focus as its own and
-    // the `click` that ends the press (after the focus, also for a touch tap, whose compatibility
-    // mouse events follow `pointerup`) or a cancelled pointer clears the mark.
-    let mut pressed = use_signal(|| false);
-    let handle_pointer_down = move |_: PointerEvent| {
-        pressed.set(true);
-        ctx.timers.dismiss();
-    };
-    let handle_press_end = move |_: Event<MouseData>| pressed.set(false);
-    let handle_pointer_cancel = move |_: PointerEvent| pressed.set(false);
-    let handle_focus = move |_: Event<FocusData>| {
-        if !*pressed.peek() {
-            ctx.timers.focus();
-        }
-    };
-    let handle_blur = move |_: Event<FocusData>| {
-        pressed.set(false);
-        ctx.timers.blur();
-    };
-
-    // Escape closes the tooltip wherever focus is (the root's dismiss layer); the trigger takes it
-    // itself while the tooltip is open or about to open and no layer is on the page yet.
-    let handle_keydown = move |event: KeyboardEvent| {
-        ctx.timers.escape(&event);
-    };
-
-    let base = attributes!(div {
-        id: props.id.clone(),
-        tabindex: "0",
-        "aria-describedby": ctx.tooltip_id.cloned(),
-        onpointerenter: handle_pointer_enter,
-        onmouseleave: handle_mouse_leave,
-        onpointerdown: handle_pointer_down,
-        onclick: handle_press_end,
-        onpointercancel: handle_pointer_cancel,
-        onfocus: handle_focus,
-        onblur: handle_blur,
-        onkeydown: handle_keydown,
-        ..state_attrs::popup_open((ctx.open)()),
-    });
-    let merged = merge_attributes(vec![base, props.attributes]);
-    // Ties the trigger to the content's `position-anchor` so the content's
-    // `[data-side]` CSS still resolves relative to this trigger once the
-    // content is promoted to the top layer -- folded with any caller-
-    // supplied `style` (rather than a bare literal beside a raw spread, or
-    // left to plain `merge_attributes`, which folds only a plain `style`
-    // attribute and would let a caller's shorthand style props -- `padding:
-    // ".."` etc., namespace `Some("style")` -- land beside it as a second
-    // `style`) by `top_layer::anchored_trigger_attributes`, which also
-    // pulls those in via `fold_style_attributes`; see its own doc.
-    let merged = crate::top_layer::anchored_trigger_attributes(&ctx.tooltip_id.cloned(), merged);
-
-    if let Some(dynamic) = props.r#as {
-        dynamic.call(AsChild::new(merged, props.children))
-    } else {
-        rsx! {
-            div {
-                ..merged,
-                {props.children}
-            }
+    rsx! {
+        HoverSurfaceTrigger {
+            id: props.id,
+            r#as: props.r#as,
+            attributes: props.attributes,
+            {props.children}
         }
     }
 }
@@ -396,201 +263,13 @@ pub struct TooltipContentProps {
 /// - `data-align`: Indicates the alignment of the tooltip. Values are `start`, `center`, or `end`.
 #[component]
 pub fn TooltipContent(props: TooltipContentProps) -> Element {
-    let mut ctx: TooltipCtx = use_context();
-
-    let unique_id = use_unique_id();
-    let id = use_id_or(unique_id, props.id);
-
-    use_effect(move || {
-        ctx.tooltip_id.set(id());
-    });
-
-    // Only render if the tooltip is open
-    let render = use_animated_open(id, ctx.open);
-
-    // Create the tooltip content. `TooltipContentRendered` is a real
-    // component (not a plain fn) precisely so it can be mounted/unmounted
-    // by `render()` here -- it, and the hooks it calls internally (this
-    // slice's `use_popover_shown_while_mounted` on the browser arm), get a
-    // fresh scope each time, matching this element's actual DOM lifetime.
-    // A plain fn called
-    // conditionally from inside this `rsx!` would instead attribute those
-    // hook calls to *this* component's own scope, where `render()` toggling
-    // on every open/close would change the hook count/order across renders
-    // of the same mounted `TooltipContent` -- exactly the hazard
-    // `dev-docs/archive/research/phase4-spike-findings.md` Construction B's root-cause analysis
-    // describes for a different case (binding `open` vs. calling
-    // `showModal()` in the same render pass); see `popover.rs`'s
-    // `PopoverContentRendered` for the same fix applied there.
     rsx! {
-        if render() {
-            TooltipContentRendered {
-                id: id.cloned(),
-                open: ctx.open,
-                set_open: ctx.set_open,
-                side: props.side,
-                align: props.align,
-                attributes: props.attributes,
-                children: props.children,
-            }
-        }
-    }
-}
-
-/// Browser arm (Phase 4.4, dev-docs/plan.md): promote the tooltip to the top layer
-/// via `popover="manual"` so it escapes clipping/transformed ancestors
-/// (dev-docs/archive/research/phase4-spike-findings.md experiment 7). `manual`, not `auto`: a
-/// Tooltip already owns its entire open/close lifecycle through
-/// `TooltipTrigger`'s hover/focus/Escape handlers, and `auto`'s light
-/// dismiss (WHATWG HTML §popover-light-dismiss) would fight that — an
-/// outside pointerdown that the browser otherwise (harmlessly) ignores would
-/// race our own signal to close it, and there is no separate
-/// interaction this component wants Escape or click-outside to mean beyond
-/// what the trigger already does.
-///
-/// Uses `crate::top_layer::use_popover_shown_while_mounted`, not
-/// `use_popover_sync` (dev-docs/backlog.md row 19). This component is mounted
-/// by `render()` in `TooltipContent` above -- `use_animated_open` -- which
-/// keeps it in the DOM with `data-closed` for its whole CSS close
-/// animation (plus a settle hold) before actually unmounting it.
-/// `use_popover_sync` calls `hidePopover()` the instant `open` (the real,
-/// non-animated signal) goes `false`, and the UA's
-/// `[popover]:not(:popover-open) { display: none }` rule then hides the
-/// element before its close animation ever gets a chance to play --
-/// exactly the "Bug 1 (animation race)"
-/// `use_popover_shown_while_mounted`'s own doc describes for
-/// `SelectList`/`ComboboxList` (`top_layer.rs`), reasoned through here the
-/// same way since a `manual` popover's close path is script-driven only,
-/// same as those two. `use_popover_shown_while_mounted` never calls
-/// `hidePopover()` on the closing path at all; only `render()` dropping to
-/// `false` and Dioxus actually removing this element from the DOM takes it
-/// out of the top layer, and by then the close animation has already
-/// finished. `set_open` still mirrors the browser's own `toggle` event back
-/// into the signal in case anything ever closes this natively -- it never
-/// does for `manual` (see `PopoverKind::Manual`'s doc), but the callback
-/// shape stays symmetric with every other call site.
-#[cfg(not(feature = "native"))]
-#[component]
-fn TooltipContentRendered(
-    /// The DOM id of the tooltip content element.
-    id: String,
-    /// Whether the tooltip is open. Sets the content's `data-open` / `data-closed`, and in the browser arm keeps its popover shown.
-    open: Memo<bool>,
-    /// Sets the open state. In the browser arm, it is called when the browser closes the tooltip's popover.
-    set_open: Callback<bool>,
-    /// Side of the trigger to place the tooltip.
-    side: ContentSide,
-    /// Alignment of the tooltip relative to the trigger.
-    align: ContentAlign,
-    /// Extra HTML attributes for the tooltip content element.
-    attributes: Vec<Attribute>,
-    /// The tooltip's content.
-    children: Element,
-) -> Element {
-    // The panel is mounted by `render()` (`use_animated_open`) for the whole CSS close animation, so its
-    // popover is kept shown while mounted (`PanelSync::WhileMounted`). `anchor_id` is this content's own
-    // `id`: `TooltipTrigger`'s `anchor-name` is keyed off `ctx.tooltip_id`, which `TooltipContent` keeps
-    // synced to this same id. The arrow reads the engine's placement contract (`data-placed-side`,
-    // `--dx-anchor-offset-x/-y`, published by the engine at every reposition): no measurement of its own.
-    // `top_layer::anchored_content_attributes` (inside the hook) writes `data-dx-anchored="tooltip"`, the
-    // attribute the engine's anchor stylesheet selects on (`top_layer/styles.rs`). It is an attribute, never
-    // a `Styles::`-routed class: `manganis-core`'s `css_module_parser` does not scope class selectors inside
-    // `@supports` bodies (`dev-docs/issues/css-module-supports-scoping.md`).
-    let attributes = crate::top_layer::use_anchored_panel(
-        crate::top_layer::AnchoredPanel {
-            id: id.clone(),
-            open: open.into(),
-            set_open,
-            popover: crate::top_layer::PopoverKind::Manual,
-            sync: crate::top_layer::PanelSync::WhileMounted,
-            placement: crate::top_layer::AnchoredPlacement::Anchored {
-                anchor_id: id.clone(),
-                side,
-                align,
-                gap: 4,
-                kind: crate::top_layer::AnchorKind::Tooltip,
-            },
-            owned: attributes!(div {
-                role: "tooltip",
-                ..state_attrs::open(open.cloned()),
-                "data-side": side.as_str(),
-                "data-align": align.as_str(),
-            }),
-        },
-        attributes,
-    );
-    // Any scroll closes a tooltip (`top_layer::use_close_on_scroll`'s doc).
-    crate::top_layer::use_close_on_scroll(
-        id.clone(),
-        id.clone(),
-        open,
-        crate::top_layer::ScrollClose::AnyScroll,
-        set_open,
-    );
-
-    // Hoverable content (WCAG 1.4.13): with a `close_delay` above 0 the
-    // pointer can travel onto the tooltip, which holds it open; leaving it
-    // starts the same close as leaving the trigger.
-    let timers = use_context::<TooltipCtx>().timers;
-
-    rsx! {
-        div {
-            id: id.clone(),
-            onmouseenter: move |_| timers.hold(),
-            onmouseleave: move |_| timers.pointer_leave(),
-            ..attributes,
-            {children}
-        }
-    }
-}
-
-/// Native (Blitz) arm: Blitz implements
-/// neither the `popover` attribute nor `document::eval`
-/// (`dev-docs/reference/platform-rationale.md` Caveat 2), so this is the
-/// functional floor — a plain, always-in-flow div, visible exactly when
-/// `render()` (above) mounts it.
-#[cfg(feature = "native")]
-#[component]
-fn TooltipContentRendered(
-    /// The DOM id of the tooltip content element.
-    id: String,
-    /// Whether the tooltip is open. Sets the content's `data-open` / `data-closed`, and in the browser arm keeps its popover shown.
-    open: Memo<bool>,
-    // Unused on this arm -- kept as a same-named field so the shared,
-    // cfg-independent call site in `TooltipContent` compiles on
-    // both arms.
-    /// Sets the open state. In the browser arm, it is called when the browser closes the tooltip's popover.
-    set_open: Callback<bool>,
-    /// Side of the trigger to place the tooltip.
-    side: ContentSide,
-    /// Alignment of the tooltip relative to the trigger.
-    align: ContentAlign,
-    /// Extra HTML attributes for the tooltip content element.
-    attributes: Vec<Attribute>,
-    /// The tooltip's content.
-    children: Element,
-) -> Element {
-    let _ = set_open;
-    // Owned by this component -- see the browser arm's identical construction
-    // above (`dev-docs/backlog.md` row 93).
-    let attributes = merge_attributes(vec![
-        attributes,
-        attributes!(div {
-            role: "tooltip",
-            ..state_attrs::open(open.cloned()),
-            "data-side": side.as_str(),
-            "data-align": align.as_str(),
-        }),
-    ]);
-    let timers = use_context::<TooltipCtx>().timers;
-
-    rsx! {
-        div {
-            id,
-            onmouseenter: move |_| timers.hold(),
-            onmouseleave: move |_| timers.pointer_leave(),
-            ..attributes,
-            {children}
+        HoverSurfaceContent {
+            id: props.id,
+            side: props.side,
+            align: props.align,
+            attributes: props.attributes,
+            {props.children}
         }
     }
 }
@@ -666,5 +345,31 @@ mod anchor_style_hydration_parity {
         let style = content.attrs.get("style").expect("style attribute");
         assert!(style.contains("position-anchor"));
         assert!(style.contains("min-height"));
+    }
+
+    #[component]
+    fn TooltipWithCallerTabindex() -> Element {
+        rsx! {
+            Tooltip {
+                TooltipTrigger { id: "tt-trigger".to_string(), tabindex: "-1", "trigger" }
+            }
+        }
+    }
+
+    #[test]
+    fn the_callers_tabindex_wins_on_the_trigger() {
+        // The tooltip's trigger yields a clash to the caller; the hover card's own attributes win.
+        let mut dom = VirtualDom::new(TooltipWithCallerTabindex);
+        dom.rebuild_in_place();
+        let html = dioxus_ssr::render(&dom);
+        let trigger = find_element(&html, |a| {
+            a.get("id").map(String::as_str) == Some("tt-trigger")
+        })
+        .expect("trigger");
+        assert_eq!(
+            trigger.attrs.get("tabindex").map(String::as_str),
+            Some("-1"),
+            "{html}"
+        );
     }
 }

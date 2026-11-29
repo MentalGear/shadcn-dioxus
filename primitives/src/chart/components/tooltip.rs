@@ -6,9 +6,13 @@ use crate::chart::config::ChartIcon;
 use crate::chart::context::{use_chart, Cursor, Follow};
 use crate::chart::engine::placement::{place_tooltip, TooltipPlacement};
 use crate::chart::engine::scale::fmt_decimal;
-use crate::chart::ChartDatum;
+use crate::chart::{ChartConfig, ChartDatum};
 use crate::dioxus_attributes::attributes;
+use crate::hover_surface::{
+    HoverSurface, HoverSurfaceContent, HoverSurfacePointAnchor, CHART_TOOLTIP,
+};
 use crate::{fold_style_attributes, merge_attributes};
+use crate::{ContentAlign, ContentSide};
 
 /// The shape of a [`ChartTooltip`] row's color indicator -- shadcn's
 /// `ChartTooltipContent`'s own `indicator` prop (`"dot" | "line" |
@@ -140,6 +144,13 @@ pub struct ChartTooltipProps {
     #[props(default)]
     pub formatter: Option<Callback<TooltipRow, Element>>,
 
+    /// Whether the tooltip may leave the chart box (Recharts' `allowEscapeViewBox`, inverted default: Recharts
+    /// confines it, this crate lets it out). `true` (the default) puts the tooltip on the top layer beside its
+    /// point, so a small chart does not squeeze it and a clipping or scrolling ancestor does not cut it; `false`
+    /// keeps it inside the chart box, flipped at the box's right and bottom edge and clamped into it.
+    #[props(default = true)]
+    pub allow_escape_view_box: bool,
+
     /// Additional attributes to apply to the tooltip root element.
     #[props(extends = GlobalAttributes)]
     pub attributes: Vec<Attribute>,
@@ -164,24 +175,32 @@ pub struct ChartTooltipProps {
 /// A Cartesian chart snaps the tooltip's x to the nearest category's point
 /// and follows the pointer's y (a horizontal bar chart swaps the axes); the
 /// polar families follow the pointer on both axes, except a single-ring pie,
-/// which anchors at the hovered slice's centroid. The box sits 10px right
-/// of and below that point, **flips** to the left/above when it would
-/// overflow the chart's right/bottom edge, and is **clamped** into the chart
-/// box (`engine::placement::place_tooltip`). With no pointer driving
-/// (keyboard focus) it hangs off the active data point instead, by the same
-/// rules. It is positioned with a `transform` on a box pinned to the chart's
-/// top-left, so a stylesheet can animate it; the side it ended up on is
-/// published as `data-side-x`/`data-side-y`.
+/// which anchors at the hovered slice's centroid. With no pointer driving
+/// (keyboard focus) it hangs off the active data point instead.
+///
+/// By default ([`ChartTooltipProps::allow_escape_view_box`]) the tooltip is
+/// the content layer of the library's `Tooltip` on the top layer: the chart
+/// renders one invisible point-anchor element (`data-slot="chart-tooltip-anchor"`)
+/// at that point, and the tooltip box sits 10px right of it with its top edge
+/// on the point's y, flipped to the left at the viewport's edge and kept inside it. It is never confined to
+/// the chart box and no clipping or scrolling ancestor cuts it. The anchor
+/// slides between points (`data-motion="true"`) and, where the engine has CSS
+/// anchor positioning, the tooltip follows it; elsewhere a script places it
+/// beside the data point and it jumps from point to point. Escape closes it
+/// wherever focus is.
+///
+/// With `allow_escape_view_box: false` the tooltip stays inside the chart
+/// box: it is **flipped** to the left/above when it would overflow the box's
+/// right/bottom edge and **clamped** into it (`engine::placement::place_tooltip`),
+/// positioned with a `transform` on a box pinned to the chart's top-left. The
+/// side it ended up on is published as `data-side-x`/`data-side-y`.
 ///
 /// The pointer position comes from [`crate::chart::Chart`]'s wrapper (client
-/// coordinates minus its bounding rect, read at event time), the chart box
-/// size from the same rect and `onresize`, and the tooltip's own size from
-/// its own `onresize` -- the only measurements involved, all client-side, so
-/// the server renders the same closed tooltip every time and hydration never
-/// has to reconcile a position. Always rendered, even when closed
-/// (`data-state="closed"`, which a themed stylesheet hides with CSS) -- so
-/// hydration never has to create or remove this element, only flip
-/// attributes.
+/// coordinates minus its bounding rect, read at event time) and the chart box
+/// size from the same rect and `onresize` -- all client-side, so the server
+/// renders the same closed tooltip every time and hydration never has to
+/// reconcile a position. The anchor is always rendered; the tooltip content
+/// mounts while it is open and on the way out.
 ///
 /// A pie slice's (or unstacked radial ring's) tooltip row is the slice (its
 /// datum's name, value and color), not the chart's one series, matching
@@ -206,14 +225,16 @@ pub struct ChartTooltipProps {
 /// you can use to control styling:
 /// - `data-slot="chart-tooltip"`, `data-state="open"|"closed"`,
 ///   `data-indicator="dot"|"line"|"dashed"|"none"` ([`ChartTooltipProps::indicator`]),
-///   `data-side-x="left"|"right"` and `data-side-y="top"|"bottom"` (which
-///   side of its anchor the box is on; `left`/`top` mean it flipped),
-///   `data-placed="true"|"false"` (`false` while an open tooltip is still
-///   waiting for its own size or the chart's -- a stylesheet hides it then,
-///   which includes the server render of a chart with a
-///   [`crate::chart::ChartProps::default_index`]) and
+///   and `data-open`/`data-closed` on the tooltip box. In the chart box
+///   (`allow_escape_view_box: false`) it also has `data-side-x="left"|"right"`
+///   and `data-side-y="top"|"bottom"` (which side of its anchor the box is on;
+///   `left`/`top` mean it flipped), `data-placed="true"|"false"` (`false`
+///   while an open tooltip is still waiting for its own size or the chart's --
+///   a stylesheet hides it then, which includes the server render of a chart
+///   with a [`crate::chart::ChartProps::default_index`]) and
 ///   `data-motion="true"|"false"` (whether a position change may animate:
-///   `false` for the jump that first shows it).
+///   `false` for the jump that first shows it). On the layer the anchor
+///   element carries `data-slot="chart-tooltip-anchor"` and `data-motion`.
 /// - `data-slot="chart-tooltip-label"`.
 /// - `data-slot="chart-tooltip-item"[data-series=<key>]`, each containing
 ///   either (a) [`ChartTooltipProps::formatter`]'s own returned markup, or
@@ -224,6 +245,21 @@ pub struct ChartTooltipProps {
 ///   then `"chart-tooltip-name"`, `"chart-tooltip-value"`.
 #[component]
 pub fn ChartTooltip(props: ChartTooltipProps) -> Element {
+    if props.allow_escape_view_box {
+        rsx! {
+            ChartTooltipLayer { ..props }
+        }
+    } else {
+        rsx! {
+            ChartTooltipInBox { ..props }
+        }
+    }
+}
+
+/// The tooltip confined to the chart box ([`ChartTooltipProps::allow_escape_view_box`] `false`): a box pinned to
+/// the chart's top-left, moved by a `transform` from a size it measures itself.
+#[component]
+fn ChartTooltipInBox(props: ChartTooltipProps) -> Element {
     let ctx = use_chart();
     let config = (ctx.config)();
     let data = (ctx.data)();
@@ -339,8 +375,6 @@ pub fn ChartTooltip(props: ChartTooltipProps) -> Element {
     let side_x = if placement.flipped_x { "left" } else { "right" };
     let side_y = if placement.flipped_y { "top" } else { "bottom" };
 
-    let active_datum = shown.and_then(|i| data.get(i));
-
     // `data-slot`/`data-state`/`data-indicator`/`aria-hidden` are
     // structural/aria wiring this component owns (`data-slot` is the
     // themed stylesheet's whole selector; `data-state`/`aria-hidden` are
@@ -360,7 +394,7 @@ pub fn ChartTooltip(props: ChartTooltipProps) -> Element {
     // `namespace="style"` attributes rather than colliding on the `style`
     // name itself -- folding them into one string first is what
     // `merge_attributes` (name+namespace keyed) cannot do.
-    let (caller_style, attributes) = fold_style_attributes(props.attributes);
+    let (caller_style, attributes) = fold_style_attributes(props.attributes.clone());
     let position_style = format!(
         "transform:translate({}px,{}px)",
         fmt_decimal(placement.x, 1),
@@ -383,22 +417,7 @@ pub fn ChartTooltip(props: ChartTooltipProps) -> Element {
     });
     let merged = merge_attributes(vec![attributes, owned]);
 
-    // The cross-series total at the active datum (`None` treated as `0.0`)
-    // -- only meaningful to a caller-supplied `formatter`
-    // ([`TooltipRow::total`]'s own doc), but cheap regardless: `config`'s
-    // series list is small, and this whole block is skipped entirely until
-    // the tooltip has been open once (`active_datum` is `None`).
-    let total: f64 = active_datum
-        .map(|d| d.values.iter().filter_map(|v| *v).sum())
-        .unwrap_or(0.0);
-    let rows = tooltip_rows(
-        &config.series,
-        slice_rows,
-        shown,
-        active_datum,
-        props.name_key.as_deref(),
-    );
-    let last_index = rows.len().saturating_sub(1);
+    let content = tooltip_body(&props, &config, &data, slice_rows, shown);
 
     rsx! {
         div {
@@ -423,76 +442,206 @@ pub fn ChartTooltip(props: ChartTooltipProps) -> Element {
             },
             ..merged,
 
-            if let Some(children) = &props.children {
-                {children}
-            } else {
-                if !props.hide_label {
-                    if let Some(datum) = active_datum {
-                        div { "data-slot": "chart-tooltip-label",
-                            {format_label(&datum.label, &props.label_key, &props.label_format)}
-                        }
+            {content}
+        }
+    }
+}
+/// The tooltip on the Tooltip's content layer ([`ChartTooltipProps::allow_escape_view_box`] `true`): one invisible
+/// point-anchor element moves between data points and the content is anchored to it, so it sits in the top layer
+/// beside the point, outside every clipping and scrolling ancestor. Where CSS anchor positioning holds the
+/// content follows the anchor through its slide; elsewhere the placement script puts it beside the point and
+/// it jumps from point to point (the anchor's name carries the datum index, which re-runs the script).
+#[component]
+fn ChartTooltipLayer(props: ChartTooltipProps) -> Element {
+    let ctx = use_chart();
+    let config = (ctx.config)();
+    let data = (ctx.data)();
+    let active = (ctx.active_index)();
+    let layout = (ctx.layout)();
+    let cursor = (ctx.cursor)();
+    let box_size = (ctx.box_size)();
+
+    let open = active.is_some();
+    // A closing tooltip stays on its last datum and point for its exit animation.
+    let mut last_open = use_hook(|| CopyValue::new(None::<(usize, (f64, f64))>));
+    // Consecutive renders this tooltip has been open. The point anchor slides only from the second on, so a
+    // tooltip that has just opened sits at its point at once (data-motion).
+    let mut open_renders = use_hook(|| CopyValue::new(0u32));
+    let shown = active.or_else(|| (*last_open.peek()).map(|(i, _)| i));
+    let anchor_pct = shown
+        .and_then(|i| layout.as_ref().and_then(|l| l.anchor_percent.get(i)))
+        .copied()
+        .unwrap_or((50.0, 50.0));
+    let follow = layout.as_ref().map_or(Follow::Anchor, |l| l.follow);
+    let slice_rows = layout.as_ref().is_some_and(|l| l.slice_rows);
+    // Unmeasured (the server, the first client render): the chart's top-left, so SSR and the first client render
+    // agree.
+    let point = box_size.map_or((0.0, 0.0), |bounds| {
+        tooltip_anchor(anchor_pct, follow, cursor, bounds)
+    });
+    let point = if open {
+        *last_open.write() = shown.map(|i| (i, point));
+        point
+    } else {
+        // A tooltip that has not opened yet keeps its anchor at the chart's corner, so nothing moves when the
+        // chart box is measured.
+        (*last_open.peek()).map_or((0.0, 0.0), |(_, held)| held)
+    };
+    let renders = if open { *open_renders.peek() + 1 } else { 0 };
+    *open_renders.write() = renders;
+    let motion = renders >= 2;
+
+    let open_memo = use_memo(move || Some((ctx.active_index)().is_some()));
+    let no_delay = use_signal(|| 0u64);
+    let on_open_change = use_callback(move |next: bool| {
+        if !next {
+            ctx.clear();
+        }
+    });
+
+    let state = if open { "open" } else { "closed" };
+    let indicator_str = props.indicator.as_str();
+    let (caller_style, attributes) = fold_style_attributes(props.attributes.clone());
+    let owned = attributes!(div {
+        "data-slot": "chart-tooltip",
+        "data-state": state,
+        "data-indicator": indicator_str,
+        // `false` until the chart box is measured: the anchor sits at the chart's corner until then, and a
+        // stylesheet holds the tooltip back
+        "data-placed": if box_size.is_some() { "true" } else { "false" },
+        "aria-hidden": "true",
+        style: caller_style,
+    });
+    let merged = merge_attributes(vec![attributes, owned]);
+    let anchor_key = shown.map_or_else(String::new, |i| format!("p{i}"));
+    let anchor_style = format!(
+        "position:absolute;left:{}px;top:{}px;width:0;height:0",
+        fmt_decimal(point.0, 1),
+        fmt_decimal(point.1, 1)
+    );
+    let content = tooltip_body(&props, &config, &data, slice_rows, shown);
+
+    rsx! {
+        HoverSurface {
+            config: CHART_TOOLTIP,
+            open: ReadSignal::from(open_memo),
+            on_open_change,
+            delay: ReadSignal::from(no_delay),
+            close_delay: ReadSignal::from(no_delay),
+            attributes: attributes!(div { style: "display:contents" }),
+            HoverSurfacePointAnchor {
+                anchor_key: anchor_key.clone(),
+                "data-slot": "chart-tooltip-anchor",
+                "data-motion": if motion { "true" } else { "false" },
+                "aria-hidden": "true",
+                style: anchor_style,
+            }
+            HoverSurfaceContent {
+                side: ContentSide::Right,
+                align: ContentAlign::Start,
+                anchor_key,
+                attributes: merged,
+                {content}
+            }
+        }
+    }
+}
+
+/// The tooltip's content, shared by both placements: the caller's `children`, or the label and one row per series
+/// at the datum `shown`.
+fn tooltip_body(
+    props: &ChartTooltipProps,
+    config: &ChartConfig,
+    data: &[ChartDatum],
+    slice_rows: bool,
+    shown: Option<usize>,
+) -> Element {
+    let active_datum = shown.and_then(|i| data.get(i));
+    // The cross-series total at the active datum (`None` treated as `0.0`), for a caller's `formatter`
+    // ([`TooltipRow::total`]).
+    let total: f64 = active_datum
+        .map(|d| d.values.iter().filter_map(|v| *v).sum())
+        .unwrap_or(0.0);
+    let rows = tooltip_rows(
+        &config.series,
+        slice_rows,
+        shown,
+        active_datum,
+        props.name_key.as_deref(),
+    );
+    let last_index = rows.len().saturating_sub(1);
+    let indicator_str = props.indicator.as_str();
+
+    rsx! {
+        if let Some(children) = &props.children {
+            {children}
+        } else {
+            if !props.hide_label {
+                if let Some(datum) = active_datum {
+                    div { "data-slot": "chart-tooltip-label",
+                        {format_label(&datum.label, &props.label_key, &props.label_format)}
                     }
                 }
-                for (s , row) in rows.iter().enumerate() {
-                    {
-                        let value = row.value;
-                        let label = row.label.clone();
-                        let color = row.color.clone();
+            }
+            for (s , row) in rows.iter().enumerate() {
+                {
+                    let value = row.value;
+                    let label = row.label.clone();
+                    let color = row.color.clone();
 
-                        if let Some(formatter) = &props.formatter {
-                            let tooltip_row = TooltipRow {
-                                key: row.key.clone(),
-                                label,
-                                value,
-                                color: color.clone(),
-                                index: s,
-                                is_last: s == last_index,
-                                total,
-                            };
-                            rsx! {
-                                div {
-                                    key: "{row.key}",
-                                    "data-slot": "chart-tooltip-item",
-                                    "data-series": "{row.slot}",
-                                    style: "--series-color: {color}",
-                                    {formatter.call(tooltip_row)}
-                                }
+                    if let Some(formatter) = &props.formatter {
+                        let tooltip_row = TooltipRow {
+                            key: row.key.clone(),
+                            label,
+                            value,
+                            color: color.clone(),
+                            index: s,
+                            is_last: s == last_index,
+                            total,
+                        };
+                        rsx! {
+                            div {
+                                key: "{row.key}",
+                                "data-slot": "chart-tooltip-item",
+                                "data-series": "{row.slot}",
+                                style: "--series-color: {color}",
+                                {formatter.call(tooltip_row)}
                             }
-                        } else {
-                            // A series' own icon always wins over the
-                            // indicator swatch entirely -- shadcn's own
-                            // `itemConfig?.icon ? <itemConfig.icon /> :
-                            // (!hideIndicator && <div .../>)`: `hideIndicator`
-                            // and `indicator`'s shape both only govern the
-                            // FALLBACK swatch, never a real icon.
-                            let show_swatch = !props.hide_indicator
-                                && !matches!(props.indicator, TooltipIndicator::None);
-                            rsx! {
-                                div {
-                                    key: "{row.key}",
-                                    "data-slot": "chart-tooltip-item",
-                                    "data-series": "{row.slot}",
-                                    style: "--series-color: {color}",
+                        }
+                    } else {
+                        // A series' own icon always wins over the
+                        // indicator swatch entirely -- shadcn's own
+                        // `itemConfig?.icon ? <itemConfig.icon /> :
+                        // (!hideIndicator && <div .../>)`: `hideIndicator`
+                        // and `indicator`'s shape both only govern the
+                        // FALLBACK swatch, never a real icon.
+                        let show_swatch = !props.hide_indicator
+                            && !matches!(props.indicator, TooltipIndicator::None);
+                        rsx! {
+                            div {
+                                key: "{row.key}",
+                                "data-slot": "chart-tooltip-item",
+                                "data-series": "{row.slot}",
+                                style: "--series-color: {color}",
 
-                                    if let Some(ChartIcon(icon)) = row.icon {
-                                        span {
-                                            "data-slot": "chart-icon",
-                                            role: "graphics-symbol",
-                                            "aria-label": "{label}",
-                                            {icon.call(())}
-                                        }
-                                    } else if show_swatch {
-                                        span {
-                                            "data-slot": "chart-swatch",
-                                            "data-indicator": indicator_str,
-                                            role: "graphics-symbol",
-                                            "aria-label": "{label}",
-                                        }
+                                if let Some(ChartIcon(icon)) = row.icon {
+                                    span {
+                                        "data-slot": "chart-icon",
+                                        role: "graphics-symbol",
+                                        "aria-label": "{label}",
+                                        {icon.call(())}
                                     }
-                                    span { "data-slot": "chart-tooltip-name", "{label}" }
-                                    span { "data-slot": "chart-tooltip-value",
-                                        {format_value(value, &props.value_format)}
+                                } else if show_swatch {
+                                    span {
+                                        "data-slot": "chart-swatch",
+                                        "data-indicator": indicator_str,
+                                        role: "graphics-symbol",
+                                        "aria-label": "{label}",
                                     }
+                                }
+                                span { "data-slot": "chart-tooltip-name", "{label}" }
+                                span { "data-slot": "chart-tooltip-value",
+                                    {format_value(value, &props.value_format)}
                                 }
                             }
                         }
@@ -684,7 +833,7 @@ mod tests {
             ChartContainer { config, data, kind: ChartKind::Line,
                 Chart { aria_label: "Visitors by month" }
                 ActiveIndexSetter { index: props.active }
-                ChartTooltip {}
+                ChartTooltip { allow_escape_view_box: false }
             }
         }
     }
@@ -754,7 +903,7 @@ mod tests {
                 ChartContainer { config, data, kind: ChartKind::Line,
                     Chart { aria_label: "Visitors by month" }
                     ActiveIndexSetter { index: active }
-                    ChartTooltip { hide_label: true, hide_indicator: true }
+                    ChartTooltip { allow_escape_view_box: false, hide_label: true, hide_indicator: true }
                 }
             }
         }
@@ -781,6 +930,7 @@ mod tests {
                     Chart { aria_label: "Visitors by month" }
                     ActiveIndexSetter { index: active }
                     ChartTooltip {
+                        allow_escape_view_box: false,
                         div { "data-slot": "custom-tooltip-body", "custom!" }
                     }
                 }
@@ -844,7 +994,7 @@ mod tests {
                     Chart { aria_label: "Solo" }
                     ActiveIndexSetter { index: active }
                     AnchorProbe { index: 0 }
-                    ChartTooltip {}
+                    ChartTooltip { allow_escape_view_box: false }
                 }
             }
         }
@@ -964,7 +1114,7 @@ mod tests {
                 ChartContainer { config, data, kind: ChartKind::Pie,
                     Chart { aria_label: "Browsers" }
                     ActiveIndexSetter { index: Some(1) }
-                    ChartTooltip { hide_label: true }
+                    ChartTooltip { allow_escape_view_box: false, hide_label: true }
                 }
             }
         }
@@ -1028,6 +1178,7 @@ mod tests {
             label_key: None,
             name_key: None,
             formatter: None,
+            allow_escape_view_box: false,
             attributes: Vec::new(),
             children: None,
         }
@@ -1208,6 +1359,7 @@ mod tests {
                     Chart { aria_label: "Visitors by month" }
                     ActiveIndexSetter { index: Some(0) }
                     ChartTooltip {
+                        allow_escape_view_box: false,
                         label_key: "Activities".to_string(),
                         label_format: Some(label_format()),
                     }
@@ -1265,7 +1417,7 @@ mod tests {
                 ChartContainer { config, data, kind: ChartKind::Line,
                     Chart { aria_label: "Visitors by month" }
                     ActiveIndexSetter { index: Some(0) }
-                    ChartTooltip { formatter: Some(formatter()) }
+                    ChartTooltip { allow_escape_view_box: false, formatter: Some(formatter()) }
                 }
             }
         }
@@ -1341,7 +1493,7 @@ mod tests {
                 ChartContainer { config, data, kind: ChartKind::Line,
                     Chart { aria_label: "Visitors by month" }
                     ActiveIndexSetter { index: Some(0) }
-                    ChartTooltip { hide_indicator }
+                    ChartTooltip { allow_escape_view_box: false, hide_indicator }
                 }
             }
         }
@@ -1370,5 +1522,67 @@ mod tests {
                 "hide_indicator={hide_indicator}: {html}"
             );
         }
+    }
+
+    #[component]
+    fn LayerHarness(active: Option<usize>, escape: bool) -> Element {
+        let config = use_signal(two_series_config);
+        let data = use_signal(two_datum_data);
+        rsx! {
+            ChartContainer { config, data, kind: ChartKind::Line,
+                Chart { aria_label: "Visitors by month" }
+                ActiveIndexSetter { index: active }
+                ChartTooltip { allow_escape_view_box: escape }
+            }
+        }
+    }
+
+    fn render_layer(active: Option<usize>, escape: bool) -> String {
+        let mut dom =
+            VirtualDom::new_with_props(move || rsx! { LayerHarness { active, escape } }, ());
+        dom.rebuild_in_place();
+        dom.render_immediate(&mut NoOpMutations);
+        dioxus_ssr::render(&dom)
+    }
+
+    #[test]
+    fn the_default_tooltip_is_a_point_anchor_and_a_content_that_exists_only_while_open() {
+        let closed = render_layer(None, true);
+        assert!(
+            closed.contains(r#"data-slot="chart-tooltip-anchor""#),
+            "{closed}"
+        );
+        assert!(closed.contains("anchor-name: --dxa-"), "{closed}");
+        assert!(
+            closed.contains(r#"data-motion="false""#),
+            "a closed tooltip does not slide: {closed}"
+        );
+        assert!(
+            !closed.contains(r#"data-slot="chart-tooltip""#),
+            "no content while closed: {closed}"
+        );
+
+        let open = render_layer(Some(0), true);
+        assert!(open.contains("anchor-name: --dxa-"), "{open}");
+        assert!(
+            open.contains(r#"data-slot="chart-tooltip""#),
+            "an open tooltip's markup is in the server render: {open}"
+        );
+        assert!(open.contains(r#"data-state="open""#), "{open}");
+        assert!(
+            open.contains(r#"data-placed="false""#),
+            "unmeasured chart: {open}"
+        );
+        assert!(open.contains(r#"role="tooltip""#), "{open}");
+        assert!(open.contains("position-anchor: --dxa-"), "{open}");
+        assert!(open.contains("January"), "{open}");
+    }
+
+    #[test]
+    fn allow_escape_view_box_false_keeps_the_tooltip_in_the_chart_box() {
+        let html = render_layer(Some(0), false);
+        assert!(html.contains(r#"data-slot="chart-tooltip""#), "{html}");
+        assert!(html.contains(r#"data-side-x=""#), "{html}");
+        assert!(!html.contains("chart-tooltip-anchor"), "{html}");
     }
 }

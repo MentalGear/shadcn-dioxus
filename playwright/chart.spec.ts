@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures";
 import { expectNoAxeViolations, EXCLUDE_VENDORED_CODE_HIGHLIGHT } from "./axe";
 import { BASE_URL } from "./base-url";
 import { gotoHydrated } from "./hydration";
+import { measureAtRest } from "./animations";
 
 test("test", async ({ page }) => {
   await gotoHydrated(page, `${BASE_URL}/component/chart/`);
@@ -84,12 +85,9 @@ test.describe("Legend never overlaps the chart's axis labels, svg box, or open t
       await expect(charts).toHaveCount(chartCount);
       for (let i = 0; i < chartCount; i++) {
         const chart = charts.nth(i);
-        const legendBox = await chart.locator('[data-slot="chart-legend"]').first().boundingBox();
-        const axisBox = await chart
-          .locator('[data-slot="chart-axis"][data-axis="x"]')
-          .first()
-          .boundingBox();
-        const svgBox = await chart.locator('svg[role="img"]').first().boundingBox();
+        const legendBox = await measureAtRest(chart.locator('[data-slot="chart-legend"]').first());
+        const axisBox = await measureAtRest(chart.locator('[data-slot="chart-axis"][data-axis="x"]').first());
+        const svgBox = await measureAtRest(chart.locator('svg[role="img"]').first());
         expect(intersects(axisBox, legendBox), `chart ${i}: x-axis labels vs legend`).toBe(false);
         expect(intersects(svgBox, legendBox), `chart ${i}: svg box vs legend`).toBe(false);
       }
@@ -122,8 +120,8 @@ test.describe("Legend never overlaps the chart's axis labels, svg box, or open t
           // two boxes in two different scroll states are not comparable,
           // and that gives a false pass in this exact test, even against
           // CSS that lets the tooltip overlap the legend.
-          const legendBox = await legend.boundingBox();
-          const tooltipBox = await tooltip.boundingBox();
+          const legendBox = await measureAtRest(legend);
+          const tooltipBox = await measureAtRest(tooltip);
           expect(intersects(tooltipBox, legendBox), `chart ${i}, hit-band ${b}: tooltip vs legend`).toBe(
             false,
           );

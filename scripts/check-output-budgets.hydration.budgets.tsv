@@ -1,0 +1,9 @@
+# check-output-budgets hydration baseline (scripts/lib/ratchet.py): shrink-only per-file counts, regenerate with --update-baseline.
+#! columns: value
+# path	value
+/	2000
+/component/button/	1000
+/component/combobox/	1250
+/component/data_table/	1200
+/component/dialog/	850
+/component/sidebar/	1600

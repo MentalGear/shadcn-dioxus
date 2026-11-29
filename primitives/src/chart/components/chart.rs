@@ -1339,7 +1339,7 @@ mod tests {
                     },
                 }
                 if props.with_tooltip {
-                    ChartTooltip {}
+                    ChartTooltip { allow_escape_view_box: false }
                 }
             }
         }
@@ -1756,7 +1756,7 @@ mod tests {
         rsx! {
             ChartContainer { config, data, kind: ChartKind::Bar,
                 Chart { aria_label: "T", cursor: false, default_index: 1 }
-                ChartTooltip {}
+                ChartTooltip { allow_escape_view_box: false }
             }
         }
     }

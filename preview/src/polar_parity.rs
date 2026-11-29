@@ -215,8 +215,9 @@ fn legend_and_tooltip_presence_match() {
             fx["legend"].as_bool().unwrap(),
             "{name}: legend"
         );
+        // A mounted tooltip always renders its point anchor; the tooltip element itself exists only while open.
         assert_eq!(
-            html.contains("data-slot=\"chart-tooltip\""),
+            html.contains("data-slot=\"chart-tooltip-anchor\""),
             !fx["tooltip"].is_null(),
             "{name}: tooltip"
         );

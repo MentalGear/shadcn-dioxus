@@ -403,36 +403,32 @@
  * Tooltip
  * ---------------------------------------------------------------------- */
 
-/* The tooltip is pinned to the top-left of its containing block (the
- * "chart" grid area -- the chart box itself, see `.dx-chart` above) and
- * placed with a `transform: translate(x, y)` the primitive writes inline.
- * That position follows the pointer like a shadcn/Recharts tooltip: x snaps
- * to the hovered category, y tracks the pointer, 10px off the point, flipped
- * left/above near the chart's right/bottom edge and clamped inside the box
- * (`engine::placement`), so it can never leave the chart -- and therefore
- * never lands on the legend or outside the card. `data-side-x`/`-y` record
- * which side of its anchor it ended up on.
+/* The tooltip has two placements (`ChartTooltipProps::allow_escape_view_box`).
  *
- * Motion: the transform eases between positions, but a tooltip that has just
- * (re)appeared must not fly in from wherever it last was. Two constructions
- * guarantee that (Recharts/shadcn slide in from the top-left corner there;
- * that quirk is deliberately not copied):
- *  1. The base transition list has no `transform`, and a closed tooltip
- *     (`data-motion="false"`) keeps its last placement, so a reopen sets the
- *     new position with no transition. The fade (below) only ever moves
- *     `opacity` and `visibility`, never `transform`.
- *  2. An open tooltip is laid out but transparent and `visibility: hidden` until it has
- *     measured its own size (`data-placed="false"`), so its flip/clamp is
- *     final on the first visible frame, and `data-motion` stays `false` for
- *     the render that shows it -- the transition is enabled only from the
- *     next position change on. Without this, a first open near the right
- *     edge would show at an estimated, unflipped position and then slide
- *     across the whole chart to the flipped one. */
+ * `[popover]` (the default): the content sits on the top layer, so no clipping or scrolling ancestor cuts it and
+ * the chart box does not confine it. It is anchored to `[data-slot="chart-tooltip-anchor"]`, one 0x0 element in
+ * the "chart" grid area (the chart box itself, see `.dx-chart` above) that the primitive moves to the active
+ * point with inline `left`/`top`: x snaps to the hovered category, y tracks the pointer. The engine's
+ * `[data-dx-anchored]` rules place the content right of the anchor, its top edge on the point's y, and flip it
+ * at the viewport's edge (`position-try-fallbacks`); the margin here sets the 10px gap from the point (the
+ * placement script's gap, so the two agree and the script leaves a CSS-placed box alone).
+ *
+ * Motion: the anchor eases between points (`data-motion="true"`), so the content, which follows its anchor,
+ * slides with it; a tooltip that has just (re)appeared sits at its point at once (`data-motion` is `false`
+ * for the render that shows it) and never flies in from where it last was. An engine without CSS anchor
+ * positioning places the content with the primitive's script instead, which cannot follow a slide: there the
+ * anchor does not animate and the tooltip jumps from point to point. The enter and exit are the theme's
+ * `dx-fade-in` / `dx-fade-out` keyframes (below), played on the content as it mounts and unmounts.
+ *
+ * `:not([popover])` (the opt-out): the tooltip is pinned to the top-left of the chart's grid area and placed
+ * with a `transform: translate(x, y)` the primitive writes inline, flipped left/above near the box's right and
+ * bottom edge and clamped inside it (`engine::placement`). `data-side-x`/`-y` record which side of its anchor
+ * it ended up on. Its transform eases between positions, but a tooltip that has just (re)appeared must not fly
+ * in from wherever it last was: the base transition list has no `transform` and a closed tooltip
+ * (`data-motion="false"`) keeps its last placement, and an open tooltip is laid out but transparent and
+ * `visibility: hidden` until it has measured its own size (`data-placed="false"`), so its flip/clamp is final
+ * on the first visible frame. */
 .dx-chart-tooltip {
-  position: absolute;
-  z-index: var(--dx-z-local-md);
-  left: 0; /* rtl-physical: the transform's x is measured from the chart box's physical left edge, whatever the text direction */
-
   /* shadcn's `min-w-[8rem]` under Tailwind's border-box preflight: 128px
    * including the padding, not 128px of content plus 24px of padding (which
    * would make every short tooltip 152px wide -- too wide to fit beside the pointer
@@ -448,18 +444,80 @@
   color: var(--dx-foreground);
   font-size: var(--dx-text-xs);
 
-  /* Shares `[data-slot="chart"]`'s own grid area -- see `.dx-chart`'s own
-   * comment (top of this file) for why this, not `.dx-chart` itself, must
-   * be this element's containing block. */
-  grid-area: chart;
-  inset-block-start: 0;
-
   /* shadcn's `text-xs` is 12px on a 16px line. Declared, not inherited: the host's line-height would flow in
    * (a Card's 1.4286 makes every row 17.14px, so the tooltip would be 54.28px tall), and the primitive sizes the
    * flip/clamp from the ceil of its border box, so a fractional height puts the flipped tooltip 1.7px off
    * the pointer (chart_tooltip_follow "flips above the pointer near the bottom edge"). */
   line-height: 1rem;
   pointer-events: none;
+  white-space: nowrap;
+}
+
+.dx-chart-tooltip,
+.dx-chart [data-slot="chart-tooltip-anchor"] {
+  --dx-chart-tooltip-fade: var(--dx-floating-duration);
+  --dx-chart-tooltip-move: var(--dx-motion-duration-slow);
+}
+
+/* The anchor: shares the chart's grid area, takes no space and no pointer. The primitive writes its
+ * `position`, `left` and `top`. */
+.dx-chart [data-slot="chart-tooltip-anchor"] {
+  grid-area: chart;
+  pointer-events: none;
+}
+
+.dx-chart [data-slot="chart-tooltip-anchor"][data-motion="true"] {
+  transition: left var(--dx-chart-tooltip-move) var(--dx-motion-ease-out),
+    top var(--dx-chart-tooltip-move) var(--dx-motion-ease-out);
+}
+
+/* Without CSS anchor positioning the content cannot follow a slide: the anchor jumps. */
+@supports not (anchor-name: --a) {
+  .dx-chart [data-slot="chart-tooltip-anchor"][data-motion="true"] {
+    transition: none;
+  }
+}
+
+/* On the top layer: the UA popover sheet's `border` and `overflow` reset, the gap from the point, and the
+ * fade on the theme's floating tokens. The engine's `[data-dx-anchored]` rules take `position`, `inset` and the
+ * side's margin; this selector outranks them for the margin only (a vertical margin would put the box off
+ * the engine's contract spots and hand it to the placement script). */
+.dx-chart-tooltip[popover] {
+  overflow: visible;
+  border: 0;
+}
+
+.dx-chart-tooltip[data-dx-anchored][popover][data-side="right"] {
+  margin-left: 10px; /* rtl-physical: the engine's own `left: anchor(right)` rule is physical, and flips to the other side with the box */
+}
+
+.dx-chart-tooltip[popover][data-open] {
+  animation: dx-fade-in var(--dx-chart-tooltip-fade) var(--dx-floating-ease-enter) forwards;
+}
+
+.dx-chart-tooltip[popover][data-closed] {
+  animation: dx-fade-out var(--dx-chart-tooltip-fade) var(--dx-floating-ease-exit) forwards;
+  opacity: 0;
+}
+
+/* The chart box is not measured yet (the server, the first client render): the anchor is at the chart's corner,
+ * so the tooltip waits, transparent, and fades in once it is placed. */
+.dx-chart-tooltip[popover][data-placed="false"] {
+  animation: none;
+  opacity: 0;
+}
+
+/* In the chart box (the opt-out). */
+.dx-chart-tooltip:not([popover]) {
+  position: absolute;
+  z-index: var(--dx-z-local-md);
+  left: 0; /* rtl-physical: the transform's x is measured from the chart box's physical left edge, whatever the text direction */
+
+  /* Shares `[data-slot="chart"]`'s own grid area -- see `.dx-chart`'s own
+   * comment (top of this file) for why this, not `.dx-chart` itself, must
+   * be this element's containing block. */
+  grid-area: chart;
+  inset-block-start: 0;
 
   /* The primitive's inline `transform` overrides this; it is the closed /
    * pre-measure fallback. rtl-physical: the position is a physical offset
@@ -472,19 +530,14 @@
    * tooltip is visible from its first frame and a closing one stays visible for the whole fade and
    * is `hidden` only after it. No `display` change and no `@starting-style` is involved, so the
    * entry fades in every engine: it interpolates from the element's own current opacity, never from
-   * a "was not rendered" state. The reduced-motion block below changes only `--dx-chart-tooltip-fade`
-   * and `--dx-chart-tooltip-move` (the position move's duration). */
-  --dx-chart-tooltip-fade: var(--dx-floating-duration);
-  --dx-chart-tooltip-move: var(--dx-motion-duration-slow);
-
+   * a "was not rendered" state. */
   transition: opacity var(--dx-chart-tooltip-fade) var(--dx-floating-ease-enter),
     visibility var(--dx-chart-tooltip-fade) var(--dx-floating-ease-enter);
-  white-space: nowrap;
 }
 
 /* An open tooltip whose `transform` is animating (`data-motion`) also transitions the position, on
  * the slow token. Its list repeats the fade so that a position move never drops the fade. */
-.dx-chart-tooltip[data-motion="true"] {
+.dx-chart-tooltip:not([popover])[data-motion="true"] {
   transition: transform var(--dx-chart-tooltip-move) var(--dx-motion-ease-out),
     opacity var(--dx-chart-tooltip-fade) var(--dx-floating-ease-enter),
     visibility var(--dx-chart-tooltip-fade) var(--dx-floating-ease-enter);
@@ -493,14 +546,14 @@
 /* Closed: transparent and `visibility: hidden` (out of the accessibility tree and unreachable by
  * pointer or keyboard; it takes no space, being absolutely positioned, and it already carries
  * `aria-hidden="true"` and `pointer-events: none`). The exit curve applies to the fade out. */
-.dx-chart-tooltip[data-state="closed"] {
+.dx-chart-tooltip:not([popover])[data-state="closed"] {
   opacity: 0;
   transition-timing-function: var(--dx-floating-ease-exit);
   visibility: hidden;
 }
 
 /* Open, shown: the opacity target is 1 (the base value), reached by the transition above. */
-.dx-chart-tooltip[data-state="open"] {
+.dx-chart-tooltip:not([popover])[data-state="open"] {
   opacity: 1;
   visibility: visible;
 }
@@ -509,7 +562,7 @@
  * transition, so the primitive can measure it and the fade does not run before it is at its place.
  * The fade starts when `data-placed` turns true, not when the tooltip opens, so a slow measurement
  * (a native bridge) delays the fade instead of consuming it. */
-.dx-chart-tooltip[data-state="open"][data-placed="false"] {
+.dx-chart-tooltip:not([popover])[data-state="open"][data-placed="false"] {
   opacity: 0;
   transition: none;
   visibility: hidden;
@@ -517,9 +570,10 @@
 
 /* Reduced motion: the same one-token override the theme gives its floating surfaces. The chart
  * tooltip is not an interactive root, so the theme's shared layer does not reach it; this block is
- * the sheet's own answer. */
+ * the sheet's own answer. The anchor jumps and the content's fade runs for the reduced duration. */
 @media (prefers-reduced-motion: reduce) {
-  .dx-chart-tooltip {
+  .dx-chart-tooltip,
+  .dx-chart [data-slot="chart-tooltip-anchor"] {
     --dx-chart-tooltip-fade: var(--dx-motion-duration-reduced);
     --dx-chart-tooltip-move: var(--dx-motion-duration-reduced);
   }

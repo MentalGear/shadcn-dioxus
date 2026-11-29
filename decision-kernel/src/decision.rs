@@ -42,6 +42,9 @@ pub struct ValueWrite {
 impl ValueWrite {
     /// The `slots` argument the page's owner reads.
     pub fn to_value(&self) -> Value {
+        // the range is ordered, and its offsets are exact as `f64` (below 2^53)
+        debug_assert!(self.from <= self.to);
+        debug_assert!(self.to < 1 << 53 && self.caret < 1 << 53);
         Value::Obj(vec![
             ("from".to_owned(), Value::Num(self.from as f64)),
             ("to".to_owned(), Value::Num(self.to as f64)),
@@ -55,7 +58,11 @@ impl ValueWrite {
 impl Decision {
     /// Adds a write of the `value` slot.
     pub fn write_value(mut self, write: &ValueWrite) -> Self {
+        let before = self.slots.len();
         self.slots.push(("value".to_owned(), write.to_value()));
+        // the push adds exactly one entry, the `value` slot's
+        debug_assert!(self.slots.len() == before + 1);
+        debug_assert!(self.slots.last().is_some_and(|(slot, _)| slot == "value"));
         self
     }
 
@@ -85,6 +92,9 @@ impl Decision {
         if let Some(remember) = &self.remember {
             pairs.push(("remember".to_owned(), remember.clone()));
         }
+        // the object holds at most the six fields, in declaration order, and is empty exactly for the default decision
+        debug_assert!(pairs.len() <= 6);
+        debug_assert_eq!(pairs.is_empty(), *self == Decision::default());
         Value::Obj(pairs)
     }
 }

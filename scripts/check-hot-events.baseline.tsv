@@ -1,6 +1,7 @@
 # check-hot-events baseline (scripts/lib/ratchet.py): shrink-only per-file counts, regenerate with --update-baseline.
 #! columns: pointermove mousemove touchmove wheel scroll resize dragover mounted pd_submit pd_input pd_change pd_paste pd_drop
 # path	pointermove	mousemove	touchmove	wheel	scroll	resize	dragover	mounted	pd_submit	pd_input	pd_change	pd_paste	pd_drop
+#! total-raised: row 535 total=78 the lightbox fly-in reads the source item's and the dialog media's rects through one onmounted handle each (owner grant 2026-11-29) (total 76->78)
 preview/src/components/data_table/columns_menu.rs	0	0	0	0	0	0	0	1	0	0	0	0	0
 preview/src/components/data_table/component.rs	0	0	0	0	0	0	1	0	0	0	0	0	1
 preview/src/components/data_table/reorder.rs	0	0	0	0	0	0	1	2	0	0	0	0	0
@@ -23,6 +24,7 @@ primitives/src/combobox/multi.rs	0	0	0	0	0	0	0	1	0	0	0	0	0
 primitives/src/command.rs	0	0	0	0	0	0	0	1	0	0	0	0	0
 primitives/src/context_menu.rs	1	0	0	0	0	0	0	2	0	0	0	0	0
 primitives/src/date_picker/segment.rs	0	0	0	0	0	0	0	1	0	0	0	1	1
+primitives/src/dialog_flight.rs	0	0	0	0	0	0	0	2	0	0	0	0	0	# raised: row 535 the lightbox fly-in reads the source item's and the dialog media's rects through one onmounted handle each (owner grant 2026-11-29) (mounted 0->2)
 primitives/src/drag_and_drop_list.rs	0	0	0	0	0	0	2	1	0	0	0	0	1
 primitives/src/dropdown_menu.rs	0	0	0	0	0	0	0	1	0	0	0	0	0
 primitives/src/menu_item.rs	0	0	0	0	0	0	0	1	0	0	0	0	0

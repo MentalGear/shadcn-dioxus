@@ -24,8 +24,8 @@
  *   - descendants of `svg[data-slot="chart-svg"]` (the drawing, above);
  *   - `select[data-slot="select-native"]`: the Select's visually hidden native twin (`opacity: 0`, absolutely
  *     positioned, `pointer-events: none`) gets its `<option>`s at hydration, which changes its own width;
- *   - `.dx-chart-tooltip` and its content: a tooltip opened by `default_index` (the tooltip gallery) is anchored
- *     at a data point of the drawing, so it follows the stand-in's geometry until the measured one replaces it;
+ *   - `.dx-chart-tooltip`, its content and its point anchor (`chart-tooltip-anchor`): a tooltip opened by
+ *     `default_index` (the tooltip gallery) is anchored at a data point of the drawing, so it follows the stand-in's geometry until the measured one replaces it;
  *   - the label `span` inside a `.dx-select-trigger`: the Select primitive prerenders the placeholder ("Select an
  *     option") and writes the selected label at hydration, so the TEXT's own box differs (the trigger, fixed-width,
  *     does not). That is the Select's gap, not the chart's (open item in the row 215 notes).
@@ -63,6 +63,7 @@ const RECORDER = `
     e.closest('svg[data-slot="chart-svg"]') !== e && e.closest('svg[data-slot="chart-svg"]') !== null ||
     e.closest('select[data-slot="select-native"]') !== null ||
     e.closest('.dx-chart-tooltip') !== null ||
+    e.closest('[data-slot="chart-tooltip-anchor"]') !== null ||
     (e.tagName === 'SPAN' && e.parentElement && e.parentElement.classList.contains('dx-select-trigger'));
   function tick(now) {
     rec.frames++;

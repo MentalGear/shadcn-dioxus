@@ -123,5 +123,7 @@ pub fn run<C: FromValue, S: FromValue, E: FromValue>(
     );
     let mut out = Vec::with_capacity(96);
     decision.to_value().encode(&mut out);
+    // an answer is an encoded object, which decodes back
+    debug_assert!(matches!(Value::decode(&out), Some(Value::Obj(_))));
     Some(out)
 }

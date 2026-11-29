@@ -233,84 +233,27 @@ pub fn RangeCalendar(props: RangeCalendarProps) -> Element {
         div {
             dir: direction.as_str(),
             onkeydown: move |e| {
-                let Some(mut focused_date) = (base_ctx.focused_date)() else {
-                    return;
-                };
-                if let (Some(range), Some(date)) = (
-                    (ctx.highlighted_range)(),
-                    (ctx.anchor_date)(),
-                ) {
-                    if date != range.start {
-                        focused_date = range.start
-                    } else {
-                        focused_date = range.end
-                    }
+                let outcome = calendar_key_outcome(
+                    &e.key(),
+                    e.modifiers().shift(),
+                    key_grid(&base_ctx, direction),
+                    CalendarKind::Range {
+                        highlighted: (ctx.highlighted_range)(),
+                        anchor: (ctx.anchor_date)(),
+                    },
+                );
+                if outcome.prevents_default() {
+                    e.prevent_default();
                 }
-                let mut set_focused_date = |new_date: Option<Date>| {
-                    if let Some(date) = new_date {
-                        let min_date = (base_ctx.view_date)().replace_day(1).expect("every month has a day 1");
-                        if date < min_date {
-                            let view_date = previous_month(min_date).unwrap_or(min_date);
-                            (base_ctx.set_view_date)(view_date);
-                        } else {
-                            let max_date = nth_month_next(min_date, base_ctx.visible_month_count())
-                                .unwrap_or(min_date);
-                            if date >= max_date {
-                                let view_date = next_month(min_date).unwrap_or(min_date);
-                                (base_ctx.set_view_date)(view_date);
-                            }
-                        }
-                    }
-                    match new_date {
-                        Some(date) => {
-                            if base_ctx.enabled_date_range.contains(date) {
-                                base_ctx.focused_date.set(new_date);
-                                let date = match base_ctx.available_range() {
-                                    Some(range) => range.clamp(date),
-                                    None => date,
-                                };
-                                ctx.set_hovered_date(date);
-                            }
-                        }
-                        None => base_ctx.focused_date.set(None),
-                    }
-                };
-                match e.key() {
-                    Key::ArrowLeft | Key::ArrowRight => {
-                        e.prevent_default();
-                        if let Some(step) = horizontal_day_step(&e.key(), direction) {
-                            let target = if step > 0 {
-                                focused_date.next_day()
-                            } else {
-                                focused_date.previous_day()
-                            };
-                            set_focused_date(target);
-                        }
-                    }
-                    Key::ArrowUp => {
-                        e.prevent_default();
-                        if e.modifiers().shift() {
-                            if let Some(date) = previous_month(focused_date) {
-                                set_focused_date(Some(date));
-                            }
-                        } else {
-                            set_focused_date(Some(focused_date.saturating_sub(7.days())));
-                        }
-                    }
-                    Key::ArrowDown => {
-                        e.prevent_default();
-                        if e.modifiers().shift() {
-                            if let Some(date) = next_month(focused_date) {
-                                set_focused_date(Some(date));
-                            }
-                        } else {
-                            set_focused_date(Some(focused_date.saturating_add(7.days())));
-                        }
-                    }
-                    Key::Escape => {
-                        ctx.reset_selection((props.selected_range)());
-                    }
-                    _ => {}
+                if let Some(date) = apply_key_outcome(&mut base_ctx, outcome) {
+                    let date = match base_ctx.available_range() {
+                        Some(range) => range.clamp(date),
+                        None => date,
+                    };
+                    ctx.set_hovered_date(date);
+                }
+                if outcome == CalendarKeyOutcome::ResetSelection {
+                    ctx.reset_selection((props.selected_range)());
                 }
             },
             ..merged,

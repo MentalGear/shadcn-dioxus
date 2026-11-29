@@ -905,6 +905,7 @@ chart::ChartSeries.key  field String
 chart::ChartSeries.label  field String  #[doc = " hidden data table's column header, and as each swatch's accessible"]
 chart::ChartTooltip  fn ChartTooltip(props: ChartTooltipProps) -> Element  #[doc = " `aria-hidden=\"true\"` on the root: this tooltip is a sighted-user"]  #[doc = " convenience, not the accessible data path -- the hidden `<table>`"]  #[component]
 chart::ChartTooltipProps  struct ChartTooltipProps  #[derive(Props, Clone, PartialEq)]
+chart::ChartTooltipProps.allow_escape_view_box  field bool  #[props(default = true)]
 chart::ChartTooltipProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 chart::ChartTooltipProps.children  field Option<Element>  #[props(default)]
 chart::ChartTooltipProps.formatter  field Option<Callback<TooltipRow, Element>>  #[props(default)]
@@ -1636,6 +1637,7 @@ chart::stack_with_mode  use engine::stack_with_mode
 chart::tooltip  mod
 chart::tooltip::ChartTooltip  fn ChartTooltip(props: ChartTooltipProps) -> Element  #[doc = " `aria-hidden=\"true\"` on the root: this tooltip is a sighted-user"]  #[doc = " convenience, not the accessible data path -- the hidden `<table>`"]  #[component]
 chart::tooltip::ChartTooltipProps  struct ChartTooltipProps  #[derive(Props, Clone, PartialEq)]
+chart::tooltip::ChartTooltipProps.allow_escape_view_box  field bool  #[props(default = true)]
 chart::tooltip::ChartTooltipProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 chart::tooltip::ChartTooltipProps.children  field Option<Element>  #[props(default)]
 chart::tooltip::ChartTooltipProps.formatter  field Option<Callback<TooltipRow, Element>>  #[props(default)]
@@ -2201,6 +2203,13 @@ dialog::DialogDescriptionProps  struct DialogDescriptionProps  #[derive(Props, C
 dialog::DialogDescriptionProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 dialog::DialogDescriptionProps.children  field Element
 dialog::DialogDescriptionProps.id  field ReadSignal<Option<String>>
+dialog::DialogMedia  fn DialogMedia(props: DialogMediaProps) -> Element  #[component]
+dialog::DialogMedia  use crate::dialog_flight::DialogMedia
+dialog::DialogMediaProps  struct DialogMediaProps  #[derive(Props, Clone, PartialEq)]
+dialog::DialogMediaProps  use crate::dialog_flight::DialogMediaProps
+dialog::DialogMediaProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
+dialog::DialogMediaProps.children  field Element
+dialog::DialogMediaProps.source  field Option<LightboxSource>  #[props(default)]
 dialog::DialogRoot  fn DialogRoot(props: DialogRootProps) -> Element  #[component]
 dialog::DialogRootProps  struct DialogRootProps  #[derive(Props, Clone, PartialEq)]
 dialog::DialogRootProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
@@ -2217,6 +2226,11 @@ dialog::DialogTitleProps  struct DialogTitleProps  #[derive(Props, Clone, Partia
 dialog::DialogTitleProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 dialog::DialogTitleProps.children  field Element
 dialog::DialogTitleProps.id  field ReadSignal<Option<String>>
+dialog::LightboxSource  struct LightboxSource  [private fields]  #[doc = " `data-dx-lightbox-flying`, which a stylesheet turns into `visibility: hidden` so one image is"]  #[derive(Clone, Copy, PartialEq)]
+dialog::LightboxSource  use crate::dialog_flight::LightboxSource
+dialog::LightboxSource::attributes  fn attributes(&self) -> Vec<Attribute>
+dialog::use_lightbox_source  fn use_lightbox_source() -> LightboxSource
+dialog::use_lightbox_source  use crate::dialog_flight::use_lightbox_source
 dioxus_attributes  use dioxus_attributes
 direction  mod
 direction::Direction  enum Direction  #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -11,6 +11,7 @@
 //!
 //! The hash is FNV-1a (64 bit): it detects edits, it is not a security boundary.
 
+use crate::name::ComponentName;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -43,7 +44,14 @@ impl Lock {
     pub fn load(components_root: &Path) -> Result<Self> {
         let path = Self::path(components_root);
         match std::fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(&text)
+            Ok(text) => serde_json::from_str::<Self>(&text)
+                .map_err(anyhow::Error::from)
+                .and_then(|lock| {
+                    for name in lock.components.keys() {
+                        ComponentName::parse(name)?;
+                    }
+                    Ok(lock)
+                })
                 .with_context(|| format!("Failed to parse {}", path.display())),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(error) => Err(error).with_context(|| format!("Failed to read {}", path.display())),

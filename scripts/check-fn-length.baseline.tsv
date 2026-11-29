@@ -1,0 +1,5 @@
+# check-fn-length baseline (scripts/lib/ratchet.py): shrink-only per-file counts, regenerate with --update-baseline.
+#! columns: long_fns
+# path	long_fns
+cli	4
+primitives	17

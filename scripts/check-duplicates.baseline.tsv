@@ -1,0 +1,4 @@
+# check-duplicates baseline (scripts/lib/ratchet.py): shrink-only per-file counts, regenerate with --update-baseline.
+#! columns: dup_pairs
+# path	dup_pairs
+primitives	24

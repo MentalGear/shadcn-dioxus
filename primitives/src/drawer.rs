@@ -65,31 +65,19 @@
 //!
 //! ## Why `transform`, not `translate`, carries the live drag offset
 //!
-//! The panel's *slide* (the theme's "Edge panel" recipe, `dx-components-theme.css`:
-//! `dx-edge-in-*`/`dx-edge-out-*`) is a `@keyframes`/`animation-fill-mode: forwards`
-//! pair on the `translate` property -- never `transform`, because a keyframe that
-//! sets `transform` replaces whatever `transform` the element already has for as long
-//! as it runs (`scripts/check-anchored-keyframes.sh`). It has to be a keyframe, not a
-//! `transition`, because a plain CSS `transition` never runs on an element's first
-//! style computation and this panel's `data-open` is already present at the moment
-//! it is first inserted (`use_animated_open` only mounts it once `open` is true).
+//! The panel's *slide* (the theme's "Edge panel" recipe, `dx-components-theme.css`) is a `transition` of the
+//! `translate` property between the side's resting pose and `translate: 0 0`, never of `transform`. It is a
+//! transition because the panel is a `<dialog>` that [`crate::dialog::DialogContent`]'s driver renders at its
+//! resting pose for a frame (`data-entering`) before `data-open` lands, so the entry starts from a rendered
+//! value and a close in the middle of it reverses the transition from where the panel is.
 //!
-//! Per the CSS Animations cascade, a *running or forwards-held* animation's value for
-//! a property overrides that property's normal-origin value for as long as the
-//! animation applies to the element -- including a higher-specificity *inline* style
-//! on that same property. Driving the live drag offset through an inline `translate`
-//! would therefore be silently overridden by the held `forwards` end-state of the
-//! slide for the entire time the drawer is open, i.e. the only time a drag can happen
-//! -- the panel would not visibly move at all. `transform` is a separate property
-//! that *composes* with `translate` instead of competing for the same cascade slot,
-//! so the slide's `translate` and this module's inline `transform` both apply,
-//! combined, with no precedence conflict and no extra timing coordination needed for
-//! the drag-release-into-close handoff (the exit keyframe's `translate` and the
-//! frozen-then-reset drag `transform` simply add). The inline `transform` is present
-//! only while a drag has moved the panel (or released it into a close): at rest the
-//! attribute is absent, so a stylesheet owns `transform` (the nested-drawer offset)
-//! and `scale` (the nested-drawer shrink) without contesting it. See
-//! `preview/src/components/drawer/style.css` for the rest of the construction.
+//! `transform` is a separate property that *composes* with `translate` instead of competing for the same
+//! cascade slot, so the slide's `translate` and this module's inline `transform` both apply, combined, with
+//! no precedence conflict and no extra timing coordination needed for the drag-release-into-close handoff
+//! (the exit's `translate` and the frozen-then-reset drag `transform` simply add). The inline `transform` is
+//! present only while a drag has moved the panel (or released it into a close): at rest the attribute is
+//! absent, so a stylesheet owns `transform` (the nested-drawer offset) and `scale` (the nested-drawer shrink)
+//! without contesting it. See `preview/src/components/drawer/style.css` for the rest of the construction.
 //!
 //! ## One side type, resolved once
 //!

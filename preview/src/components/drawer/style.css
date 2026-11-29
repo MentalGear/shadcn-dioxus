@@ -38,14 +38,13 @@
  * Two independent motion systems share this element on purpose --
  * `primitives/src/drawer.rs`'s module doc has the full reasoning:
  *
- * - `translate`, via the recipe's `dx-edge-in-*`/`dx-edge-out-*` keyframes selected by `data-open` / `data-closed`,
- *   plays the programmatic (button/Escape/backdrop) slide-in/out.
+ * - `translate`, the recipe's slide: a transition between the side's resting pose and `translate: 0 0`,
+ *   selected by `data-open` / `data-closed`, plays the programmatic (button/Escape/backdrop) slide-in/out.
+ *   The `transition` below lists `translate` beside `transform` and `scale` because this sheet's rule
+ *   outranks the recipe's zero-specificity one.
  * - `transform`, set inline by the primitive only while a drag has moved the panel (and held while a
- *   drag-triggered close plays out), tracks the live pointer offset. A CSS `animation`'s value for a
- *   property overrides even a higher-specificity inline style on that SAME property for as long as the
- *   animation applies, so the live drag has to live on a property the slide never touches, or it would
- *   be invisibly overridden the entire time the drawer is open. `transform`
- *   composes with `translate` instead of competing for the same cascade slot, so both apply at once with
+ *   drag-triggered close plays out), tracks the live pointer offset. It is a property the slide never
+ *   touches, so the two compose instead of competing for one cascade slot, and both apply at once with
  *   no extra timing coordination. At rest there is no inline style, so this sheet owns `transform` and
  *   `scale` for the nested-drawer stack below.
  */
@@ -74,14 +73,25 @@
    * active drag is in progress (`[data-dragging]`) so the drag tracks the pointer 1:1 with zero lag. */
   transition:
     transform var(--dx-motion-duration-base) var(--dx-motion-ease),
-    scale var(--dx-motion-duration-slow) var(--dx-motion-ease);
+    scale var(--dx-motion-duration-slow) var(--dx-motion-ease),
+    translate var(--dx-edge-duration-exit) var(--dx-edge-ease-exit);
   will-change: transform, translate, scale;
+}
+
+/* The entry's slide takes the entry's duration and curve. Outside an active drag only: `[data-dragging]`
+ * below turns every transition off so the drag tracks the pointer. */
+.dx-drawer[open][data-open]:not([data-entering], [data-closed], [data-dragging]) {
+  transition:
+    transform var(--dx-motion-duration-base) var(--dx-motion-ease),
+    scale var(--dx-motion-duration-slow) var(--dx-motion-ease),
+    translate var(--dx-edge-duration-enter) var(--dx-edge-ease-enter);
 }
 
 /* Reduced motion: after the base rule above (same specificity, so the later one wins). The release settle, the
  * snap change and the nested step-back all run on this transition. */
 @media (prefers-reduced-motion: reduce) {
-  .dx-drawer {
+  .dx-drawer,
+  .dx-drawer[open][data-open]:not([data-entering], [data-closed], [data-dragging]) {
     transition-duration: var(--dx-motion-duration-reduced);
   }
 }

@@ -3,40 +3,6 @@ use crate::test_support::{find_element, with_runtime};
 use time::macros::date;
 
 #[test]
-fn horizontal_day_step_ltr_matches_arrow_direction() {
-    assert_eq!(
-        horizontal_day_step(&Key::ArrowRight, Direction::Ltr),
-        Some(1)
-    );
-    assert_eq!(
-        horizontal_day_step(&Key::ArrowLeft, Direction::Ltr),
-        Some(-1)
-    );
-}
-
-#[test]
-fn horizontal_day_step_rtl_swaps_left_and_right() {
-    assert_eq!(
-        horizontal_day_step(&Key::ArrowRight, Direction::Rtl),
-        Some(-1)
-    );
-    assert_eq!(
-        horizontal_day_step(&Key::ArrowLeft, Direction::Rtl),
-        Some(1)
-    );
-}
-
-#[test]
-fn horizontal_day_step_ignores_vertical_keys_both_directions() {
-    for direction in [Direction::Ltr, Direction::Rtl] {
-        assert_eq!(horizontal_day_step(&Key::ArrowUp, direction), None);
-        assert_eq!(horizontal_day_step(&Key::ArrowDown, direction), None);
-        assert_eq!(horizontal_day_step(&Key::Home, direction), None);
-        assert_eq!(horizontal_day_step(&Key::End, direction), None);
-    }
-}
-
-#[test]
 fn week_numbers_follow_react_day_picker_defaults() {
     // Monday start: ISO 8601. 2026-01-01 is a Thursday, so ISO week 1 starts Mon 2025-12-29.
     assert_eq!(week_number(date!(2025 - 12 - 29), Weekday::Monday), 1);
@@ -1359,4 +1325,252 @@ fn test_calendar_view_context_offset_view_date_round_trip() {
         view_ctx.set_offset_view_date(date!(2024 - 09 - 15));
         assert_eq!(base_ctx.view_date(), date!(2024 - 07 - 15));
     });
+}
+
+mod key_outcome {
+    use super::*;
+
+    fn grid(focused: Option<Date>) -> KeyGrid {
+        KeyGrid {
+            focused,
+            view_date: date!(2026 - 05 - 15),
+            visible_months: 1,
+            enabled: DateRange::new(date!(2026 - 01 - 01), date!(2026 - 12 - 31)),
+            direction: Direction::Ltr,
+        }
+    }
+
+    fn single(key: Key, shift: bool, grid: KeyGrid) -> CalendarKeyOutcome {
+        calendar_key_outcome(&key, shift, grid, CalendarKind::Single)
+    }
+
+    fn moved(view_date: Option<Date>, focus: Option<Date>) -> CalendarKeyOutcome {
+        CalendarKeyOutcome::MoveFocus { view_date, focus }
+    }
+
+    #[test]
+    fn no_focused_date_ignores_every_key() {
+        for key in [
+            Key::ArrowLeft,
+            Key::ArrowUp,
+            Key::ArrowDown,
+            Key::Escape,
+            Key::Enter,
+        ] {
+            assert_eq!(
+                single(key.clone(), false, grid(None)),
+                CalendarKeyOutcome::Ignore
+            );
+            let range = CalendarKind::Range {
+                highlighted: None,
+                anchor: None,
+            };
+            assert_eq!(
+                calendar_key_outcome(&key, false, grid(None), range),
+                CalendarKeyOutcome::Ignore
+            );
+        }
+    }
+
+    #[test]
+    fn horizontal_arrows_step_one_day_and_mirror_under_rtl() {
+        let g = grid(Some(date!(2026 - 05 - 10)));
+        assert_eq!(
+            single(Key::ArrowRight, false, g),
+            moved(None, Some(date!(2026 - 05 - 11)))
+        );
+        assert_eq!(
+            single(Key::ArrowLeft, false, g),
+            moved(None, Some(date!(2026 - 05 - 09)))
+        );
+        let rtl = KeyGrid {
+            direction: Direction::Rtl,
+            ..g
+        };
+        assert_eq!(
+            single(Key::ArrowRight, false, rtl),
+            moved(None, Some(date!(2026 - 05 - 09)))
+        );
+        assert_eq!(
+            single(Key::ArrowLeft, false, rtl),
+            moved(None, Some(date!(2026 - 05 - 11)))
+        );
+        // shift does not change a horizontal arrow
+        assert_eq!(
+            single(Key::ArrowRight, true, g),
+            moved(None, Some(date!(2026 - 05 - 11)))
+        );
+    }
+
+    #[test]
+    fn vertical_arrows_step_a_week_and_shift_steps_a_month() {
+        let g = grid(Some(date!(2026 - 05 - 10)));
+        assert_eq!(
+            single(Key::ArrowDown, false, g),
+            moved(None, Some(date!(2026 - 05 - 17)))
+        );
+        assert_eq!(
+            single(Key::ArrowUp, false, g),
+            moved(None, Some(date!(2026 - 05 - 03)))
+        );
+        assert_eq!(
+            single(Key::ArrowDown, true, g),
+            moved(Some(date!(2026 - 06 - 01)), Some(date!(2026 - 06 - 10)))
+        );
+        assert_eq!(
+            single(Key::ArrowUp, true, g),
+            moved(Some(date!(2026 - 04 - 01)), Some(date!(2026 - 04 - 10)))
+        );
+    }
+
+    #[test]
+    fn month_steps_clamp_the_day_to_the_target_month() {
+        let g = grid(Some(date!(2026 - 03 - 31)));
+        assert_eq!(
+            single(Key::ArrowUp, true, g),
+            moved(Some(date!(2026 - 04 - 01)), Some(date!(2026 - 02 - 28)))
+        );
+    }
+
+    #[test]
+    fn the_view_follows_a_date_before_it_or_at_its_end() {
+        let first = grid(Some(date!(2026 - 05 - 01)));
+        assert_eq!(
+            single(Key::ArrowLeft, false, first),
+            moved(Some(date!(2026 - 04 - 01)), Some(date!(2026 - 04 - 30)))
+        );
+        let last = grid(Some(date!(2026 - 05 - 31)));
+        assert_eq!(
+            single(Key::ArrowRight, false, last),
+            moved(Some(date!(2026 - 06 - 01)), Some(date!(2026 - 06 - 01)))
+        );
+        // two visible months: the second month is inside the view, the third is not
+        let two = KeyGrid {
+            visible_months: 2,
+            ..last
+        };
+        assert_eq!(
+            single(Key::ArrowRight, false, two),
+            moved(None, Some(date!(2026 - 06 - 01)))
+        );
+        let end_of_two = KeyGrid {
+            focused: Some(date!(2026 - 06 - 30)),
+            ..two
+        };
+        assert_eq!(
+            single(Key::ArrowRight, false, end_of_two),
+            moved(Some(date!(2026 - 06 - 01)), Some(date!(2026 - 07 - 01)))
+        );
+    }
+
+    #[test]
+    fn a_date_outside_the_bounds_moves_the_view_but_not_focus() {
+        let g = grid(Some(date!(2026 - 01 - 01)));
+        let g = KeyGrid {
+            view_date: date!(2026 - 01 - 20),
+            ..g
+        };
+        assert_eq!(
+            single(Key::ArrowLeft, false, g),
+            moved(Some(date!(2025 - 12 - 01)), None)
+        );
+        let end = grid(Some(date!(2026 - 12 - 31)));
+        let end = KeyGrid {
+            view_date: date!(2026 - 12 - 01),
+            ..end
+        };
+        assert_eq!(
+            single(Key::ArrowRight, false, end),
+            moved(Some(date!(2027 - 01 - 01)), None)
+        );
+    }
+
+    #[test]
+    fn stepping_off_the_end_of_time_clears_focus_and_a_missing_month_only_consumes() {
+        let max = grid(Some(Date::MAX));
+        assert_eq!(
+            single(Key::ArrowRight, false, max),
+            CalendarKeyOutcome::ClearFocus
+        );
+        let min = grid(Some(Date::MIN));
+        assert_eq!(
+            single(Key::ArrowLeft, false, min),
+            CalendarKeyOutcome::ClearFocus
+        );
+        assert_eq!(
+            single(Key::ArrowDown, true, max),
+            CalendarKeyOutcome::Consume
+        );
+        assert_eq!(single(Key::ArrowUp, true, min), CalendarKeyOutcome::Consume);
+        // a week step saturates at the same date
+        assert_eq!(
+            single(Key::ArrowDown, false, max),
+            moved(Some(date!(2026 - 06 - 01)), None)
+        );
+    }
+
+    #[test]
+    fn other_keys_and_escape_are_ignored_by_the_single_calendar() {
+        let g = grid(Some(date!(2026 - 05 - 10)));
+        for key in [Key::Escape, Key::Enter, Key::PageUp, Key::Home, Key::Tab] {
+            assert_eq!(single(key, false, g), CalendarKeyOutcome::Ignore);
+        }
+    }
+
+    #[test]
+    fn the_range_calendar_moves_from_the_end_the_anchor_is_not_on() {
+        let g = grid(Some(date!(2026 - 05 - 10)));
+        let range = DateRange::new(date!(2026 - 05 - 05), date!(2026 - 05 - 20));
+        let anchored_at_start = CalendarKind::Range {
+            highlighted: Some(range),
+            anchor: Some(range.start()),
+        };
+        assert_eq!(
+            calendar_key_outcome(&Key::ArrowRight, false, g, anchored_at_start),
+            moved(None, Some(date!(2026 - 05 - 21)))
+        );
+        let anchored_at_end = CalendarKind::Range {
+            highlighted: Some(range),
+            anchor: Some(range.end()),
+        };
+        assert_eq!(
+            calendar_key_outcome(&Key::ArrowDown, false, g, anchored_at_end),
+            moved(None, Some(date!(2026 - 05 - 12)))
+        );
+        for partial in [
+            CalendarKind::Range {
+                highlighted: Some(range),
+                anchor: None,
+            },
+            CalendarKind::Range {
+                highlighted: None,
+                anchor: Some(range.start()),
+            },
+        ] {
+            assert_eq!(
+                calendar_key_outcome(&Key::ArrowRight, false, g, partial),
+                moved(None, Some(date!(2026 - 05 - 11)))
+            );
+        }
+    }
+
+    #[test]
+    fn escape_resets_only_the_range_calendar_and_leaves_the_browser_its_key() {
+        let g = grid(Some(date!(2026 - 05 - 10)));
+        let kind = CalendarKind::Range {
+            highlighted: None,
+            anchor: None,
+        };
+        let outcome = calendar_key_outcome(&Key::Escape, false, g, kind);
+        assert_eq!(outcome, CalendarKeyOutcome::ResetSelection);
+        assert!(!outcome.prevents_default());
+    }
+
+    #[test]
+    fn handled_outcomes_cancel_the_default_and_ignored_ones_do_not() {
+        assert!(!CalendarKeyOutcome::Ignore.prevents_default());
+        assert!(CalendarKeyOutcome::Consume.prevents_default());
+        assert!(CalendarKeyOutcome::ClearFocus.prevents_default());
+        assert!(moved(None, None).prevents_default());
+    }
 }

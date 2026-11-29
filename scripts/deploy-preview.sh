@@ -29,6 +29,12 @@
 # A record is green by proof (the tests of the report equal an independent `--list`, each expected or flaky; a file with a skipped,
 # interrupted or unrun test gets none and runs every time).
 # `DEPLOY_SUITE_REUSE=off` turns the records off.
+# OUTPUT BUDGETS (backlog row 532). Once the suite is green, in both modes and on every way to green (a run, the per-file records,
+# the stamp), `scripts/check-output-budgets.sh --site <release build> --hydration` runs on the no-base-path release build of the
+# tested tree (the build just made, or the kept one of its site key), on a copy of it, under `$LANE_TGT/pw.lock` (the hydration
+# half drives Chromium), from the tested tree's own scripts and tables. A red budget stops the run with the gate's own message,
+# before the deploy build. Where no release build of the tree is on disk (the kept build was replaced by newer ones, `DEPLOY_SUITE=skip`,
+# `DEPLOY_SUITE_REUSE=off` on a green stamp) the step says the budgets were not measured and the run goes on.
 #   DEPLOY_SUITE_WORKERS (default 3: the main loop's full-run setting), DEPLOY_SUITE_CHUNKS (default 6),
 #   DEPLOY_SUITE_PORT (default 4830).
 # The `@timing` cases (playwright/timing.ts) are not in the six chunks: a seventh pass runs them alone, one worker,
@@ -89,14 +95,43 @@ suite_cleanup() {
   if [ -n "${suite_wt:-}" ] && [ "${suite_keep_wt:-0}" != 1 ]; then pinned_worktree_remove "$repo_root" "$suite_wt"; fi
 }
 
+# The site key of a tree (the name of its kept build), from the build environment in SUITE_BUILD_ENV.
+suite_site_key() {
+  suite_key site-key --tree "$1" --build-env "$SUITE_BUILD_ENV" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).key)'
+}
+
+# Row 532: the measuring half of scripts/check-output-budgets.sh on a release build of the tested tree ($1, a public dir). It
+# measures a copy (the script writes a 404.html into the site it serves; the kept build stays byte-identical to its hash) under
+# pw.lock, the lock of every Playwright run. A red budget ends the run (the trap cleans up).
+release_budgets() {
+  local copy rc=0
+  echo "==> Output budgets (row 532): CSS bytes per page and hydration time on the release build $1"
+  copy="$(mktemp -d "$suite_dir/budgets-site.XXXXXX")" && cp -a "$1/." "$copy/" \
+    || { rm -rf "$copy"; echo "deploy-preview: could not copy the release build $1 for the output budgets" >&2; exit 1; }
+  ( cd "${suite_root:-$repo_root}" && flock "$lane_tgt/pw.lock" scripts/check-output-budgets.sh --site "$copy" --hydration ) || rc=$?
+  rm -rf "$copy"
+  [ "$rc" = 0 ] || { echo "deploy-preview: output budgets RED (exit $rc, above) -- not deploying; the release suite itself is green" >&2; exit 1; }
+  echo "==> Output budgets GREEN."
+}
+
+# The same on the KEPT build of a site key ($1); with no kept build of it on disk the budgets are not measured, and it says so.
+release_budgets_kept() {
+  local kept="$suite_dir/site/$1"
+  if [ -d "$kept/public" ] && [ "$(suite_key hash-dir "$kept/public")" = "$(cat "$kept/public.sha" 2>/dev/null)" ]; then
+    release_budgets "$kept/public"
+  else
+    echo "deploy-preview: WARNING: output budgets (row 532) NOT measured: no kept release build of site ${1:0:12} in $suite_dir/site (only the two newest are kept)" >&2
+  fi
+}
+
 release_suite() {
-  local tree head stamp
+  local tree head stamp skey=""
   head="$(git -C "$repo_root" rev-parse HEAD)"
   tree="$(git -C "$repo_root" rev-parse 'HEAD^{tree}')"
   stamp="$suite_dir/$tree.pass"
   case "${DEPLOY_SUITE:-run}" in
     run) ;;
-    skip:?*) echo "deploy-preview: WARNING: release suite SKIPPED (${DEPLOY_SUITE#skip:}); $head is deployed without a full-suite run (row 322)" >&2; return 0 ;;
+    skip:?*) echo "deploy-preview: WARNING: release suite SKIPPED (${DEPLOY_SUITE#skip:}); $head is deployed without a full-suite run (row 322) and without the output budgets (row 532)" >&2; return 0 ;;
     *) echo "deploy-preview: DEPLOY_SUITE must be unset, 'run' or 'skip:<reason>' (got '${DEPLOY_SUITE}')" >&2; exit 2 ;;
   esac
   # The stamp names a commit's tree; uncommitted changes would be deployed without having been tested. /docs is the
@@ -108,6 +143,12 @@ release_suite() {
   if [ -f "$stamp" ]; then
     echo "==> Release suite: green for tree $tree already ($(head -1 "$stamp")); not run again."
     suite_tested_tree="$tree"
+    if [ "${DEPLOY_SUITE_REUSE:-on}" = on ]; then
+      SUITE_BUILD_ENV="$(suite_build_env)"; export SUITE_BUILD_ENV
+      if skey="$(suite_site_key "$tree")" && [ -n "$skey" ]; then release_budgets_kept "$skey"; else echo "deploy-preview: WARNING: output budgets (row 532) NOT measured: no site key for tree $tree" >&2; fi
+    else
+      echo "deploy-preview: WARNING: output budgets (row 532) NOT measured: DEPLOY_SUITE_REUSE=off names no kept build" >&2
+    fi
     return 0
   fi
   local name="deploy-suite-$$" out="$suite_dir/run-$tree" port="${DEPLOY_SUITE_PORT:-4830}"
@@ -125,15 +166,16 @@ release_suite() {
   pinned_worktree_add "$repo_root" "$head" "$suite_wt" || { echo "deploy-preview: could not create the private worktree $suite_wt" >&2; exit 1; }
   suite_root="$suite_wt"
   # Row 513: per-file records. Off on any doubt; the stamp above stays the whole-tree fast path.
-  local store="$suite_dir/records" use_records=0 skey="" kept=""
+  local store="$suite_dir/records" use_records=0 kept=""
   if [ "${DEPLOY_SUITE_REUSE:-on}" = on ]; then
     SUITE_BUILD_ENV="$(suite_build_env)"; export SUITE_BUILD_ENV
-    if skey="$(suite_key site-key --tree "$tree" --build-env "$SUITE_BUILD_ENV" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).key)')" && [ -n "$skey" ]; then
+    if skey="$(suite_site_key "$tree")" && [ -n "$skey" ]; then
       use_records=1; mkdir -p "$store"
       if suite_key accept --store "$store" --tree "$tree" --build-env "$SUITE_BUILD_ENV" | tee "$suite_dir/accept-$tree.log" >&2; then
         local totals; totals="$(tail -1 "$suite_dir/accept-$tree.log")"
         printf '%s %s workers=%s %s (every spec file has a green record for site %s)\n' "$(date -u +%FT%TZ)" "$head" "$workers" "$totals" "${skey:0:12}" > "$stamp"
         echo "==> Release suite GREEN from per-file records, no build and no run: $totals (stamp $stamp)"
+        release_budgets_kept "$skey"
         suite_cleanup; trap - EXIT; suite_root=""
         return 0
       fi
@@ -184,11 +226,11 @@ release_suite() {
       FIRST_PAINT_ROUTES=all LS_STEP=32 \
       tools/run-suite.sh --out "$out" --chunks "$chunks" --workers "$workers" ${reuse_args[@]+"${reuse_args[@]}"} ) | tee "$out/run-suite.log" || true  # the verdict below decides
   kill "$suite_server_pid" 2>/dev/null || true; suite_server_pid=""
-  [ -z "$suite_tgt" ] || { rm -rf "$suite_tgt"; suite_tgt=""; }
   local verdict
   if verdict="$(suite_verdict "$out" "$chunks" "$tree" "${reuse_args[1]:-}")"; then
     printf '%s %s workers=%s %s\n' "$(date -u +%FT%TZ)" "$head" "$workers" "$verdict" > "$stamp"
     echo "==> Release suite GREEN: $verdict (stamp $stamp; reports in $out)"
+    release_budgets "$pub"  # $pub is still on disk: suite_cleanup below removes the build's target
     suite_cleanup; trap - EXIT; suite_root=""
   else
     suite_keep_wt=1

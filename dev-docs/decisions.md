@@ -146,3 +146,69 @@ the line here is the pointer, so when a row's text and this line disagree, the r
 - Approved 2026-11-14 (owner: "I approve your recommendation for generalizing the components and tooltip as well"):
   row 519 (landed), the `HoverSurface` follow-on (row [528](./backlog/528-hoversurface-tooltip-and-hovercard-as-one-surface.md))
   and row [517](./backlog/517-chart-tooltip-on-the-tooltip-layer.md) (the chart tooltip on the `Tooltip`'s layer).
+- The receipt rule is standing (owner 2026-11-19: "yes, make the receipt rule standing"): a delegated report's findings
+  carry receipts in a ledger and `scripts/report-receipts.py` checks them before the main loop relays anything
+  ([`agent-rules/delegation-and-models.md`](../agent-rules/delegation-and-models.md)).
+- The overlay memory growth is negligible and goes far off in the backlog (owner 2026-11-19: "this seems neglible. if you
+  concur, just record it far off in the backlog."); row [534](./backlog/534-overlay-memory-growth-per-cycle.md), not scheduled.
+- The TigerStyle slice is agreed (owner 2026-11-19: "I agree with your recommendations"): kernel lints and assertions and a
+  shrink-only count of long non-component functions, row [533](./backlog/533-tigerstyle-slice-kernel-and-function-length.md);
+  the other rules stay out, with the reasons in the note.
+- Steps 1 and 2 of the functional-core construction are approved as one row that takes over the gate half of rows 533
+  and 537 (owner 2026-11-19: "yes for 1 and 2"): a generated `syn` item table read by the gates, and handler decisions as
+  pure outcome functions. Step 3, the code graph explorer reading the table, was approved later (next entry); row
+  [542](./backlog/542-one-generated-item-table-read-by-the-gates.md).
+- Step 3 of row 542 is approved in the form the row states (owner 2026-11-19: "ok"): typed facts stay with the compiler
+  index, syntactic facts come from this repository's item table and replace the explorer's regular-expression item scan.
+  It is built after the table passes its proof; the tool half is in `MentalGear/code-analyser`, a separate repository
+  (row [542](./backlog/542-one-generated-item-table-read-by-the-gates.md)).
+- The order of rows 529-542 is option A (owner 2026-11-19: "A"): rows 529 and 530 (the CLI fix and the transactional
+  install), 542's first lane, 532 and 533's kernel items join the next batch beside rows 528, 523 and 517; row 535 follows
+  port row 456; rows 536, 540, 541, 538, 539, 531 and the rest of 537 land before the final review (row 383); row 534 is
+  not scheduled. The lanes still wait for the owner's go ([`STATUS.md`](./STATUS.md), "Next").
+- The lightbox motion belongs in the library (owner 2026-11-19, asked "Does the effect belong in the library at all?":
+  "yes"); row [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md), not scheduled.
+- The library gets a Lightbox component as a composition of Dialog and Carousel with the fly-in of row 535 (owner
+  2026-11-21, asked "should we also add a lightbox component ? basically just a slider in a modal with the optional fly-in /
+  out activated and a data input for the content of the lightbox ?"; zoom and a thumbnail strip are non-goals of its first
+  version: "ok"); row [543](./backlog/543-lightbox-component-slider-in-a-modal.md), after row 535, not scheduled.
+- The 2026-11-19 evaluation is documented in the repository (owner: "properly document all"): the note
+  [`research/repo-evaluation-2026-11-19.md`](./research/repo-evaluation-2026-11-19.md) with its evidence directory
+  ([`research/repo-evaluation-2026-11-19/`](./research/repo-evaluation-2026-11-19/README.md)) and rows 529-534, 536-541.
+- The first batch of option A starts (owner 2026-11-27, asked "Does the next batch get your go now (rows 529 and 530,
+  542's first lane, 532 and 533's kernel items), and does that cover rows 528, 523 and 517 as well?": "Ok"). The same
+  answer files the two additions of the 2026-11-20 evaluation into row 542 and keeps swipe-to-dismiss out of the first
+  version of the Lightbox (row 543).
+- The kernel manifest is regenerated with `scripts/build-kernel.sh` when the kernel's sources change and its bytes do not
+  (owner 2026-11-28: "Yes, regenerate it"); row 533's lints and assertions left `decision-kernel.wasm` byte-identical.
+- Row 517 keeps the chart tooltip's slide between points (owner 2026-11-28: option A, "keep the slide"): one point-anchor
+  element moves with a CSS transition and the tooltip is anchored to it.
+- Row 528's `hidden` write in HoverSurface needs no grant: the owner approved counting it with a granted raise (2026-11-28),
+  and the gate's closed table then showed that a lower-case `hidden` on a `div` is not a page-written slot, so the gate is
+  right not to count it and nothing is raised (row 537 records the check).
+- The lightbox comes before any new Rust porting work, row [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md) first
+  and then row [543](./backlog/543-lightbox-component-slider-in-a-modal.md) (owner 2026-11-28: "also put the lightbox before
+  starting new rust porting work"). Row 535's close half builds on today's `use_animated_open` exit path without rewriting
+  it, and row [456](./backlog/456-port-3-ov-overlay-core-escape-dismiss-open-focus.md) keeps the fly-out working when it
+  rewrites that function (the 2026-11-19 order of these two rows, after 456, is superseded). 2026-11-28 (rows [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md) and [543](./backlog/543-lightbox-component-slider-in-a-modal.md)).
+- Only the Lightbox's version 1 comes before the port (owner 2026-11-28: "only lightbox v1 before the rust port, not the
+  full version"): row [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md)'s fly-in on the modal Dialog, which
+  version 1 uses, then row [543](./backlog/543-lightbox-component-slider-in-a-modal.md)'s version 1. The fly-in for the
+  rest of the dialog family and the features beyond version 1 (zoom, a thumbnail strip, video, deep links,
+  swipe-to-dismiss) come after the ports.
+- Row [544](./backlog/544-evaluate-scroll-driven-sheet-for-drawer-and-swipe-components.md), the evaluation of React
+  Aria's scroll-driven sheet for the Drawer and the other swipe and drag components, sits before the ports and starts
+  only with the owner's approval (owner 2026-11-28: "dont run this now, but backlog at the relevant place (probably
+  before the rust port?)" and "require my approval before starting the 'native-scroll hack' evaluation, as it is rather
+  expensive"). Its verdict is due before row 455 ports the Drawer's gestures.
+- The CSS budget of row 532 starts at the merged batch's measured values (owner 2026-11-28: "Yes, start from merged
+  values"): rows 523 and 528 changed the theme stylesheet after the budgets lane first measured, so the table is written
+  from the release suite's build of the merged tree.
+- The per-frame recorder in `playwright/chart-entry-animation.spec.ts` carries a `rest-ok` marker (owner 2026-11-28: "Add
+  the rest-ok marker"): it samples the chart's entry motion on every frame before page scripts run, which is the case the
+  at-rest gate's marker exists for; the chart specs' other eleven box reads use the at-rest helpers.
+- Row 535's fly-in may add two `onmounted` handles (owner 2026-11-29: "Grant the raise"): it reads the clicked item's and
+  the dialog media's rectangles through their `MountedData`, one handle per element, which `check-hot-events` counts; row
+  535 carries `js-grant: mounted=2`, recorded on main ahead of the batch (owner: "Yes, grant PR first") because the
+  ratchet reads a grant only from a row open at the merge base.
+

@@ -20,7 +20,7 @@ members = [
 # root: `missing_docs`, `clippy::unwrap_used` and `clippy::return_self_not_must_use` in
 # `primitives/src/lib.rs`, `clippy::unwrap_used` in `cli/src/main.rs`. The gates add `-D warnings`.
 [workspace.lints.rust]
-# The one exception is `preview/src/wasm_libc_shim.rs`, which allows it with its reason.
+# `unsafe_code` is allowed, with a reason, in `preview/src/wasm_libc_shim.rs` and `decision-kernel/src/ffi.rs` only.
 unsafe_code = "deny"
 
 [workspace.lints.rust.unexpected_cfgs]

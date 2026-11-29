@@ -9,6 +9,7 @@ import { test, expect } from "./fixtures";
 import { type Page } from "@playwright/test";
 import { BASE_URL } from "./base-url";
 import { gotoHydrated } from "./hydration";
+import { measureAtRest, readAtRest } from "./animations";
 
 const card = (page: Page, title: string) =>
   page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]', { hasText: title }) });
@@ -19,7 +20,7 @@ for (const title of ["Radar Chart - Legend", "Radar Chart - Icons"]) {
     const c = card(page, title);
     await c.scrollIntoViewIfNeeded();
     await page.waitForSelector('svg[data-slot="chart-svg"][data-measured="true"]');
-    const m = await c.evaluate((el) => {
+    const m = await readAtRest(c, (el) => {
       const r = (e: Element) => e.getBoundingClientRect();
       const box = r(el.querySelector(".dx-chart")!), svg = r(el.querySelector('svg[data-slot="chart-svg"]')!);
       const legend = r(el.querySelector(".dx-chart-legend")!);
@@ -39,9 +40,9 @@ test("pie interactive: the select trigger shows the selected slice's swatch", as
   const swatch = trigger.locator('[data-slot="chart-swatch"]');
   const bg = () => swatch.evaluate((e) => getComputedStyle(e).backgroundColor);
   await expect(swatch).toBeVisible();
-  const box = await swatch.boundingBox();
-  expect(box!.width).toBeCloseTo(12, 0);
-  expect(box!.height).toBeCloseTo(12, 0);
+  const box = await measureAtRest(swatch);
+  expect(box.width).toBeCloseTo(12, 0);
+  expect(box.height).toBeCloseTo(12, 0);
   const january = await bg();
   expect(january).not.toBe("rgba(0, 0, 0, 0)");
   await trigger.click();

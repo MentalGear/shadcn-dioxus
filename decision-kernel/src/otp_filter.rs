@@ -110,12 +110,21 @@ pub fn decide(config: &Config, _memory: &Value, _snapshot: &Snapshot, event: &Ev
     }
     let accepted = Accepted(&config.ranges);
     let max = config.max.max(0.0) as usize;
-    match event.kind.as_str() {
+    let decision = match event.kind.as_str() {
         "beforeinput" => edit(&accepted, max, event),
         "input" => settle(&accepted, max, event, false),
         "compositionend" => settle(&accepted, max, event, true),
         _ => Decision::default(),
-    }
+    };
+    // the filter only writes the `value` slot (at most once), and sets no attribute, stop, message or memory
+    debug_assert!(
+        decision.slots.len() <= 1 && decision.slots.iter().all(|(slot, _)| slot == "value")
+    );
+    debug_assert!(!decision.stop && decision.attrs.is_empty());
+    debug_assert!(decision.send.is_none() && decision.remember.is_none());
+    // only an edit before it happens is cancelled
+    debug_assert!(!decision.prevent || event.kind == "beforeinput");
+    decision
 }
 
 /// An edit that carries text: cancelled and replaced by its accepted part when the browser would insert more.
