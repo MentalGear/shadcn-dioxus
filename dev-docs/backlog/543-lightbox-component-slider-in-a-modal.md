@@ -1,10 +1,10 @@
 ---
 id: 543
 title: "A Lightbox component: a Dialog around a Carousel, with the fly-in of row 535, fed by a list of items"
-status: "BACKLOG, approved by the owner 2026-11-21: \"ok\". Not started. It follows row 535 (the fly-in…"
+status: "BUILT 2026-11-29 (version 1), on lane/lightbox. Approved by the owner 2026-11-21 (\"ok\"), ordered…"
 size: "M (estimate): the generic composition…"
 area: components
-updated: 2026-11-21
+updated: 2026-11-29
 ---
 
 # Row 543: A Lightbox component
@@ -153,16 +153,45 @@ and before the ports (owner 2026-11-28).
 **Photo wall.** Row 543 owns the photo wall change (`photo_wall/mod.rs` and `virtual-grid-photo-wall.spec.ts`): the
 Lightbox replaces the preview dialog and the cell registers its source. Row 535's lane ends at the capability.
 
-**Proof.** Specs by name, in `playwright/lightbox.spec.ts` and the photo wall spec: open from an item; step to the next
-and previous slide with the buttons; close back to the current slide's item (not the opened one); close after the source
-scrolled out of the window (plain exit, no flight to a stale rect); arrow keys page while Escape still closes; Tab
-stays inside the dialog; swipe on touch and drag on mouse; `prefers-reduced-motion: reduce` (no translate or scale
-transition on the media); a 90 000-item list through the virtualised content (about 21 slides mounted, the counter
-right, a jump to the end). Timing specs run on a release build only (`agent-rules/build-and-fast-loop.md`). The install
-smoke runs for the new component (`registry-install-smoke: OK -- N/N`), and a unit test builds the context with one `T`
-and shows a part of another `T` does not compile (compile-fail), as row 536 asks.
+**Proven (release build of the tree, `playwright/lightbox.spec.ts` 15 tests, `virtual-grid-photo-wall.spec.ts` 15 tests
+(4 new, the others adjusted to the Lightbox), `dialog-lightbox.spec.ts` 7 tests (1 new); each of the three files 3 of 3 runs
+green, 111 of 111, one worker; the fly-in cases 12 of 12 more).** The cases:
+- open from an item with its counter and caption; previous and next buttons with the counter and caption; a keyboard open
+  lands on the carousel, the arrow keys page and Escape closes from one open; Tab never reaches the page behind; the corner
+  button and a backdrop press close; a mouse drag and a touch swipe (CDP touch events) page.
+- the card list (items that are not images): captions, no pose, no fly-in.
+- 90,000 items: opens on the first, the middle and the last item with at most 21 slides mounted and the counter right; paging
+  from the middle moves the counter and keeps the window small.
+- fly-in: opening grows the slide out of the pressed item (the first frame at the item, a transition runs, one image visible);
+  closing after paging flies into the item shown, not the item opened (the last closing frame at that item, the item opened
+  visible again); reduced motion (no translate, scale or transition of them in any frame).
+- photo wall: Enter opens the lightbox on the active photo and the arrow keys page; the grid layout closes into the tile of
+  the photo shown (the wall followed the slide); a tile scrolled out of the window exits plainly (the media never comes within
+  85% of the travel of the stale rect; the page does not panic); the justified layout follows the slide and closes into its tile.
+- `dialog-lightbox.spec.ts`: a dialog opened with no source closes into the second thumbnail it is handed while open.
+- Neighbours on the same build (396 tests, all green): `carousel*` (13 files), `dialog`, `dialog-non-modal-aria-and-dismissal`,
+  `alert-dialog`, `overlay-entry-motion`, `sheet`, `component-catalog`, `popup-style-isolation`, `virtual-grid`,
+  `virtual-grid-justified`, `virtual-grid-modes`.
+- Unit tests: `LightboxContext<T>` is a context of its own `T` and not of another (`component.rs`, an ambiguity assertion that
+  does not compile when a context of one type is a context of another; a planted impl makes `cargo test` fail with E0283),
+  and the counter's grouping. `cargo test -p dioxus-primitives -p preview`: 1289 + 153 + 193 passed. Clippy of both crates
+  with `--cfg dx_repo_lints` and `-D warnings`: clean. `registry-install-smoke --only lightbox`: OK, 1/1.
+- The public API snapshot is unchanged (`check-public-api`: OK, 4163 items). JavaScript added: none; bridge bytes: none; the
+  photo wall keeps its two `document::eval` sites (the jump script is called from one function now).
 
-**Residue.** A Carousel in a modal Dialog is unproven; the focus hand-off and the arrow keys under the dialog's
-focus trap may need an adjustment in the Carousel root. The Carousel's virtual window re-anchors only once a gesture is
-over, so a jump far from the current slide shows the window's re-centre. The fly-in's cover and contain mismatch of
-row 535 applies to the first frame. Size M is an estimate and mostly specs.
+**Budget delta (not updated here).** `scripts/check-output-budgets.sh --site`: the lightbox sheet adds 557 B to every page's
+stylesheet bytes (101 existing pages, e.g. `component/virtual_list` 464,597 to 465,154) and the new page
+`component/lightbox/index.html` is 458,475 B; a grant of `bytes=514732` covers the sum. The JS volume, hot-event and
+bridge ratchets do not rise.
+
+**Residue.** The Carousel inside the modal Dialog works with the focus hand-off through `initial_focus` and no change to the
+Carousel root; the arrow keys page under the dialog's focus trap. The Carousel's virtual window re-anchors only once a
+gesture is over, so a jump far from the current slide shows the window's re-centre. The carousel positions itself on the
+opened slide after its first render (its selection clamps to the first slide until the slides register), so a Lightbox
+opened at another index renders the first slide for a frame behind the entering state. The fly-in's cover and contain
+mismatch of row 535 applies to the first frame. The media holds the dialog's entering state for up to about 120 ms while it
+places its pose; a placement that takes longer gives the plain fade. On a Dialog whose panel scales (the default panel), a
+pose placed at the close lands within a few pixels of the item (the Lightbox panel does not scale, so it is exact).
+The `fly_in` lookup returns the source of an item, so a caller keeps a map from index to source (the gallery and the photo
+wall each write one; a helper for it is a candidate for a later version). Firefox, Safari and the desktop webview are
+unrun (row 153).

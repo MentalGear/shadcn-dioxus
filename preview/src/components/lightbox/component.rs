@@ -248,13 +248,27 @@ mod tests {
     trait ContextOf<T> {}
     impl<T: Clone + PartialEq + 'static> ContextOf<T> for LightboxContext<T> {}
 
+    /// The ambiguity trick (as `static_assertions::assert_not_impl_any`): `some_item` resolves only
+    /// while the type has no impl of the bound named by `Invalid`; with one it is ambiguous and the
+    /// test does not compile.
+    trait AmbiguousIfImpl<A> {
+        fn some_item() {}
+    }
+    impl<T: ?Sized> AmbiguousIfImpl<()> for T {}
+    struct Invalid;
+    impl<T: ?Sized + ContextOf<String>> AmbiguousIfImpl<Invalid> for T {}
+
     /// Compiles only while `C` is a context of `T`.
     fn part_accepts<T, C: ContextOf<T>>() {}
 
     #[test]
     fn a_context_is_a_context_of_its_own_item_type() {
         part_accepts::<u32, LightboxContext<u32>>();
-        // `part_accepts::<String, LightboxContext<u32>>()` does not compile: the `ContextOf<String>`
-        // bound has no impl for `LightboxContext<u32>`.
+    }
+
+    #[test]
+    fn a_context_of_one_item_type_is_not_a_context_of_another() {
+        // Does not compile if `LightboxContext<u32>` is a `ContextOf<String>`.
+        <LightboxContext<u32> as AmbiguousIfImpl<_>>::some_item();
     }
 }
