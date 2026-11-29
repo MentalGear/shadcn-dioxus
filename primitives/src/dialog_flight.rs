@@ -313,7 +313,11 @@ fn use_flight(
                 if pose.peek().is_none() && !*settled.peek() {
                     spawn(async move {
                         set_hold(hold, true);
-                        place(entry, element, source, pose).await;
+                        if place(entry, element, source, pose).await {
+                            // The pose is rendered on the entering frame before `data-open` follows, so the
+                            // transition has a start.
+                            crate::sleep::sleep(PLACE_SETTLE).await;
+                        }
                         set_hold(hold, false);
                     });
                 }
@@ -347,6 +351,10 @@ fn use_flight(
 const PLACE_RETRY: std::time::Duration = std::time::Duration::from_millis(6);
 #[cfg(not(feature = "native"))]
 const PLACE_TRIES: usize = 20;
+/// How long the dialog's entering state is held after the pose is written: two frames, so a frame that
+/// shows the pose is painted before `data-open` starts the transition.
+#[cfg(not(feature = "native"))]
+const PLACE_SETTLE: std::time::Duration = std::time::Duration::from_millis(32);
 
 /// Holds or releases the dialog's entering state. The signal belongs to the dialog's panel, which may be gone.
 #[cfg(not(feature = "native"))]
@@ -357,7 +365,7 @@ fn set_hold(mut hold: Signal<bool>, held: bool) {
 }
 
 /// Reads the two rectangles on the entering frame and writes the pose, unless the dialog has moved
-/// on (a pose after `data-open` would pop in instead of flying). The handles arrive with the
+/// on (a pose after `data-open` would pop in instead of flying), and says whether it wrote one. The handles arrive with the
 /// elements' `onmounted` events and the media has a rectangle once the dialog is shown, so each try
 /// that finds either missing waits and tries again; a source with no rectangle is gone and ends it.
 #[cfg(not(feature = "native"))]
@@ -366,27 +374,28 @@ async fn place(
     element: Signal<Option<Rc<MountedData>>>,
     mut source: LightboxSource,
     mut pose: Signal<Option<Pose>>,
-) {
+) -> bool {
     use crate::state_attrs::OpenState;
     for _ in 0..PLACE_TRIES {
         if *entry.peek() != OpenState::Entering {
-            return;
+            return false;
         }
         if let (Some(media), Some(origin)) = (element.peek().clone(), source.element()) {
             if let Some(media_rect) = read_rect(&media).await {
                 let Some(source_rect) = read_rect(&origin).await else {
-                    return;
+                    return false;
                 };
                 if *entry.peek() != OpenState::Entering {
-                    return;
+                    return false;
                 }
                 pose.set(Some(Pose::new(media_rect, source_rect)));
                 source.set_flying(true);
-                return;
+                return true;
             }
         }
         crate::sleep::sleep(PLACE_RETRY).await;
     }
+    false
 }
 
 /// On close, for a media that has no pose: reads the two rectangles and writes the pose, unless the
