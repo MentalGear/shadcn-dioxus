@@ -1739,6 +1739,27 @@ const EXTERNAL_PATHS: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// Methods of external types that act on something outside the receiver for every external type that carries the
+/// name (only a name whose every owner is effectful is listed; `peek` and `borrow` are not: an iterator's and a
+/// `Borrow`'s are pure). Consulted for a name no function of the crate carries.
+const EFFECTFUL_METHODS: &[(&str, &str)] = &[
+    ("exists", "std::path::Path: reads the file system"),
+    ("is_dir", "std::path::Path: reads the file system"),
+    ("is_file", "std::path::Path: reads the file system"),
+    (
+        "get_or_init",
+        "OnceCell and OnceLock: the first call runs the initializer and stores the value",
+    ),
+];
+
+/// `module::name(..)` calls of external crates that act on the runtime or the outside: (last path segment before the
+/// name, name, why).
+const EFFECTFUL_PATHS: &[(&str, &str, &str)] = &[(
+    "dioxus_ssr",
+    "render_element",
+    "dioxus_ssr: builds and runs a VirtualDom",
+)];
+
 fn is_std_method(n: &str) -> bool {
     STD_METHODS.contains(&n) || EXTERNAL_METHODS.iter().any(|(m, _)| *m == n)
 }
@@ -2176,6 +2197,8 @@ enum Res {
     Ok,
     /// The crate functions the call may reach, with the call's name for the reason.
     Cands(Vec<usize>, String, bool),
+    /// An external item whose effect holds for every type that has an item of that name: the caller is effectful.
+    Effect(String),
     /// Nothing to resolve it to.
     Unresolved(String),
 }
@@ -2932,6 +2955,8 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
                 Res::Cands(own, name.clone(), std_method(name))
             } else if std_method(name) {
                 Res::Ok
+            } else if EFFECTFUL_METHODS.iter().any(|(m, _)| m == name) {
+                Res::Effect(name.clone())
             } else {
                 Res::Unresolved(format!("method:{name}"))
             }
@@ -2943,6 +2968,12 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
                 if let Some(v) = syn_visit(corpus, ix, r, name, true) {
                     return v;
                 }
+            }
+            if EFFECTFUL_PATHS
+                .iter()
+                .any(|(l, n, _)| l == &last && n == name)
+            {
+                return Res::Effect(format!("{last}::{name}"));
             }
             if EXTERNAL_PATHS
                 .iter()
@@ -3018,6 +3049,9 @@ fn site_verdict(res: &[Res], kinds: &[Kind], paths: &[String]) -> Option<(Kind, 
     for r in res {
         match r {
             Res::Ok => {}
+            Res::Effect(why) => {
+                eff.get_or_insert(format!("calls-external:{why}"));
+            }
             Res::Unresolved(why) => {
                 unk.get_or_insert(format!("unresolved:{why}"));
             }
@@ -3132,6 +3166,7 @@ fn classify(corpus: &mut Corpus, statics: &HashMap<String, HashSet<String>>) {
                     let how = match res {
                         Res::Ok => "ok".to_string(),
                         Res::Cands(c, l, amb) => format!("cands {l} x{} amb={amb}", c.len()),
+                        Res::Effect(w) => format!("effect {w}"),
                         Res::Unresolved(w) => format!("unresolved {w}"),
                     };
                     eprintln!("why {}:{} {site:?} -> {how}", r.file, r.line);

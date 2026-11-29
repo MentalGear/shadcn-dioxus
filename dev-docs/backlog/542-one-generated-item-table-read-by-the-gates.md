@@ -30,7 +30,7 @@ Three steps, approved by the owner 2026-11-19 (steps 1 and 2: "yes for 1 and 2";
 
 BACKLOG, steps 1-3 approved by the owner 2026-11-19. **The first lane is built (2026-11-27, owner "Ok")**: step 1 and the
 long-function count, below. Step 2 follows the table's proof; step 3 and the other gates are built after it; none of
-them is started. The table's UNKNOWN share is 4.14 % (target 2 %, kill line 10 %; "Missed target (c)" below).
+them is started. The table's UNKNOWN share is 4.01 % (target 2 %, kill line 10 %; "Missed target (c)" below).
 
 **What the first lane built.**
 - `scripts/attr-spread-collision-checker/src/bin/item-table.rs`: a `syn` binary in the existing member (no dependency
@@ -85,18 +85,19 @@ types that implement the trait and a blanket impl for every type. `Clone` joins 
 copying a handle reads nothing, so a hand-written `clone` of a reactive struct is judged by its body. External crates
 enter by name only through `EXTERNAL_METHODS` and `EXTERNAL_PATHS` in the tool, each entry with the type family that makes
 it a pure read or construction (syn and proc_macro2 accessors, `serde_json::Value` reads, `chrono` and `palette` values,
-`std::path::Path` string operations, `fmt` builders, dioxus event data), and the workspace's `attributes!` and `asset!`
-are data macros whose arguments are walked. A name no list holds stays `unknown`: `exists` and `is_dir` read the file
-system and are not listed. `ITEM_TABLE_WHY=<path substring>` prints how each call site of the matching functions
+`std::path::Path` string operations, `fmt` builders, dioxus event data; an external name that is effectful for every type
+that carries it is listed as effectful), and the workspace's `attributes!` and `asset!`
+are data macros whose arguments are walked. A name no list holds stays `unknown`. `ITEM_TABLE_WHY=<path substring>` prints how each call site of the matching functions
 resolved.
 
-**Missed target (c), measured 2026-11-29 after the receiver typing.** UNKNOWN is 168 of 4,060 functions (4.14 %) against the
-2 % target (kill line 10 %); it was 323 of 4,027 (8.02 %) on the same tree before. Per crate, before and after: primitives
-9.76 % to 4.52 % (188 to 87), cli 15.18 % to 6.25 % (17 to 7), preview 1.98 % to 0.88 % (36 to 16), decision-kernel 24.32 %
-to 2.70 % (9 to 1), test-harness 33.33 % to 0 %, dioxus-attributes 66.67 % (2 of 3, unchanged), the checker's own member
-53.03 % to 33.33 % (70 to 55). Without the checker's member, which is both measured and changed here, it is 253 of 3,895
-(6.50 %) to 113 of 3,895 (2.90 %). The target is not met. Causes of the 168, by the roots of each function's unknown
-callees (a function can have several roots; contagion through an unknown callee is followed to its roots):
+**Missed target (c), measured 2026-11-29 after the receiver typing and the effectful external names.** UNKNOWN is 163 of
+4,060 functions (4.01 %) against the 2 % target (kill line 10 %); it was 323 of 4,027 (8.02 %) on the same tree before. Per
+crate, before and after: primitives 9.76 % to 4.52 % (188 to 87), cli 15.18 % to 4.46 % (17 to 5), preview 1.98 % to
+0.72 % (36 to 13), decision-kernel 24.32 % to 2.70 % (9 to 1), test-harness 33.33 % to 0 %, dioxus-attributes 66.67 % (2 of
+3, unchanged), the checker's own member 53.03 % to 33.33 % (70 to 55). Without the checker's member, which is both measured
+and changed here, it is 253 of 3,895 (6.50 %) to 108 of 3,895 (2.77 %). The target is not met. Causes of the 163, by the
+roots of each function's unknown callees (a function can have several roots; contagion through an unknown callee is
+followed to its roots):
 - 63 reach a call through a closure or function-pointer parameter, 31 of them directly (`window`'s `span`, the chart
   `frame` and `fmt` parameters, `key`, `pred`, `natively_valid`). The callee of such a call is whatever the caller passes,
   so the function is as pure as its argument and the table does not say. Counting a closure literal's calls at the
@@ -106,12 +107,15 @@ callees (a function can have several roots; contagion through an unknown callee 
   out of a `match` or `if` arm, an operator, a closure result or an untyped closure parameter. About 29 of the 63 are the
   checker's own `syn` visitors: a call through `syn::visit` is as pure as every `impl Visit` method of the member, and
   that set holds the methods that are `unknown` for another reason.
-- 40 reach an external item no list holds (25 directly): `peek`, `borrow`, `get_or_init`, `exists`, `is_dir` (file system),
-  `for_each_branch`, `is_likely_event`, `is_static` (`dioxus_rsx`), `dioxus_ssr::render_element`, `dioxus_code`
-  constructors, `Route::static_routes`, and the `site!` macro of `bridge/behaviours.rs`.
-Closing the first two classes needs the type of a closure's result, of an operator and of a generic call, which is type
-inference, and a decision on whether a function that takes a callable is judged by its body or by its argument; the third
-needs one reasoned entry per name. The planned purity gate (gate 2) applies only to declared core
+- 35 reach an external item no list holds (20 directly): `peek` and `borrow` (an iterator's and a `Borrow`'s are pure, a
+  signal's and a `RefCell`'s are not), `for_each_branch`, `is_likely_event`, `is_static` (`dioxus_rsx`), the `dioxus_code`
+  constructors, `Route::static_routes`, and the `site!` macro of `bridge/behaviours.rs` (it expands to a pure constructor
+  but is a `macro_rules!` of the workspace, which the table does not expand).
+An external item whose effect holds for every type that carries the name is settled, not unknown: `exists`, `is_dir`,
+`is_file`, `get_or_init` and `dioxus_ssr::render_element` are `effectful` (`EFFECTFUL_METHODS`, `EFFECTFUL_PATHS`, each with
+its reason), which never overstates purity. Closing the first two classes needs the type of a closure's result, of an
+operator and of a generic call, which is type inference, and a decision on whether a function that takes a callable is
+judged by its body or by its argument; the third needs one reasoned entry per name. The planned purity gate (gate 2) applies only to declared core
 modules, where an UNKNOWN function must be resolved (split, or its callee typed) before the module can be declared. The
 fixture test asserts no disagreement other than `unknown`, and 75 % agreement.
 
