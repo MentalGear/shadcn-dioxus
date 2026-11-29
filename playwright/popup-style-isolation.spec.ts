@@ -208,6 +208,16 @@ async function probe(page: Page, skipKinds: string[], hostile: boolean): Promise
       clone.setAttribute("data-pw-clone", "");
       // Direction is inherited ON PURPOSE (an RTL page's popups are RTL), so the reference keeps it.
       clone.setAttribute("dir", getComputedStyle(p).direction);
+      // Custom properties compose ON PURPOSE too (the popup-root reset leaves them out): a chart tooltip's swatch is
+      // `var(--color-<series>)` from the chart that owns it. The reference keeps the panel's custom-property values,
+      // so only ancestor rules and inherited standard properties can differ.
+      {
+        const cs = getComputedStyle(p);
+        for (let i = 0; i < cs.length; i++) {
+          const name = cs[i];
+          if (name.startsWith("--")) clone.style.setProperty(name, cs.getPropertyValue(name));
+        }
+      }
       document.body.appendChild(clone);
       try {
         if (clone.hasAttribute("popover")) (clone as HTMLElement & { showPopover(): void }).showPopover();
