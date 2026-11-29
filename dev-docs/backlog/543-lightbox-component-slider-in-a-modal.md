@@ -21,11 +21,38 @@ non-goals ("ok").
 
 ## Status / trigger
 
-BACKLOG, approved by the owner 2026-11-21: "ok". Not started. It follows row 535 (the fly-in capability) and comes before the ports (owner 2026-11-28).
+BUILT 2026-11-29 (version 1), on `lane/lightbox`. Approved by the owner 2026-11-21 ("ok"), ordered before the Rust ports
+2026-11-28, and limited to version 1 then ("only lightbox v1 before the rust port, not the full version"); the non-goals of
+version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports, each as its own row when
+the owner asks for it.
 
-Before the ports this row builds version 1 only (owner 2026-11-28: "only lightbox v1 before the rust port, not the
-full version"); the non-goals of version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after
-the ports, each as its own row when the owner asks for it.
+**Built.** `preview/src/components/lightbox/{component.json,component.rs,mod.rs,style.css,docs.md}` and the demos
+`variants/{main,cards,many}` (a thumbnail gallery with the fly-in, a card list whose items are not images, 90,000 numbered
+items). `Lightbox<T>` is a themed `Dialog` around a themed `Carousel` with `CarouselVirtualContent`; `LightboxContext<T>`
+carries the items, the render and caption callbacks, `fly_in` and the index to `LightboxCounter<T>` and `LightboxCaption<T>`.
+Props: `items`, `render_item`, `caption`, `open`/`default_open`/`on_open_change`, `index`/`default_index`/`on_index_change`,
+`fly_in`, `label`. The encoding of `open` and `index` is the family's `ReadSignal<Option<_>>` (row 540 has not landed).
+A keyboard open focuses the carousel's scroller (`initial_focus` with a selector), so the arrow keys page and Escape closes
+from one open; the panel sets `--dx-dialog-enter-scale: 1` inline, so the media flies in the panel's own coordinates and the
+close pose is exact. The photo wall (`virtual_grid/variants/photo_wall`) replaces its preview dialog with the Lightbox over all
+90,000 photos: each tile is a component (`GridPhoto`, `JustifiedPhoto`) that registers its image as the fly-in source of its
+index in a map, `fly_in` reads the map, and the wall behind the lightbox follows the slide (the justified grid through its
+`active` signal, the two-axis grid through the page's existing jump script).
+
+**`fly_in` is a callback from an index to a source**, not the single handle of the sketch: the media of the slide shown gets
+`source = fly_in(index)` and the others get none, so the close flies into the item of the slide shown.
+
+**Primitive edits the build needed** (this row said "no primitive changes"; each is needed by version 1 and adds no public
+item, so `primitives/public-api.txt` does not change):
+- `CarouselVirtualContent` created after hydration narrows on its first render. A crate-private `hydrated` flag
+  (`primitives/src/hydrated.rs`) is set by the first post-mount effect of a windowed carousel or a dialog root; `mounted`
+  starts from it, and the alignment effect also runs on its first windowed pass. A carousel rendered during hydration still
+  renders the full list, so the server markup matches. Without it a Lightbox over 90,000 items built 90,000 slides on open.
+- A non-looping windowed list steps by the plain difference when the selection jumps: the shortest way round the end aimed
+  before the first slide for a jump to the last one (`virtual_content.rs`, the paging effect).
+- `DialogMedia` (`dialog_flight.rs`, row 535): the media follows the dialog's open state whether or not it holds a source;
+  a media with no pose at the close places it then (`place_on_close`); a media that hands its source on stops hiding the old
+  item; a source whose owning component is unmounted is skipped (`try_peek`/`try_write`), where writing it panicked the page.
 
 ## Size
 
@@ -35,15 +62,15 @@ close-to-current-item cases (M, the larger part).
 ## Detail
 
 **Composition, not a new primitive.** `Lightbox` is a themed component that renders the themed `Dialog`
-(`preview/src/components/dialog/component.rs:63`) around the themed carousel
+(`preview/src/components/dialog/component.rs`) around the themed carousel
 (`preview/src/components/carousel/component.rs:148`, `CarouselVirtualContent`) and adds the counter, caption and the
 fly-in wiring of row 535. It declares both as component dependencies in its `component.json`, as `dialog` does for
 `button` and `icons` (`preview/src/components/dialog/component.json:12`, `componentDependencies`). Files a lane creates:
 `preview/src/components/lightbox/{component.json,component.rs,mod.rs,style.css,docs.md}` and `variants/` (a gallery of
-thumbnails; a card list whose items are not images), plus the photo wall change below. No primitive changes here; row 535
+thumbnails; a card list whose items are not images), plus the photo wall change below. The primitive edits the build needed are listed under Status; row 535
 owns the fly-in's primitive part.
 
-**What the source gives (checked at `d1d1db0`).**
+**What the source gives (anchors as of the build; the line numbers of the sketch below moved).**
 - Dialog: `open: ReadSignal<Option<bool>>` and `on_open_change: Callback<bool>` on the themed `Dialog`
   (`component.rs:29`, `:37`) and on the primitive `DialogRoot` (`primitives/src/dialog.rs:157`). There is no trigger part;
   a caller opens it from its own handler. Close paths: the corner X (`DialogClose`, `ctx.set_open(false)`,
@@ -82,7 +109,7 @@ Lightbox::<Photo> {
     caption: |(i, p): (usize, Photo)| p.caption,  // optional
     open: open(), on_open_change: move |o| open.set(o),
     index: index(), on_index_change: move |i| index.set(i),
-    fly_in: Some(source),                  // optional, row 535's source handle
+    fly_in: Some(fly_in),                  // optional: Callback<usize, Option<LightboxSource>>, the source of an item
 }
 ```
 
@@ -120,9 +147,8 @@ gesture engine of its own. A thumbnail strip: a second selector over the same in
 version is in use. Video: the render callback can return anything, but playback and its controls are not designed here.
 Deep links: a URL per slide needs router integration the library does not have for overlays. Swipe-to-dismiss: see part 2.
 
-**Dependencies.** Row 535 supplies the fly-in capability (the source handle and the media pose) and lands before this row
-and before the ports (owner 2026-11-28). Until 535 lands, a lane can build the Lightbox without the `fly_in` prop, but the
-photo wall proof needs it.
+**Dependencies.** Row 535 supplies the fly-in capability (the source handle and the media pose) and is built before this row
+and before the ports (owner 2026-11-28).
 
 **Photo wall.** Row 543 owns the photo wall change (`photo_wall/mod.rs` and `virtual-grid-photo-wall.spec.ts`): the
 Lightbox replaces the preview dialog and the cell registers its source. Row 535's lane ends at the capability.

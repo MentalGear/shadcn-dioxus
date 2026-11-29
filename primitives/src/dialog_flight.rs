@@ -15,6 +15,8 @@
 //!   the middle of the entry reverses the flight. No bridge bytes and no JavaScript.
 //! - A close re-reads the source's rectangle: a source that is gone (a zero-size rectangle) clears the
 //!   pose, so the exit is the plain fade-and-scale and nothing flies to a stale place.
+//! - While the media places its pose it holds the dialog's entering state, so `data-open` waits for
+//!   it for a bounded time (`place`); a placement that takes longer is dropped.
 //! - Without a registered source, a failed read, a pose that lands after `data-open`, reduced motion
 //!   (the stylesheet's rules sit under `prefers-reduced-motion: no-preference`) or the native arm
 //!   (no `<dialog>`, no page), no pose applies and the plain motion runs.
@@ -58,7 +60,10 @@ impl LightboxSource {
     /// source is gone (a virtual list unmounts the item the handle belongs to).
     #[cfg(not(feature = "native"))]
     fn element(&self) -> Option<Rc<MountedData>> {
-        self.mounted.try_peek().ok().and_then(|mounted| mounted.clone())
+        self.mounted
+            .try_peek()
+            .ok()
+            .and_then(|mounted| mounted.clone())
     }
 
     /// Marks the source's item as hidden behind the flying media. A source whose owner is gone has no
@@ -85,7 +90,12 @@ impl LightboxSource {
 /// The dialog's open state for the media inside it, provided by the modal arm of `DialogContent`.
 #[cfg(not(feature = "native"))]
 #[derive(Clone, Copy)]
-pub(crate) struct DialogEntryState(pub(crate) Memo<crate::state_attrs::OpenState>);
+pub(crate) struct DialogEntryState {
+    /// The open state the dialog's attributes show: the driver's, with `Open` read as `Entering` while a media holds it.
+    pub(crate) state: Memo<crate::state_attrs::OpenState>,
+    /// Set by a media that is placing its pose, so `data-open` waits for it.
+    pub(crate) hold: Signal<bool>,
+}
 
 /// The inverted pose of the media: where the source sits relative to the media's own rendered place,
 /// kept with the media's rectangle so a close can recompute it from a fresh source rectangle.
@@ -288,7 +298,7 @@ fn use_flight(
         // The effect follows the open state whether or not a source is held now: a source can arrive
         // while the dialog is open (a lightbox hands it to the slide shown), and the close needs
         // to know the dialog has been open.
-        let Some(DialogEntryState(entry)) = entry else {
+        let Some(DialogEntryState { state: entry, hold }) = entry else {
             return;
         };
         let state = entry();
@@ -302,7 +312,9 @@ fn use_flight(
             OpenState::Entering => {
                 if pose.peek().is_none() && !*settled.peek() {
                     spawn(async move {
+                        set_hold(hold, true);
                         place(entry, element, source, pose).await;
+                        set_hold(hold, false);
                     });
                 }
             }
@@ -327,12 +339,22 @@ fn use_flight(
 }
 
 /// How long the placement waits between two reads while the dialog is not rendered yet, and how
-/// often it tries: the dialog's `showModal()` runs in the effect after the render that saw `open`,
-/// and the entry state lasts two frames, so a later placement would land after `data-open`.
+/// often it tries: the dialog's `showModal()` runs in the effect after the render that saw `open`.
+/// The media holds the dialog's entering state while it places (`DialogEntryState::hold`), so the
+/// tries are bounded to about 120 ms, after which `data-open` lands without a pose and the plain
+/// motion runs.
 #[cfg(not(feature = "native"))]
 const PLACE_RETRY: std::time::Duration = std::time::Duration::from_millis(6);
 #[cfg(not(feature = "native"))]
-const PLACE_TRIES: usize = 4;
+const PLACE_TRIES: usize = 20;
+
+/// Holds or releases the dialog's entering state. The signal belongs to the dialog's panel, which may be gone.
+#[cfg(not(feature = "native"))]
+fn set_hold(mut hold: Signal<bool>, held: bool) {
+    if let Ok(mut state) = hold.try_write() {
+        *state = held;
+    }
+}
 
 /// Reads the two rectangles on the entering frame and writes the pose, unless the dialog has moved
 /// on (a pose after `data-open` would pop in instead of flying).
@@ -344,8 +366,7 @@ async fn place(
     mut pose: Signal<Option<Pose>>,
 ) {
     use crate::state_attrs::OpenState;
-    let (Some(media), Some(origin)) = (element.peek().clone(), source.element())
-    else {
+    let (Some(media), Some(origin)) = (element.peek().clone(), source.element()) else {
         return;
     };
     let mut media_rect = None;
@@ -379,8 +400,7 @@ async fn place_on_close(
     mut pose: Signal<Option<Pose>>,
 ) {
     use crate::state_attrs::OpenState;
-    let (Some(media), Some(origin)) = (element.peek().clone(), source.element())
-    else {
+    let (Some(media), Some(origin)) = (element.peek().clone(), source.element()) else {
         return;
     };
     let (Some(media_rect), Some(source_rect)) = (read_rect(&media).await, read_rect(&origin).await)

@@ -569,11 +569,23 @@ fn DialogContentModal(
     // dev-docs/reference/platform-rationale.md Caveat 1) and signal -> browser
     // (guarded against `InvalidStateError`), both from `lib.rs`.
     crate::use_dialog_close_sync(id, set_open);
-    let open_state = crate::use_dialog_open_driver(id, open);
+    let driver_state = crate::use_dialog_open_driver(id, open);
     // The media inside the panel (`DialogMedia`) reads the same three-valued state to place its
-    // lightbox pose on the entering frame.
-    let entry_state = use_memo(open_state);
-    use_context_provider(|| crate::dialog_flight::DialogEntryState(entry_state));
+    // lightbox pose on the entering frame, and holds the entering state while it does
+    // (`dialog_flight::DialogEntryState`): the dialog's `data-open` waits for the pose, for a bounded time.
+    let hold = use_signal(|| false);
+    let entry_state = use_memo(move || {
+        let state = driver_state();
+        if state == state_attrs::OpenState::Open && hold() {
+            state_attrs::OpenState::Entering
+        } else {
+            state
+        }
+    });
+    use_context_provider(|| crate::dialog_flight::DialogEntryState {
+        state: entry_state,
+        hold,
+    });
     // Escape is the dialog's own `cancel`, routed through state by `use_dialog_close_sync`; the
     // layer only keeps the dialog's place in the dismiss core's Escape order, so a layer opened
     // inside it (a Select, a Popover) takes the first Escape and the dialog the second.
@@ -607,7 +619,7 @@ fn DialogContentModal(
             // `<dialog>` open (and modal) while it animates out
             // (`crate::use_dialog_open_driver`), so `[open]` does not say "closing" and a
             // stylesheet keys the exit on `[data-closed]` and the first frame on `[data-entering]` instead.
-            ..state_attrs::open_state(open_state()),
+            ..state_attrs::open_state(entry_state()),
             "data-dx-overlay": overlay_off(ctx.overlay),
         }),
     ]);
