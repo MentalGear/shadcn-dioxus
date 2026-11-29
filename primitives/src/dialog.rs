@@ -231,6 +231,8 @@ pub fn DialogRoot(props: DialogRootProps) -> Element {
     // open. See `scroll_lock.rs`'s module docs and
     // `ensure_scrollbar_gutter_baseline`'s doc comment.
     use_effect(crate::scroll_lock::ensure_scrollbar_gutter_baseline);
+    // A dialog root is mounted by hydration at the latest, so its first effect marks it finished.
+    use_effect(crate::hydrated::mark_hydrated);
 
     let dialog_labelledby = use_unique_id();
     let dialog_describedby = use_unique_id();

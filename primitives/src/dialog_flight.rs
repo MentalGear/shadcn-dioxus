@@ -209,16 +209,31 @@ pub struct DialogMediaProps {
 #[component]
 pub fn DialogMedia(props: DialogMediaProps) -> Element {
     let mut element = use_signal(|| None::<Rc<MountedData>>);
-    let (pose_style, posed, settled) = use_flight(props.source, element);
+    let source = props.source;
+    let (pose_style, posed, settled) = use_flight(source, element);
     // The source's image comes back with the media: the dialog unmounts its content after the exit.
-    use_drop({
-        let source = props.source;
-        move || {
-            if let Some(mut source) = source {
-                source.flying.set(false);
-            }
+    // The source can change while the media lives (a lightbox hands the current slide's source to
+    // its media), so the drop clears the one the media last had.
+    let mut last_source = use_signal(|| props.source);
+    use_drop(move || {
+        if let Some(mut source) = *last_source.peek() {
+            source.flying.set(false);
         }
     });
+    use_effect(use_reactive!(|source| {
+        // A source the media handed on stops hiding its item; one it comes back to hides it again
+        // when the media already holds a pose for it.
+        let previous = *last_source.peek();
+        if previous != source {
+            if let Some(mut previous) = previous {
+                previous.flying.set(false);
+            }
+            last_source.set(source);
+        }
+        if let (Some(mut source), true) = (source, posed) {
+            source.flying.set(true);
+        }
+    }));
 
     let owned = attributes!(div {
         onmounted: move |event: MountedEvent| element.set(Some(event.data())),
@@ -272,6 +287,12 @@ fn use_flight(
                     spawn(async move {
                         refresh(source, pose).await;
                     });
+                } else if *settled.peek() {
+                    // The media holds a source it was not given on the entering frame (the slide a
+                    // lightbox paged to): the pose is made from the two rectangles now.
+                    spawn(async move {
+                        place_on_close(entry, element, source, pose).await;
+                    });
                 }
             }
         }
@@ -317,6 +338,31 @@ async fn place(
         return;
     };
     if *entry.peek() != OpenState::Entering {
+        return;
+    }
+    pose.set(Some(Pose::new(media_rect, source_rect)));
+    source.flying.set(true);
+}
+
+/// On close, for a media that has no pose: reads the two rectangles and writes the pose, unless the
+/// dialog has opened again or either element is gone (a zero-size rectangle): then the plain exit runs.
+#[cfg(not(feature = "native"))]
+async fn place_on_close(
+    entry: Memo<crate::state_attrs::OpenState>,
+    element: Signal<Option<Rc<MountedData>>>,
+    mut source: LightboxSource,
+    mut pose: Signal<Option<Pose>>,
+) {
+    use crate::state_attrs::OpenState;
+    let (Some(media), Some(origin)) = (element.peek().clone(), source.mounted.peek().clone())
+    else {
+        return;
+    };
+    let (Some(media_rect), Some(source_rect)) = (read_rect(&media).await, read_rect(&origin).await)
+    else {
+        return;
+    };
+    if *entry.peek() != OpenState::Closed {
         return;
     }
     pose.set(Some(Pose::new(media_rect, source_rect)));

@@ -1,0 +1,18 @@
+{
+  "name": "lightbox",
+  "description": "A modal that shows one item of a list at a time, with previous and next, arrow keys, swipe, a counter, a caption and an optional fly-in from the clicked item.",
+  "authors": ["Claude"],
+  "exclude": ["variants", "docs.md", "component.json"],
+  "cargoDependencies": [
+    {
+      "name": "dioxus-primitives",
+      "git": "https://github.com/MentalGear/shadcn-dioxus"
+    }
+  ],
+  "componentDependencies": [
+    { "name": "dialog", "git": "https://github.com/MentalGear/shadcn-dioxus" },
+    { "name": "carousel", "git": "https://github.com/MentalGear/shadcn-dioxus" },
+    { "name": "icons", "git": "https://github.com/MentalGear/shadcn-dioxus" }
+  ],
+  "globalAssets": ["../../../assets/dx-components-theme.css"]
+}

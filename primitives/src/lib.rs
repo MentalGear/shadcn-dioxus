@@ -78,6 +78,7 @@ pub use form_reset::{
 };
 pub mod hover_card;
 mod hover_intent;
+mod hydrated;
 mod hover_surface;
 mod hover_timers;
 pub mod input_otp;

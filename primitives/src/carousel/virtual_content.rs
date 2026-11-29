@@ -245,9 +245,12 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
     // SSR / first render always renders the full list -- see this
     // component's own "SSR / first render" doc. `mounted` flips exactly
     // once, client-side, in a post-mount effect.
-    let mut mounted = use_signal(|| false);
+    // A carousel created after hydration has no server markup to match, so it narrows on its
+    // first render (`crate::hydrated`); one rendered during hydration renders the full list.
+    let mut mounted = use_signal(crate::hydrated::is_hydrated);
     use_effect(move || {
         mounted.set(true);
+        crate::hydrated::mark_hydrated();
     });
 
     // Recomputed (not cached) inside every effect below that needs it, so
@@ -467,11 +470,18 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
     // appearance), which must not itself be seen to animate.
     let align_key = use_memo(move || (anchor(), virtualize_active_now()));
     let prev_align_key = use_previous(align_key.into());
+    // A carousel that renders windowed from its first frame (created after hydration) has no
+    // `false -> true` flip to react to, so its first active pass aligns too.
+    let mut aligned_once = use_signal(|| false);
     use_effect(move || {
         let (a, active) = align_key();
         let (pa, pactive) = prev_align_key();
-        if !active || (a == pa && active == pactive) {
+        let first = active && !*aligned_once.peek();
+        if !active || (!first && a == pa && active == pactive) {
             return;
+        }
+        if first {
+            aligned_once.set(true);
         }
         let scroller_id = content_id.peek().clone();
         if scroller_id.is_empty() {

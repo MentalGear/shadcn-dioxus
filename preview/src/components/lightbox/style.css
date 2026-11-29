@@ -1,0 +1,43 @@
+/* The Lightbox is a Dialog around a Carousel (backlog row 543). Its panel is the Dialog's `<dialog>`; the width and the
+ * unscaled entry are inline on the panel (`component.rs`), so this sheet styles only the parts the Lightbox renders. */
+
+/* One slide: a fixed-height stage the item sits centred in. The media wrapper hugs the item, so the fly-in's
+ * rectangle is the item's own. */
+.dx-lightbox-slide {
+  display: grid;
+  height: min(70vh, 40rem);
+  place-items: center;
+}
+
+.dx-lightbox-slide > .dx-dialog-media {
+  display: flex;
+  max-width: 100%;
+  max-height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The caption and the counter under the slide. */
+.dx-lightbox-footer {
+  display: flex;
+  min-height: var(--dx-space-6);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--dx-space-4);
+}
+
+.dx-lightbox-caption {
+  min-width: 0;
+  margin: 0;
+  color: var(--dx-popover-foreground);
+  font-size: var(--dx-text-sm);
+}
+
+.dx-lightbox-counter {
+  margin: 0;
+  margin-inline-start: auto;
+  color: var(--dx-muted-foreground);
+  font-size: var(--dx-text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
