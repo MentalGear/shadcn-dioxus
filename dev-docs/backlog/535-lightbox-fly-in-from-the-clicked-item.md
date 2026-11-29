@@ -4,7 +4,8 @@ title: "The dialog family gets a lightbox fly-in: the clicked item grows into th
 status: "BUILT 2026-11-28 for the modal Dialog, in the batch of 2026-11-27. The owner approved the row…"
 size: "M (inferred): four S to M parts"
 area: primitives
-updated: 2026-11-28
+js-grant: mounted=2
+updated: 2026-11-29
 ---
 
 # Row 535: a lightbox fly-in from the clicked item

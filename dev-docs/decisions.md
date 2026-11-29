@@ -207,4 +207,8 @@ the line here is the pointer, so when a row's text and this line disagree, the r
 - The per-frame recorder in `playwright/chart-entry-animation.spec.ts` carries a `rest-ok` marker (owner 2026-11-28: "Add
   the rest-ok marker"): it samples the chart's entry motion on every frame before page scripts run, which is the case the
   at-rest gate's marker exists for; the chart specs' other eleven box reads use the at-rest helpers.
+- Row 535's fly-in may add two `onmounted` handles (owner 2026-11-29: "Grant the raise"): it reads the clicked item's and
+  the dialog media's rectangles through their `MountedData`, one handle per element, which `check-hot-events` counts; row
+  535 carries `js-grant: mounted=2`, recorded on main ahead of the batch (owner: "Yes, grant PR first") because the
+  ratchet reads a grant only from a row open at the merge base.
 
