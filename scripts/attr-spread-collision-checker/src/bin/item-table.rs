@@ -274,6 +274,8 @@ enum Site {
     Dynamic(String),
     /// A macro outside the allow-list, or one whose arguments do not parse.
     Macro(String),
+    /// The destination of a `write!` or `writeln!`.
+    Write(Recv),
 }
 
 /// What the collector knows about the file being walked.
@@ -651,6 +653,9 @@ const SHARED_MUT: &[&str] = &[
     "RefCell",
     "Cell",
     "OnceCell",
+    "OnceLock",
+    "LazyLock",
+    "LazyCell",
     "thread_local",
     "AtomicBool",
     "Mutex",
@@ -799,7 +804,7 @@ fn shared_statics(t: &[String]) -> HashSet<String> {
         let ty = at(t, j + 2);
         let shared = SHARED_MUT.contains(&ty)
             || is_atomic(ty)
-            || ty == "OnceCell"
+            || matches!(ty, "OnceCell" | "OnceLock" | "LazyLock" | "LazyCell")
             || (ty == "std" && at(t, j + 3) == "::" && matches!(at(t, j + 4), "cell" | "sync"));
         if upper && at(t, j + 1) == ":" && shared {
             out.insert(name.to_string());
@@ -848,8 +853,6 @@ const PURE_MACROS: &[&str] = &[
     // the workspace's `attributes!` builds a `Vec<Attribute>` from `name: value` entries; a handler value is an
     // inert closure, a value expression is walked like a `json!` value
     "attributes",
-    // `asset!("/path")` names a bundled file at compile time
-    "asset",
 ];
 
 /// The arguments of an allow-listed macro as expressions; `None` when they do not parse as such.
@@ -1403,6 +1406,12 @@ impl<'ast> Visit<'ast> for SiteCollector {
         }
         match macro_exprs(&name, &m.tokens) {
             Some(es) => {
+                if matches!(name.as_str(), "write" | "writeln") {
+                    match es.first() {
+                        Some(dst) => self.out.push(Site::Write(self.recv_of(dst))),
+                        None => self.out.push(Site::Macro(format!("{name}:args"))),
+                    }
+                }
                 for e in &es {
                     self.visit_expr(e);
                 }
@@ -1759,6 +1768,32 @@ const EFFECTFUL_PATHS: &[(&str, &str, &str)] = &[(
     "render_element",
     "dioxus_ssr: builds and runs a VirtualDom",
 )];
+
+/// Macros whose value reads the process at run time: `asset!` yields an `Asset` whose `Display` resolves the path
+/// from `DIOXUS_CLI_ENABLED` and `DIOXUS_ASSET_ROOT`. A function that calls the macro is effectful.
+const EFFECTFUL_MACROS: &[(&str, &str)] = &[(
+    "asset",
+    "dioxus asset: the path resolves from the environment at run time",
+)];
+
+/// Receiver types whose methods read a reactive value (a read subscribes the running scope), whatever the std list
+/// says about the method's name. `clone` copies the handle and is judged apart.
+const REACTIVE_READ_HEADS: &[&str] = &[
+    "Signal",
+    "ReadSignal",
+    "ReadOnlySignal",
+    "WriteSignal",
+    "SyncSignal",
+    "CopyValue",
+    "Memo",
+    "GlobalSignal",
+    "GlobalMemo",
+    "Store",
+    "Resource",
+];
+
+/// Destination types a `write!` can fill without acting on anything outside the value.
+const WRITE_TARGETS: &[&str] = &["Formatter", "String", "Vec"];
 
 fn is_std_method(n: &str) -> bool {
     STD_METHODS.contains(&n) || EXTERNAL_METHODS.iter().any(|(m, _)| *m == n)
@@ -2277,6 +2312,7 @@ fn split_head(t: &[String]) -> Option<Head> {
     {
         return None;
     }
+    let start = i;
     let (mut segs, mut name) = (0, String::new());
     while let Some(tok) = t.get(i) {
         name = tok.clone();
@@ -2288,7 +2324,7 @@ fn split_head(t: &[String]) -> Option<Head> {
             break;
         }
     }
-    let assoc = segs > 1 && upper_first(&t[0]);
+    let assoc = segs > 1 && upper_first(&t[start]);
     let mut args = Vec::new();
     if t.get(i).map(String::as_str) == Some("::") {
         i += 1;
@@ -2821,7 +2857,7 @@ fn ret_ty(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Ty {
                 union_ret(corpus, &cands)
             }
         }
-        Site::Dynamic(_) | Site::Macro(_) => Ty::Unknown,
+        Site::Dynamic(_) | Site::Macro(_) | Site::Write(_) => Ty::Unknown,
     }
 }
 
@@ -2883,7 +2919,22 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
     let std_method = is_std_method;
     match site {
         Site::Dynamic(d) => Res::Unresolved(format!("dynamic:{d}")),
+        Site::Macro(m) if EFFECTFUL_MACROS.iter().any(|(n, _)| n == m) => {
+            Res::Effect(format!("macro:{m}"))
+        }
         Site::Macro(m) => Res::Unresolved(format!("macro:{m}")),
+        Site::Write(recv) => match recv_ty(corpus, ix, r, recv) {
+            Ty::Std(_) => Res::Ok,
+            Ty::Decl(ds) => match heads_all(corpus, r, &ds) {
+                Some(hs)
+                    if !hs.is_empty() && hs.iter().all(|h| WRITE_TARGETS.contains(&h.as_str())) =>
+                {
+                    Res::Ok
+                }
+                _ => Res::Unresolved("write-target".to_string()),
+            },
+            Ty::Unknown => Res::Unresolved("write-target".to_string()),
+        },
         Site::Bare(name) => {
             let free = named(name, &|c| !c.has_self && c.impl_target.is_empty());
             let same: Vec<usize> = free
@@ -2917,10 +2968,26 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
                     }
                 }
                 Ty::Decl(ds) => {
+                    // a call on a trait object runs whichever impl stands behind it: no name settles it
+                    // (cloning an `Rc` or `Arc` of one copies the pointer)
+                    let rc_clone = name == "clone"
+                        && ds.iter().all(|d| {
+                            split_head(d).is_some_and(|h| matches!(h.name.as_str(), "Rc" | "Arc"))
+                        });
+                    if !rc_clone && ds.iter().any(|d| d.iter().any(|t| t == "dyn")) {
+                        return Res::Unresolved(format!("dyn:{name}"));
+                    }
                     if let Some(types) = heads_all(corpus, r, &ds) {
                         let narrowed = methods_of(corpus, ix, r, name, &types);
                         if !narrowed.is_empty() {
                             return Res::Cands(narrowed, name.clone(), false);
+                        }
+                        if name != "clone"
+                            && types
+                                .iter()
+                                .any(|h| REACTIVE_READ_HEADS.contains(&h.as_str()))
+                        {
+                            return Res::Effect(format!("reactive-read:{name}"));
                         }
                         if std_method(name) {
                             return Res::Ok;
@@ -2950,7 +3017,15 @@ fn resolve(corpus: &Corpus, ix: &Index, r: &Rec, site: &Site) -> Res {
                     Res::Cands(all, name.clone(), true)
                 };
             }
-            if !own.is_empty() {
+            if !own.is_empty()
+                && !std_method(name)
+                && own
+                    .iter()
+                    .all(|&i| corpus.recs[i].file == r.file && corpus.recs[i].line == r.line)
+            {
+                // the only function of that name is the caller: the call is not resolved by reaching itself
+                Res::Unresolved(format!("self-only:{name}"))
+            } else if !own.is_empty() {
                 // the receiver's type is not known: a std method of that name is as possible as the crate's
                 Res::Cands(own, name.clone(), std_method(name))
             } else if std_method(name) {
@@ -3772,6 +3847,39 @@ fn unlisted(p: &syn::Path) -> bool { p.is_something_else() }
         assert_eq!(kind_of(&t, "attrs"), "pure");
         assert_eq!(kind_of(&t, "path_value"), "pure");
         assert_eq!(kind_of(&t, "unlisted"), "unknown");
+    }
+
+    #[test]
+    fn a_run_time_resolved_value_a_reactive_read_a_trait_object_and_a_write_target_are_not_pure() {
+        let t = table_of(&[(
+            "src/lib.rs",
+            "trait Flag { fn flag(self) -> bool; }
+struct Signal<T>(T);
+impl Flag for Signal<bool> { fn flag(self) -> bool { self.cloned() } }
+fn flag_of<F: Flag>(f: F) -> bool { f.flag() }
+fn bundled() -> String { asset!(\"/a.png\").to_string() }
+trait Document { fn set_title(&self, t: &str); }
+struct Head { inner: Rc<dyn Document> }
+impl Head { fn set_title(&self, t: &str) { self.inner.set_title(t) } }
+struct Plain { n: u8 }
+impl Plain { fn cloned(&self) -> u8 { self.n } fn pure_read(&self) -> u8 { self.cloned() } }
+fn shows(f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, \"x\") }
+fn fills(s: &mut String) { let _ = write!(s, \"x\"); }
+fn to_file(f: &mut File) { let _ = write!(f, \"x\"); }
+fn to_anything(w: &mut impl Write) { let _ = writeln!(w, \"x\"); }
+static CACHE: LazyLock<u8> = LazyLock::new(|| 1);
+fn reads_cache() -> u8 { *CACHE }
+",
+        )]);
+        assert_eq!(kind_of(&t, "flag"), "effectful");
+        assert_eq!(kind_of(&t, "bundled"), "effectful");
+        assert_eq!(kind_of(&t, "set_title"), "unknown");
+        assert_eq!(kind_of(&t, "pure_read"), "pure");
+        assert_eq!(kind_of(&t, "shows"), "pure");
+        assert_eq!(kind_of(&t, "fills"), "pure");
+        assert_eq!(kind_of(&t, "to_file"), "unknown");
+        assert_eq!(kind_of(&t, "to_anything"), "unknown");
+        assert_eq!(kind_of(&t, "reads_cache"), "effectful");
     }
 
     #[test]
