@@ -357,7 +357,9 @@ fn set_hold(mut hold: Signal<bool>, held: bool) {
 }
 
 /// Reads the two rectangles on the entering frame and writes the pose, unless the dialog has moved
-/// on (a pose after `data-open` would pop in instead of flying).
+/// on (a pose after `data-open` would pop in instead of flying). The handles arrive with the
+/// elements' `onmounted` events and the media has a rectangle once the dialog is shown, so each try
+/// that finds either missing waits and tries again; a source with no rectangle is gone and ends it.
 #[cfg(not(feature = "native"))]
 async fn place(
     entry: Memo<crate::state_attrs::OpenState>,
@@ -366,28 +368,25 @@ async fn place(
     mut pose: Signal<Option<Pose>>,
 ) {
     use crate::state_attrs::OpenState;
-    let (Some(media), Some(origin)) = (element.peek().clone(), source.element()) else {
-        return;
-    };
-    let mut media_rect = None;
     for _ in 0..PLACE_TRIES {
         if *entry.peek() != OpenState::Entering {
             return;
         }
-        media_rect = read_rect(&media).await;
-        if media_rect.is_some() {
-            break;
+        if let (Some(media), Some(origin)) = (element.peek().clone(), source.element()) {
+            if let Some(media_rect) = read_rect(&media).await {
+                let Some(source_rect) = read_rect(&origin).await else {
+                    return;
+                };
+                if *entry.peek() != OpenState::Entering {
+                    return;
+                }
+                pose.set(Some(Pose::new(media_rect, source_rect)));
+                source.set_flying(true);
+                return;
+            }
         }
         crate::sleep::sleep(PLACE_RETRY).await;
     }
-    let (Some(media_rect), Some(source_rect)) = (media_rect, read_rect(&origin).await) else {
-        return;
-    };
-    if *entry.peek() != OpenState::Entering {
-        return;
-    }
-    pose.set(Some(Pose::new(media_rect, source_rect)));
-    source.set_flying(true);
 }
 
 /// On close, for a media that has no pose: reads the two rectangles and writes the pose, unless the
