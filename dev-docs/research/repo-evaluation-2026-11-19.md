@@ -241,7 +241,7 @@ type panics, `use_previous`. Unverifiable: unwrap, expect and panic counts outsi
 | Row | Title | Existing rows named, not duplicated |
 |---|---|---|
 | [529](../backlog/529-cli-component-names-validated-no-delete-outside-root.md) | The CLI validates component names and never deletes outside the components root (first to do) | none |
-| [530](../backlog/530-add-installs-transactionally.md) | `add` installs transactionally | none |
+| [530](../backlog/done/530-add-installs-transactionally.md) | `add` installs transactionally | none |
 | [531](../backlog/531-installed-files-carry-no-internal-references.md) | Installed files carry no internal references | pinning: row 217 (done) and `stamp-release-rev.sh` |
 | [532](../backlog/532-output-budgets-css-hydration-demo-source.md) | Output budgets for CSS and hydration; optional demo-source step | wasm-size budget: row [371](../backlog/371-dependency-evaluation-keep-lift-drop.md); timing specs: row 494 |
 | [533](../backlog/533-tigerstyle-slice-kernel-and-function-length.md) | The TigerStyle slice: kernel assertions and the function-length count | none |

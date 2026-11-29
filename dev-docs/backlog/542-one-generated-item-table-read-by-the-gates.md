@@ -1,7 +1,7 @@
 ---
 id: 542
 title: "One generated item table of the workspace, read by the gates; handler decisions as pure outcome functions"
-status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. The first lane is built (2026-11-27, owner…"
+status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. The first lane is on main (PR #203, the batch…"
 size: "S-M for the table and the first gate; S…"
 area: tooling
 updated: 2026-11-27
@@ -28,7 +28,7 @@ Three steps, approved by the owner 2026-11-19 (steps 1 and 2: "yes for 1 and 2";
 
 ## Status / trigger
 
-BACKLOG, steps 1-3 approved by the owner 2026-11-19. **The first lane is built (2026-11-27, owner "Ok")**: step 1 and the
+BACKLOG, steps 1-3 approved by the owner 2026-11-19. **The first lane is on main (PR #203, the batch of 2026-11-27; owner "Ok")**: step 1 and the
 long-function count, below. Step 2 follows the table's proof; step 3 and the other gates are built after it; none of
 them is started. The table's UNKNOWN share is 4.38 % (target 2 %, kill line 10 %; "Missed target (c)" below).
 

@@ -1,10 +1,10 @@
 ---
 id: 528
 title: "HoverSurface: Tooltip and HoverCard as one root, trigger and content, configured by one struct"
-status: "BUILT 2026-11-27 on lane/overlays; awaits the batch merge. The owner's go: \"Ok\" to the batch of…"
+status: "LANDED in PR #203 (the batch of 2026-11-27) On main since PR #203 (the batch of 2026-11-27). The…"
 size: "M: one new module…"
 area: overlays
-updated: 2026-11-27
+updated: 2026-11-29
 ---
 
 # Row 528: HoverSurface, Tooltip and HoverCard as one surface
@@ -16,18 +16,18 @@ the open state, a trigger that opens it on hover or focus after a delay, and con
 places (row 519). Both already share the timers (`hover_timers.rs`, row 519) and the panel hook. Build one `HoverSurface`
 root, trigger and content with a config struct (delays, which inputs open it, whether the content is hoverable, the ARIA
 relation: `aria-describedby` for a tooltip, none for a hover card), and make `Tooltip` and `HoverCard` thin wrappers
-over it with their public APIs unchanged. The first of [row 519](./done/519-anchored-panel-recipe-one-hook.md)'s
+over it with their public APIs unchanged. The first of [row 519](./519-anchored-panel-recipe-one-hook.md)'s
 "Further candidates" (about 250 lines, about 5 h, low risk, inferred there). Row
-[523](./523-edge-and-floating-close-mid-entry-under-a-keyframe.md) touches the same recipes and goes in the same lane.
+[523](../523-edge-and-floating-close-mid-entry-under-a-keyframe.md) touches the same recipes and goes in the same lane.
 Row [517](./517-chart-tooltip-on-the-tooltip-layer.md) (the chart tooltip on the `Tooltip`'s content layer with a point
 anchor) follows it and builds on the content half.
 
 ## Status / trigger
 
-BUILT 2026-11-27 on `lane/overlays`; awaits the batch merge. The owner's go: "Ok" to the batch of 2026-11-27.
+LANDED in PR #203 (the batch of 2026-11-27) On main since PR #203 (the batch of 2026-11-27). The owner's go: "Ok" to the batch of 2026-11-27.
 APPROVED 2026-11-14 (owner: "I approve your recommendation for generalizing the components and tooltip as well").
 
-What exists: `primitives/src/hover_surface.rs` (private module, registered in `lib.rs`) holds `HoverSurface`,
+What exists on main: `primitives/src/hover_surface.rs` (a private module, registered in `lib.rs`; its anchor-point and content pieces are `pub(crate)` for the chart tooltip, row 517) holds `HoverSurface`,
 `HoverSurfaceTrigger` and `HoverSurfaceContent`, configured by a `HoverSurfaceConfig` (`TOOLTIP`, `HOVER_CARD`): the
 engine kind, the gap, when the trigger carries `aria-describedby` (always for a tooltip, while open for a hover card),
 the trigger's `role` and generated `id`, whether a press closes (and keyboard-only focus opens), whether any scroll
@@ -38,7 +38,7 @@ precedence. The Tooltip trigger allocates no unique id of its own (only the Hove
 content takes its id from the root's id, so the trigger's `aria-describedby` and the content's `id` agree on the
 server render too.
 
-Proof (2026-11-27): `cargo test -p dioxus-primitives --lib` 1169 passed, 0 failed, 1 ignored (the two precedence tests
+Proof (2026-11-27, on the lane before the merge): `cargo test -p dioxus-primitives --lib` 1169 passed, 0 failed, 1 ignored (the two precedence tests
 included); `scripts/check-public-api.sh` OK, snapshot unchanged (4149 items); clippy `-D warnings` clean on the default
 and the `native` arms; `scripts/registry-install-smoke.sh --only tooltip,hover_card` OK, 2/2 components (host target;
 the wasm32 target cannot resolve `core` in the smoke's scratch directory, a toolchain lookup outside this row); on a
