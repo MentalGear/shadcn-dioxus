@@ -5,7 +5,7 @@ the page as stale and check `git log` and the flag files named here.** What each
 backlog row files, not here: this page says only what is deployed, what runs, what is next and what waits for the owner.
 
 Last updated: **2026-11-29**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
-Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-11-29 (row 543's Lightbox version 1;
+Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-11-29 (PR #205, deployed by PR #206 from `f12278ae`; row 543's Lightbox version 1;
 release suite 4245 passed, 0 failed, 0 flaky, 19 skipped on the batch tree, the `@timing` cases deactivated per row 494). Check
 `git log origin/main -1` for the exact tip rather than trusting a SHA frozen here.
 
