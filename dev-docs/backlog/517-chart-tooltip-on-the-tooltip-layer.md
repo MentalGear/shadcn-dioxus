@@ -80,3 +80,5 @@ M (inferred).
   negative control (the same specs against a copy of the tree whose default is the in-box placement).
 - **Open.** The opt-out has no demo, so only a unit test covers it. The fallback follows the data point, not the pointer,
   on `Follow::Pointer*` charts.
+
+- **Server-render parity.** `chart_tooltip_parity` reads the open tooltip's class and indicator from its opening tag (the content layer writes attributes between them), and `polar_parity` reads tooltip presence from the always-rendered point anchor (a closed tooltip has no element).
