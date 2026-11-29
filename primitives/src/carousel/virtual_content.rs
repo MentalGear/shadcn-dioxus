@@ -377,7 +377,13 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
             // this effect's own doc, rule 2, for why this must be a no-op.
             return;
         }
-        let wrapped = shortest_signed_delta(old_sel, new_sel, n);
+        // A list that does not wrap steps by the plain difference: the shortest way round the end
+        // would aim before the first slide for a jump to the last one.
+        let wrapped = if (ctx.loop_enabled)() && n >= 2 {
+            shortest_signed_delta(old_sel, new_sel, n)
+        } else {
+            new_sel as isize - old_sel as isize
+        };
         if wrapped == 0 {
             return;
         }

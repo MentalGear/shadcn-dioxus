@@ -85,14 +85,25 @@ test.describe("lightbox paging", () => {
   test("Tab stays inside the dialog", async ({ page }) => {
     await openPage(page);
     await openGallery(page, 1, "keyboard");
-    for (let i = 0; i < 8; i++) {
+    // The native modal's trap parks focus on <body> for one stop after the last control before it wraps to the first
+    // (dialog.spec.ts); focus is never on the page behind.
+    const where = () =>
+      page.evaluate(() => (document.activeElement === document.body ? "body" : document.activeElement?.closest("dialog[open]") ? "dialog" : "page"));
+    const seen = new Set<string>();
+    for (let i = 0; i < 10; i++) {
       await page.keyboard.press("Tab");
-      expect(await page.evaluate(() => !!document.activeElement?.closest("dialog[open]")), `Tab ${i + 1} left the dialog`).toBe(true);
+      const at = await where();
+      expect(at, `Tab ${i + 1} left the dialog`).not.toBe("page");
+      seen.add(at);
     }
-    for (let i = 0; i < 4; i++) {
+    expect(seen.has("dialog")).toBe(true);
+    for (let i = 0; i < 6; i++) {
       await page.keyboard.press("Shift+Tab");
-      expect(await page.evaluate(() => !!document.activeElement?.closest("dialog[open]"))).toBe(true);
+      expect(await where(), `Shift+Tab ${i + 1} left the dialog`).not.toBe("page");
     }
+    // The cycle returns to the carousel, where the arrow keys page.
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
   });
 
   test("the corner button and a press on the backdrop close it", async ({ page }) => {
@@ -162,9 +173,9 @@ test.describe("ninety thousand items", () => {
   const mounted = (page: Page) => dialog(page).locator("[data-slot=carousel-viewport] [data-index]").count();
 
   for (const [name, button, text] of [
-    ["the first", 0, "1 / 90000"],
-    ["the middle", 1, "45001 / 90000"],
-    ["the last", 2, "90000 / 90000"],
+    ["the first", 0, "1/90000"],
+    ["the middle", 1, "45001/90000"],
+    ["the last", 2, "90000/90000"],
   ] as const) {
     test(`opens on ${name} item with about 21 slides mounted`, async ({ page }) => {
       await openPage(page);

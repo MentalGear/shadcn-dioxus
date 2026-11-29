@@ -270,10 +270,20 @@ fn use_flight(
     let mut settled = use_signal(|| false);
     let entry = use_hook(try_consume_context::<DialogEntryState>);
     use_effect(move || {
-        let (Some(DialogEntryState(entry)), Some(source)) = (entry, source) else {
+        // The effect follows the open state whether or not a source is held now: a source can arrive
+        // while the dialog is open (a lightbox hands it to the slide shown), and the close needs
+        // to know the dialog has been open.
+        let Some(DialogEntryState(entry)) = entry else {
             return;
         };
-        match entry() {
+        let state = entry();
+        let Some(source) = source else {
+            if state == OpenState::Open && !*settled.peek() {
+                settled.set(true);
+            }
+            return;
+        };
+        match state {
             OpenState::Entering => {
                 if pose.peek().is_none() && !*settled.peek() {
                     spawn(async move {
