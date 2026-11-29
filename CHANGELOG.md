@@ -7,6 +7,13 @@ below are collected under "Unreleased" and move under a version heading at the f
 
 ### Added
 
+- **A `Lightbox` component: a modal that pages through a list, with an optional fly-in.** `Lightbox::<T> { items,
+  render_item, caption, open, on_open_change, index, on_index_change, fly_in }` is a `Dialog` around a `Carousel` with
+  previous and next buttons, arrow keys, swipe and drag, a counter (`3 / 90 000`) and an optional caption; it closes with
+  the corner button, Escape or a press on the backdrop. The content is whatever `render_item` returns, so a slide need not
+  be an image, and a list of tens of thousands keeps about twenty-one slides in the page. `fly_in` maps an index to the
+  item's `use_lightbox_source()`: the slide grows out of the pressed item and shrinks into the item shown at the close.
+  Not in this version: zoom, a thumbnail strip, video, deep links, swipe-to-dismiss.
 - **The dialog offers a lightbox motion: the clicked item grows into the dialog's media and shrinks back.** Register the
   clicked element with `use_lightbox_source()` (spread `source.attributes()` on it) and wrap the dialog's image in
   `DialogMedia { source, .. }`; the themed `Dialog` ships the transition. A dialog with no source, a source that is gone
@@ -15,6 +22,16 @@ below are collected under "Unreleased" and move under a version heading at the f
 
 ### Changed
 
+- **A `CarouselVirtualContent` created after the page has hydrated renders its window on the first frame.** Until now every
+  one rendered its whole list first and narrowed afterwards; one that mounts later (a lightbox opened by a click, a route
+  navigated to on the client) has no server markup to match and now starts windowed around the selected slide. One rendered
+  during hydration still renders the full list, so the markup matches the server's.
+- **A `DialogMedia` closes into the source it has at the close.** A media handed its `source` after the dialog opened, or
+  handed a different one, places its pose when the dialog closes and flies into that source; the item it handed on shows
+  again. While a media places its pose on open, the dialog's `data-open` waits for it (bounded), so a heavy mount keeps
+  the flight, and a source whose component has unmounted gives the plain exit instead of a panic.
+- **A windowed `CarouselVirtualContent` that does not loop jumps to a far slide by the plain difference.** A jump from the
+  first slide to the last aimed before the first slide.
 - **The chart tooltip escapes the chart box.** `ChartTooltip` is now the Tooltip's content layer on the top layer, anchored
   to one invisible point element that slides between data points, so a small chart no longer squeezes it and a clipping
   or scrolling ancestor no longer cuts it; it flips at the viewport's edge instead of the chart's, closes on Escape

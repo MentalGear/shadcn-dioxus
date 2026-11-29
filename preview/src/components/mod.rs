@@ -89,7 +89,7 @@ pub fn category_of(name: &str) -> ComponentCategory {
         "navbar" | "sidebar" | "tabs" | "pagination" | "menubar" | "toolbar" | "context_menu"
         | "dropdown_menu" | "breadcrumb" | "navigation_menu" => ComponentCategory::Navigation,
         "dialog" | "alert_dialog" | "sheet" | "drawer" | "popover" | "tooltip" | "hover_card"
-        | "top_layer" | "command" => ComponentCategory::Overlays,
+        | "top_layer" | "command" | "lightbox" => ComponentCategory::Overlays,
         "toast" | "progress" | "skeleton" | "badge" | "alert" | "empty" | "spinner" => {
             ComponentCategory::Feedback
         }
@@ -223,6 +223,7 @@ pub const CATALOG: &[(&str, Origin)] = &[
     ("color_picker", Origin::Extra("A color picker from the upstream Dioxus components; shadcn/ui has no color picker.")),
     ("drag_and_drop_list", Origin::Extra("A list you can reorder by drag, touch or keyboard, from upstream Dioxus; shadcn/ui has none.")),
     ("form", Origin::Extra("A test fixture for native form submission; shadcn/ui replaced its Form with Field.")),
+    ("lightbox", Origin::Extra("A modal slider over a list of items with an optional fly-in from the clicked item; shadcn/ui has no lightbox.")),
     ("markdown", Origin::Extra("Renders model output as safe, streaming-friendly Markdown; shadcn/ui has no Markdown component.")),
     ("navbar", Origin::Extra("A menubar-style navigation bar from upstream Dioxus; shadcn/ui's Navigation Menu is a different component.")),
     ("checkpoint", Origin::Extra("shadcn/ui documents Checkpoint only as a Marker recipe; this is that recipe as a component.")),

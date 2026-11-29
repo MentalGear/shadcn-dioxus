@@ -112,47 +112,88 @@ const MAX_UNMOUNT_MS = 1500;
 /** Hard cap on the in-page sampling loop itself -- comfortably past `MAX_UNMOUNT_MS` so a genuine "too slow to unmount" failure is captured as data (`unmountedWithinCap: false`), not silently truncated at exactly the assertion threshold. */
 const DEFAULT_SAMPLE_CAP_MS = 3000;
 
+/** The page-global slot the armed sampler parks its result promise in (one capture per page at a time). */
+const CAPTURE_SLOT = "__dxFadeCapture";
+
 /**
- * Starts an in-page `requestAnimationFrame` sampling loop for `contentId`'s
- * computed `opacity`/`display` (and, once it carries a `popover` attribute,
- * `:popover-open`) every frame, until the element is removed from
- * `document.body` or `capMs` elapses.
+ * Arms an in-page capture of `contentId`'s close fade: the animation
+ * listeners are attached and a `requestAnimationFrame` loop samples computed
+ * `opacity`/`display` (and, once it carries a `popover` attribute,
+ * `:popover-open`) every frame until the element is removed from
+ * `document.body` or `capMs` elapses. The returned function awaits the
+ * result.
  *
- * Call this *before* triggering the close (mirrors
- * `accordion-animation.spec.ts`'s `sampleCloseInApp`: `page.evaluate` starts
- * the loop executing in-page immediately, before the returned promise is
- * ever awaited, so calling the close trigger right after -- without
- * awaiting this function first -- never misses the first frames). Await
- * the returned promise after triggering the close to get every sample.
+ * Arming is its own awaited round trip, so by the time this resolves the
+ * listeners are attached and the sampler is running. The caller fires the
+ * close trigger only after that. An un-awaited `page.evaluate` is not an
+ * ordering guarantee: Playwright resolves the execution context before it
+ * sends the call, the close trigger's input event does not wait for that, and
+ * under load the close then started its `animationstart` before the
+ * listener existed (the capture showed opacity falling from 1 yet no opacity
+ * animation recorded).
  */
-export function startFadeSampling(
+export async function armFadeCapture(
   page: Page,
   contentId: string,
   capMs: number = DEFAULT_SAMPLE_CAP_MS,
-): Promise<FadeCapture> {
-  return page.evaluate(
-    ({ id, capMs }) => {
-      return new Promise<FadeCapture>((resolve) => {
+): Promise<() => Promise<FadeCapture>> {
+  await page.evaluate(
+    ({ id, capMs, slot }) => {
+      const result = new Promise<FadeCapture>((resolve) => {
         const frames: FadeSample[] = [];
         const animations: FadeAnimationRecord[] = [];
         const t0 = performance.now();
 
-        // Listeners go on first, synchronously, before the close trigger can
-        // fire -- see this function's doc. `animationstart`/`transitionrun`
-        // are dispatched for every started animation even if no frame is
-        // ever sampled in between.
+        // `animationstart`/`transitionrun` are dispatched for every started
+        // animation even if no frame is ever sampled in between. The record
+        // is read when the event is delivered, which on a starved page can be
+        // after a short animation has already finished and left
+        // `getAnimations()`; the computed style and the stylesheet's
+        // `@keyframes` still say what ran, so those are the fallback.
         const target = document.getElementById(id);
+        const listAt = (value: string, i: number) => {
+          const list = value.split(",").map((v) => v.trim());
+          return list[i % list.length] ?? "";
+        };
+        const seconds = (v: string) => (v.endsWith("ms") ? parseFloat(v) : parseFloat(v) * 1000);
+        const keyframesAnimateOpacity = (name: string) => {
+          for (const sheet of Array.from(document.styleSheets)) {
+            let rules: CSSRuleList;
+            try {
+              rules = sheet.cssRules;
+            } catch {
+              continue;
+            }
+            for (const rule of Array.from(rules)) {
+              if (rule instanceof CSSKeyframesRule && rule.name === name) {
+                return Array.from(rule.cssRules).some((k) => (k as CSSKeyframeRule).style.getPropertyValue("opacity") !== "");
+              }
+            }
+          }
+          return false;
+        };
         const record = (name: string, isTransition: boolean) => {
           const el = document.getElementById(id);
           const anim = el
             ?.getAnimations()
             .find((a) => (isTransition ? (a as CSSTransition).transitionProperty === name : (a as CSSAnimation).animationName === name));
           const effect = anim?.effect as KeyframeEffect | null | undefined;
-          const duration = Number(effect?.getComputedTiming().duration ?? 0);
+          let durationMs = Number(effect?.getComputedTiming().duration ?? NaN);
+          let animatesOpacity = isTransition ? name === "opacity" : !!effect?.getKeyframes().some((k) => "opacity" in k);
+          if (!anim && el) {
+            const cs = getComputedStyle(el);
+            const names = (isTransition ? cs.transitionProperty : cs.animationName).split(",").map((v) => v.trim());
+            const i = names.indexOf(name);
+            const idx = i >= 0 ? i : isTransition ? names.indexOf("all") : -1;
+            if (idx >= 0) {
+              durationMs = seconds(listAt(isTransition ? cs.transitionDuration : cs.animationDuration, idx));
+            }
+            animatesOpacity = isTransition ? name === "opacity" : keyframesAnimateOpacity(name);
+          }
           animations.push({
             name,
-            durationMs: Number.isFinite(duration) ? duration : 0,
-            animatesOpacity: isTransition ? name === "opacity" : !!effect?.getKeyframes().some((k) => "opacity" in k),
+            durationMs: Number.isFinite(durationMs) ? durationMs : 0,
+            animatesOpacity,
           });
         };
         target?.addEventListener("animationstart", (e) => record((e as AnimationEvent).animationName, false));
@@ -179,9 +220,11 @@ export function startFadeSampling(
         }
         requestAnimationFrame(tick);
       });
+      (window as unknown as Record<string, Promise<FadeCapture>>)[slot] = result;
     },
-    { id: contentId, capMs },
+    { id: contentId, capMs, slot: CAPTURE_SLOT },
   );
+  return () => page.evaluate((slot) => (window as unknown as Record<string, Promise<FadeCapture>>)[slot], CAPTURE_SLOT);
 }
 
 /**
@@ -212,7 +255,7 @@ export function awaitOpenSettled(page: Page, contentId: string): Promise<void> {
 
 /**
  * The one entry point the consuming specs use: settle the open transition
- * (`awaitOpenSettled`), start the in-page sampler (`startFadeSampling`),
+ * (`awaitOpenSettled`), arm the in-page capture (`armFadeCapture`, awaited),
  * fire `closeTrigger`, and resolve to the `FadeCapture`. One call, so a spec cannot
  * forget the settle step or start sampling after the trigger.
  */
@@ -223,22 +266,22 @@ export async function sampleCloseFade(
   capMs: number = DEFAULT_SAMPLE_CAP_MS,
 ): Promise<FadeCapture> {
   await awaitOpenSettled(page, contentId);
-  const framesPromise = startFadeSampling(page, contentId, capMs);
+  const collect = await armFadeCapture(page, contentId, capMs);
   await closeTrigger();
-  return framesPromise;
+  return collect();
 }
 
 /** Pure analysis over an already-captured `FadeCapture` -- no page access, easy to unit-reason about and to reuse across the three consuming specs. */
 export function analyzeFadeSamples(capture: FadeCapture): FadeOutReport {
   const { samples, animations } = capture;
   if (samples.length === 0) {
-    throw new Error("no fade samples captured -- startFadeSampling must be called before the close trigger");
+    throw new Error("no fade samples captured -- armFadeCapture must be awaited before the close trigger");
   }
 
   const mountedSamples = samples.filter((s) => s.exists);
   if (mountedSamples.length === 0) {
     throw new Error(
-      "content was already unmounted on the very first sample -- sampling must start (startFadeSampling) " +
+      "content was already unmounted on the very first sample -- sampling must be armed (armFadeCapture) " +
         "before the close trigger fires, or the close happened synchronously with no animation at all",
     );
   }

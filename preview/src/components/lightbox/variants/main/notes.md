@@ -1,0 +1,1 @@
+A thumbnail gallery: pressing a thumbnail opens the lightbox on that photo, and the photo grows out of the thumbnail. Page with the buttons, the arrow keys or a swipe; close with the corner button, Escape or a press outside, and the photo shrinks into the thumbnail of the photo shown.

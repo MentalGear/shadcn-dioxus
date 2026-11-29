@@ -3,9 +3,9 @@
   "build": "debug",
   "workers": "2",
   "date": "2026-10-21",
-  "tests": 4225,
-  "files": 299,
-  "total_seconds": 13027,
+  "tests": 4245,
+  "files": 300,
+  "total_seconds": 13063,
   "budget_seconds": 17000,
   "max_file_seconds": 3000,
   "note": "seconds = sum of test durations (worker time) on the DEBUG SSG build, 2 workers, 4-core box shared with other lanes; main-thread.spec.ts and scroll-main-thread.spec.ts are release-only (skipped on debug) and carry their RELEASE seconds. release_total_seconds = the same run on a release build. Refresh: playwright/tools/run-suite.sh, then durations.mjs chunk-*.json --write",
@@ -789,9 +789,9 @@
    "retried": 0
   },
   "dialog-lightbox.spec.ts": {
-   "tests": 6,
-   "seconds": 13.3,
-   "passed": 6,
+   "tests": 7,
+   "seconds": 13.2,
+   "passed": 7,
    "failed": 0,
    "skipped": 0,
    "retried": 0
@@ -1168,6 +1168,14 @@
    "tests": 19,
    "seconds": 627,
    "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "retried": 0
+  },
+  "lightbox.spec.ts": {
+   "tests": 15,
+   "seconds": 23.5,
+   "passed": 15,
    "failed": 0,
    "skipped": 0,
    "retried": 0
@@ -2317,9 +2325,9 @@
    "retried": 0
   },
   "virtual-grid-photo-wall.spec.ts": {
-   "tests": 11,
-   "seconds": 23.5,
-   "passed": 11,
+   "tests": 15,
+   "seconds": 35.9,
+   "passed": 15,
    "failed": 0,
    "skipped": 0,
    "retried": 0

@@ -124,7 +124,7 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   from the measured growth at merge and reported after the fact with the numbers. Allow-table rows (a new qualified
   call in the preview, a hot event, a legacy script) stay the owner's.
 - Chart tooltips hide on scroll where their position cannot follow the page (owner 2026-11-14: "hide on scroll"), row
-  [517](./backlog/517-chart-tooltip-on-the-tooltip-layer.md).
+  [517](./backlog/done/517-chart-tooltip-on-the-tooltip-layer.md).
 - An entry animation does not depend on `@starting-style` or on animating from `display: none`, anywhere in the
   library (owner 2026-11-14: "good to fix the same pattern everywhere"), row
   [516](./backlog/done/516-overlay-entry-motion-without-starting-style.md). The engine that showed the missing
@@ -144,8 +144,8 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   kept or shown not to hold any more (owner 2026-11-14, on the overlays' fade-in from `display: none`: "make sure it
   wasnt made like this for a reason before changing those").
 - Approved 2026-11-14 (owner: "I approve your recommendation for generalizing the components and tooltip as well"):
-  row 519 (landed), the `HoverSurface` follow-on (row [528](./backlog/528-hoversurface-tooltip-and-hovercard-as-one-surface.md))
-  and row [517](./backlog/517-chart-tooltip-on-the-tooltip-layer.md) (the chart tooltip on the `Tooltip`'s layer).
+  row 519 (landed), the `HoverSurface` follow-on (row [528](./backlog/done/528-hoversurface-tooltip-and-hovercard-as-one-surface.md))
+  and row [517](./backlog/done/517-chart-tooltip-on-the-tooltip-layer.md) (the chart tooltip on the `Tooltip`'s layer).
 - The receipt rule is standing (owner 2026-11-19: "yes, make the receipt rule standing"): a delegated report's findings
   carry receipts in a ledger and `scripts/report-receipts.py` checks them before the main loop relays anything
   ([`agent-rules/delegation-and-models.md`](../agent-rules/delegation-and-models.md)).
@@ -212,3 +212,12 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   535 carries `js-grant: mounted=2`, recorded on main ahead of the batch (owner: "Yes, grant PR first") because the
   ratchet reads a grant only from a row open at the merge base.
 
+- The two remainders that wait for the ports stay there (owner 2026-11-29, asked whether to build them in the batch of
+  2026-11-29: "Keep both after the ports"): row [535](./backlog/535-lightbox-fly-in-from-the-clicked-item.md)'s fly-in for
+  AlertDialog, Sheet, Drawer and the modal Popover, and row [523](./backlog/523-edge-and-floating-close-mid-entry-under-a-keyframe.md)'s
+  non-modal floating and non-`<dialog>` edge panels, whose delayed open state goes with row
+  [456](./backlog/456-port-3-ov-overlay-core-escape-dismiss-open-focus.md)'s rewrite of `use_animated_open`.
+- Row [543](./backlog/543-lightbox-component-slider-in-a-modal.md)'s Lightbox may raise the CSS budget of row 532 (owner
+  2026-11-29: "Grant, from merged build"): its stylesheet adds 557 B to the shared component bundle every page loads, and
+  its own page is new, so `scripts/check-output-budgets.css.budgets.tsv` is written from the release build of the merged
+  batch of 2026-11-29 once its suite is green.

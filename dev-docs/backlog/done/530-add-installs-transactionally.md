@@ -1,10 +1,10 @@
 ---
 id: 530
 title: "`add` installs transactionally: stage, move into place, edit Cargo.toml and mod.rs last, save the lock on every exit"
-status: "BUILT in lane cli (batch of 2026-11-27), on top of row 529. add stages every component into…"
+status: "LANDED in PR #203 (the batch of 2026-11-27) On main since PR #203 (the batch of 2026-11-27), on top…"
 size: "M: the install pipeline in add.rs, a…"
 area: tooling
-updated: 2026-11-19
+updated: 2026-11-29
 ---
 
 # Row 530: `add` installs transactionally
@@ -24,7 +24,7 @@ the old).
 
 ## Status / trigger
 
-BUILT in lane `cli` (batch of 2026-11-27), on top of row 529. `add` stages every component into
+LANDED in PR #203 (the batch of 2026-11-27) On main since PR #203 (the batch of 2026-11-27), on top of row 529. `add` stages every component into
 `<components root>/.shadcn-dioxus-staging` and reads and decides every global asset (`plan_global_assets`) before the
 project changes; the staging area sits under the components root so each rename stays on one filesystem (a rename across
 filesystems, which `std::env::temp_dir` may be, is a copy and not atomic). Then each staged component moves into place
@@ -39,6 +39,8 @@ tree (Cargo.toml, `mod.rs`, components, assets, lock) is byte-identical, in an e
 test whose copy fails leaves the old directory with its edits; a `--force` success replaces the directory, leaves no
 staging area and records the new files in the lock.
 
+The install smoke passed on the merged tree (2026-11-29): `scripts/registry-install-smoke.sh --cli <the built shadcn-dioxus>` installed 83/83 components and `cargo check` of the app was green; `cargo test` in `cli/` is 65 unit and 4 binary tests, all green. The residue under "Detail" is a property of the design (what a crash between two renames or a failing `cargo add` leaves), not work the row still owns.
+
 ## Size
 
 M: the install pipeline in `add.rs`, a failure-injection test, the install smoke.
@@ -52,4 +54,4 @@ M: the install pipeline in `add.rs`, a failure-injection test, the install smoke
   test whose copy fails and leaves the old directory intact; `scripts/registry-install-smoke.sh` passes for all 83.
 - **Residue:** `cargo add` runs after `mod.rs` is declared, so a `cargo add` failure leaves the components installed and
   declared (the error says so). A crash between two renames can still leave one component half-moved; the lock records only what was moved.
-- Source: [`research/repo-evaluation-2026-11-19.md`](../research/repo-evaluation-2026-11-19.md), section 4.
+- Source: [`research/repo-evaluation-2026-11-19.md`](../../research/repo-evaluation-2026-11-19.md), section 4.

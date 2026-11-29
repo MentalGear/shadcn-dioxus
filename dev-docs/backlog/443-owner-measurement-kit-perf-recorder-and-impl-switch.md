@@ -15,7 +15,7 @@ The three feel-critical ports of row 434 (the message scroller W8, the carousel 
 
 ## Status / trigger
 
-BACKLOG. Filed 2026-10-26 from the row 434 step 3 adversarial board. The bridge-delay hook is already on `lane/js-bridge-3-0` (`__dxBridgeDelayFrames`, with `"never"`); the spin hook (`?dx-bridge-spin`) moved into item 0.5 in round 7 and needs the same transport seam; the `?dx-impl` switch plumbing and the freeze of every legacy path are lane 3.FZ's (phase 0 of the row 434 plan), needed before the first of 3.CA, 3.MS and 3.WB (under the default scope 2 of row 434, only when a measured port is scheduled). Everything is behind a debug flag (`?dx-perf=1` or `localStorage['dx-perf']`, as `dx-carousel-debug` already does) and ships to no user.
+BACKLOG. Filed 2026-10-26 from the row 434 step 3 adversarial board. The bridge-delay hook is already on main (`primitives/src/ts/bridge.ts`) (`__dxBridgeDelayFrames`, with `"never"`); the spin hook (`?dx-bridge-spin`) moved into item 0.5 in round 7 and needs the same transport seam; the `?dx-impl` switch plumbing and the freeze of every legacy path are lane 3.FZ's (phase 0 of the row 434 plan), needed before the first of 3.CA, 3.MS and 3.WB (under the default scope 2 of row 434, only when a measured port is scheduled). Everything is behind a debug flag (`?dx-perf=1` or `localStorage['dx-perf']`, as `dx-carousel-debug` already does) and ships to no user.
 
 ## Size
 

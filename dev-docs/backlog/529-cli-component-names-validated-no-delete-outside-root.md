@@ -1,7 +1,7 @@
 ---
 id: 529
 title: "The CLI validates component names and never deletes outside the components root"
-status: "BUILT in lane cli (batch of 2026-11-27). cli/src/name.rs holds ComponentName ([a-z0-9_]+) and the…"
+status: "On main since PR #203 (the batch of 2026-11-27). cli/src/name.rs holds ComponentName ([a-z0-9_]+)…"
 size: "S: one type, its three entry points and…"
 area: tooling
 updated: 2026-11-19
@@ -20,7 +20,7 @@ resolved target must be a strict child of the components root.
 
 ## Status / trigger
 
-BUILT in lane `cli` (batch of 2026-11-27). `cli/src/name.rs` holds `ComponentName` (`[a-z0-9_]+`) and the guards
+On main since PR #203 (the batch of 2026-11-27). `cli/src/name.rs` holds `ComponentName` (`[a-z0-9_]+`) and the guards
 `remove_dir_within` / `remove_file_within`. Names are parsed at `Registry::find` (argv of `add`, `remove`, `update`, and
 dependency lookups), at `Registry::read` (every installable component's manifest `name`; the registry root's own name, for
 example `shadcn-dioxus`, is not a component name and is not checked), in `remove` for the whole list before the first
@@ -28,9 +28,9 @@ deletion, and in `Lock::load` (component keys). Every `remove_dir_all` and `remo
 (`add.rs` overwrite and `remove`, `update.rs` `--force` and file deletes) goes through the guard: a strict descendant of
 the components root by spelling and by the real location of its parent. Proof: unit tests in `name.rs`, the binary
 tests `cli/tests/hostile_names.rs` (`..`, `../../victim`, an absolute path, a hostile registry name with `--force`, a
-lock key; each an error, nothing deleted) and the recorded reproduction commands run against a scratch project. Open:
-`components_dir`, `--module-path` and `--global-assets-path` are the user's own roots and are not validated (the owner
-decides); the install smoke runs after row 530.
+lock key; each an error, nothing deleted) and the recorded reproduction commands run against a scratch project. The install smoke passed on the merged tree (2026-11-29, `scripts/registry-install-smoke.sh --cli`, 83/83 components; see row 530), and `cargo test` in `cli/` is 65 unit and 4 binary tests, green.
+
+**Open, the one remainder (the owner's call):** `components_dir`, `--module-path` and `--global-assets-path` are the user's own roots and are not validated. The row stays open until the owner decides whether they belong here; if they do, the same guard applies to those three, if not, the row closes with that decision recorded.
 
 ## Size
 
