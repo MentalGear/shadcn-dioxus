@@ -4,6 +4,7 @@ use crate::components::carousel::{
 use crate::components::dialog::{Dialog, DialogTitle, Flight, FlightTarget};
 use crate::components::icons::{ChevronLeft, ChevronRight};
 use dioxus::prelude::*;
+use dioxus_primitives::carousel::use_carousel_positioned;
 use dioxus_primitives::dioxus_attributes::attributes;
 use dioxus_primitives::modality::FocusTarget;
 use dioxus_primitives::{merge_attributes, use_controlled};
@@ -170,7 +171,8 @@ fn LightboxSlide<T: Clone + PartialEq + 'static>(
     item: T,
 ) -> Element {
     let ctx: LightboxContext<T> = use_context();
-    let positioned = use_carousel_positioned_placeholder();
+    // The fly-in lands once the carousel stands at the slide shown, so the open never paints another slide.
+    let positioned = use_carousel_positioned();
     let content = ctx.render_item.call((index, item));
     rsx! {
         div { class: "dx-lightbox-slide",
@@ -181,13 +183,6 @@ fn LightboxSlide<T: Clone + PartialEq + 'static>(
             }
         }
     }
-}
-
-/// Whether the carousel stands at the slide shown, the fly-in's `ready`; called inside the carousel. PLACEHOLDER:
-/// always `true`, so the flight lands as soon as the slide is mounted. Row 545's
-/// `dioxus_primitives::carousel::use_carousel_positioned` replaces it.
-fn use_carousel_positioned_placeholder() -> ReadSignal<bool> {
-    use_hook(|| ReadSignal::new(Signal::new(true)))
 }
 
 /// The counter, `"3 / 90 000"`, inside a [`Lightbox`] of item type `T`.

@@ -214,10 +214,10 @@ test.describe("lightbox demo", () => {
     await setup(page, "reduce");
     await thumb(page, 2).click();
     await expect(counter(page)).toHaveText("3 / 8");
+    await expect.poll(async () => (await frames(page)).at(-1)?.dlg, { timeout: 10_000 }).toBe(true);
     await page.keyboard.press("Escape");
     await closed(page);
     const all = await frames(page);
-    expect(all.some((f) => f.dlg), "the dialog was painted").toBe(true);
     expect(all.filter((f) => f.g || f.vt || f.named), "a flight ran").toEqual([]);
   });
 
@@ -228,10 +228,10 @@ test.describe("lightbox demo", () => {
     await setup(page);
     await thumb(page, 2).click();
     await expect(counter(page)).toHaveText("3 / 8");
+    await expect.poll(async () => (await frames(page)).at(-1)?.dlg, { timeout: 10_000 }).toBe(true);
     await page.keyboard.press("Escape");
     await closed(page);
     const all = await frames(page);
-    expect(all.some((f) => f.dlg), "the dialog was painted").toBe(true);
     expect(all.filter((f) => f.g || f.vt || f.named), "a flight ran").toEqual([]);
   });
 });
