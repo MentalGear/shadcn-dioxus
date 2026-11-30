@@ -616,11 +616,12 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
         }),
     ]);
 
-    // Until the first positioning has run, the slide the scroller will be aligned to is the scroller's
-    // initial scroll target, so a browser that supports `scroll-initial-target` lays the scroller out
-    // at that slide: the first painted frame is already in place, with no scroll in between.
-    let positioned_now = (ctx.positioned)();
-    let anchor_now = anchor();
+    // The slide the first alignment targets is the scroller's initial scroll target, so a browser that
+    // supports `scroll-initial-target` lays the scroller out at that slide: the first painted frame is
+    // already in place, with no scroll in between. The declaration stays on that slide for good: a
+    // slide's `style` string never changes after it mounts (a changed string is patched property by
+    // property, and the browser drops the shorthand `flex` with it), and the property acts only on a
+    // scroller's first layout.
     let slides = win.into_iter().map(move |item| {
         let data_index = item.data_index;
         let position = item.position;
@@ -633,7 +634,7 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
         let slide_id = format!("{scroller_id_now}-p{position}");
         let value = items_now[data_index].clone();
         let content = render_item.call((data_index, value));
-        let initial_target = if !positioned_now && position == anchor_now {
+        let initial_target = if position == start {
             "scroll-initial-target:nearest;"
         } else {
             ""
