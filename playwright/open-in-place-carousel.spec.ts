@@ -59,8 +59,10 @@ async function record(page: Page) {
 /** The slide the lightbox has settled on, once its entry is over. */
 async function settledIndex(page: Page): Promise<number> {
   await expect(dialog(page)).toBeVisible();
-  // the entry is over once no animation or transition runs on the page
-  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length), { timeout: 10_000 }).toBe(0);
+  // the entry is over once no animation or transition runs in the dialog
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector("dialog[open]")!.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length), { timeout: 10_000 })
+    .toBe(0);
   const k = await dialog(page).locator("[data-selected]").first().getAttribute("data-index");
   return Number(k);
 }
