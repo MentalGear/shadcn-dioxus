@@ -169,38 +169,40 @@ dialog.dx-dialog[data-closed] {
   overscroll-behavior: contain;
 }
 
-/* Lightbox fly-in (`DialogMedia`, `primitives/src/dialog_flight.rs`). The media reads the clicked item's rect
- * and its own on the dialog's first frame (`data-entering`) and writes the inverted pose as
- * `--dx-lightbox-dx/-dy/-scale` plus `data-dx-lightbox-pose`. While the dialog is not `[data-open]` (the
- * entering frame and the exit) the media sits at that pose; `[data-open]` is identity, so the entry and the exit
- * are one transition of `translate` and `scale`, and a close in the middle of the entry reverses it. The pose is
- * written in the entering frame without a transition (`:not([data-dx-lightbox-settled])`), so the transition runs
- * from the pose, not to it. The offsets are in the dialog's entering scale (`--dx-dialog-enter-scale`, the panel's
- * `scale` at rest), because the media is measured inside the scaled panel. Without a pose (no source, a failed
- * read, a source that is gone at close) none of this matches and the panel's fade-and-scale is the whole
- * motion; under reduced motion none of it exists. The source item carries `data-dx-lightbox-flying` from the pose on
- * and is hidden while the dialog is open, so the page shows one image. */
-@media (prefers-reduced-motion: no-preference) {
-  dialog.dx-dialog .dx-dialog-media {
-    transition:
-      translate var(--dx-overlay-duration) var(--dx-overlay-ease),
-      scale var(--dx-overlay-duration) var(--dx-overlay-ease);
-  }
+/* The fly-in (`primitives/src/flight.rs`, row 546): a View Transition flies the clicked item into the dialog's
+ * `FlightTarget` and back. While a flight moves the dialog (`data-dx-flight`) the panel shows and hides with no transition
+ * of its own: the transition's cross-fade of the page is its fade, and a close after the entry hides it inside the flight
+ * that returns to the item. While the entry plays back (`data-dx-flight="reverse"`) the dialog stays painted in the
+ * flight's live layer and is hidden in the frame the transition ends, before it closes. */
+dialog.dx-dialog[data-dx-flight] {
+  transition: none;
+}
 
-  dialog.dx-dialog:not([data-open]) .dx-dialog-media[data-dx-lightbox-pose] {
-    scale: var(--dx-lightbox-scale);
-    translate:
-      calc(var(--dx-lightbox-dx) / var(--dx-dialog-enter-scale, 1))
-      calc(var(--dx-lightbox-dy) / var(--dx-dialog-enter-scale, 1));
-  }
+dialog.dx-dialog[data-dx-flight][open]:not([data-closed]) {
+  opacity: 1;
+  scale: 1;
+}
 
-  dialog.dx-dialog[data-entering] .dx-dialog-media:not([data-dx-lightbox-settled]) {
-    transition: none;
-  }
+:root:not(:active-view-transition) dialog.dx-dialog[data-dx-flight="reverse"] {
+  visibility: hidden;
+}
 
-  /* Hidden only while the dialog that holds the media is open (`[open]` is gone at the dialog's own `close()`), so
-   * the item is back in the frame the media disappears, not when the dialog's content unmounts a moment later. */
-  body:has(:where(dialog.dx-dialog[open] .dx-dialog-media[data-dx-lightbox-pose])) [data-dx-lightbox-source][data-dx-lightbox-flying]:not(:where([popover], dialog) *) {
-    visibility: hidden;
-  }
+/* The flight's look (class `dx-dialog-flight`): the group morphs from the item's box into the target's, the image pair is
+ * clipped and rounded, and both images cover the pair, so a square cover-cropped tile turns into a contained photo of
+ * another aspect. An app restyles a flight with its own `::view-transition-*(dx-flight)` rules. */
+::view-transition-group(*.dx-dialog-flight) {
+  animation-duration: calc(var(--dx-overlay-duration) * 1.5);
+  animation-timing-function: var(--dx-overlay-ease);
+}
+
+::view-transition-image-pair(*.dx-dialog-flight) {
+  overflow: clip;
+  border-radius: var(--dx-radius-md);
+}
+
+::view-transition-old(*.dx-dialog-flight),
+::view-transition-new(*.dx-dialog-flight) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

@@ -1,7 +1,7 @@
 ---
 id: 535
 title: "The dialog family gets a lightbox fly-in: the clicked item grows into the modal's media and shrinks back, proven on the photo wall"
-status: "BUILT 2026-11-28 for the modal Dialog, in the batch of 2026-11-27. The owner approved the row…"
+status: "SUPERSEDED for the Lightbox, the photo wall and the dialog demo by row 546 (2026-11-30, lane…"
 size: "M (inferred): four S to M parts"
 area: primitives
 js-grant: mounted=2
@@ -18,6 +18,13 @@ the media inside the open dialog, and on close the media shrinks back to the ite
 effect belong in the library at all?": "yes"). The one construction is below.
 
 ## Status / trigger
+
+SUPERSEDED for the Lightbox, the photo wall and the dialog demo by [row 546](./546-fly-in-through-view-transitions.md)
+(2026-11-30, lane `flight-view-transitions`): the fly-in runs on same-document View Transitions, and this row's FLIP
+(`primitives/src/dialog_flight.rs`, `use_lightbox_source`, `LightboxSource`, `DialogMedia`, the `data-dx-lightbox-*`
+CSS) is deleted. Its two `onmounted` handles (the grant `mounted=2`) are freed. What stays open here is the fly-in for
+the rest of the dialog family after the ports (owner 2026-11-29: "Keep both after the ports"), on row 546's
+construction. The text below is the FLIP's record.
 
 BUILT 2026-11-28 for the modal Dialog, in the batch of 2026-11-27. The owner approved the row 2026-11-19 ("yes"), ordered the
 Lightbox before the Rust ports 2026-11-28 ("also put the lightbox before starting new rust porting work") and scoped it to

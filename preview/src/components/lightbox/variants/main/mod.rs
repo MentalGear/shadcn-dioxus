@@ -1,10 +1,8 @@
 use super::super::component::*;
-use crate::components::dialog::use_lightbox_source;
+use crate::components::dialog::{use_flight, Flight};
 use dioxus::prelude::*;
-use dioxus_primitives::dialog::LightboxSource;
 use dioxus_primitives::dioxus_attributes::attributes;
 use dioxus_primitives::merge_attributes;
-use std::collections::HashMap;
 
 /// One photo: a generated SVG at two sizes, so the thumbnail and the large image are different files in a real app.
 #[derive(Clone, PartialEq)]
@@ -30,21 +28,9 @@ fn photo_src(photo: &Photo, width: u32) -> String {
     )
 }
 
-/// A thumbnail button: it registers its image as the fly-in source of its index.
+/// A thumbnail button: its image is the fly-in source of its index.
 #[component]
-fn Thumb(
-    index: usize,
-    photo: Photo,
-    sources: Signal<HashMap<usize, LightboxSource>>,
-    on_open: Callback<usize>,
-) -> Element {
-    let source = use_lightbox_source();
-    use_effect(move || {
-        sources.write().insert(index, source);
-    });
-    use_drop(move || {
-        sources.write().remove(&index);
-    });
+fn Thumb(index: usize, photo: Photo, flight: Flight, on_open: Callback<usize>) -> Element {
     let image = merge_attributes(vec![
         attributes!(img {
             src: photo_src(&photo, 160),
@@ -53,7 +39,7 @@ fn Thumb(
             height: "120",
             style: "display: block; border-radius: var(--dx-radius-md);",
         }),
-        source.attributes(),
+        flight.source(index),
     ]);
     rsx! {
         button {
@@ -67,15 +53,14 @@ fn Thumb(
     }
 }
 
-/// A gallery: the lightbox opens on the pressed thumbnail, the photo grows out of it and shrinks into the
-/// thumbnail of the photo shown when it closes.
+/// A gallery: the lightbox opens on the pressed thumbnail, the thumbnail flies into the photo and the photo shown
+/// flies back into its own thumbnail when it closes.
 #[component]
 pub fn Demo() -> Element {
     let items = use_signal(photos);
     let mut open = use_signal(|| false);
     let mut index = use_signal(|| 0usize);
-    let sources = use_signal(HashMap::<usize, LightboxSource>::new);
-    let fly_in = use_callback(move |i: usize| sources.read().get(&i).copied());
+    let flight = use_flight();
 
     rsx! {
         div { style: "display: flex; flex-wrap: wrap; gap: var(--dx-space-3);",
@@ -84,7 +69,7 @@ pub fn Demo() -> Element {
                     key: "{i}",
                     index: i,
                     photo,
-                    sources,
+                    flight,
                     on_open: move |i| {
                         index.set(i);
                         open.set(true);
@@ -106,7 +91,7 @@ pub fn Demo() -> Element {
             on_open_change: move |value| open.set(value),
             index: index(),
             on_index_change: move |i| index.set(i),
-            fly_in,
+            flight,
             label: "Photos",
         }
     }

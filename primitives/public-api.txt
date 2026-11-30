@@ -165,6 +165,7 @@ bridge::Command  enum Command  #[derive(Clone, Debug, PartialEq, Serialize)]
 bridge::Command  use session::Command
 bridge::Command::Behaviour  variant Behaviour { target: Target, behaviour: Behaviour, declared: super::behaviours::Declared, epoch: Epoch }
 bridge::Command::Executor  variant Executor { target: String }
+bridge::Command::Flight  variant Flight(FlightStep)
 bridge::Command::Listen  variant Listen { target: Target, event: EventKind, options: ListenOptions, fields: Vec<EventField>, initial: bool }
 bridge::Command::Media  variant Media { query: String }
 bridge::Command::Observe  variant Observe { target: Target, kind: ObserverKind, options: ObserveOptions }
@@ -200,6 +201,19 @@ bridge::Epoch.key  field String
 bridge::Epoch.n  field u64
 bridge::EventField  use events::EventField
 bridge::EventKind  use events::EventKind
+bridge::FlightMessage  struct FlightMessage  #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+bridge::FlightMessage  use session::FlightMessage
+bridge::FlightMessage.flight  field FlightReport
+bridge::FlightReport  enum FlightReport  #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+bridge::FlightReport  use session::FlightReport
+bridge::FlightReport::Captured  variant Captured
+bridge::FlightReport::Finished  variant Finished
+bridge::FlightReport::Plain  variant Plain
+bridge::FlightStep  enum FlightStep  #[derive(Clone, Debug, PartialEq, Serialize)]
+bridge::FlightStep  use session::FlightStep
+bridge::FlightStep::Land  variant Land { to: Target }
+bridge::FlightStep::Reverse  variant Reverse
+bridge::FlightStep::Start  variant Start { from: Target, to: Option<Target>, bound_ms: u32 }
 bridge::Flush  enum Flush  #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 bridge::Flush  use session::Flush
 bridge::Flush::Frame  variant Frame
@@ -381,6 +395,7 @@ bridge::Slot::wire  const fn wire(self) -> &'static str
 bridge::Subscription  impl Drop for Subscription
 bridge::Subscription  struct Subscription  [private fields]  #[must_use = "dropping a `Subscription` ends it at once"]
 bridge::Subscription  use session::Subscription
+bridge::Subscription::send  fn send(&self, commands: &[Command])
 bridge::Target  enum Target  #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 bridge::Target  impl ElementExt for Target
 bridge::Target  impl From<&String> for Target
@@ -2204,19 +2219,13 @@ dialog::DialogDescriptionProps  struct DialogDescriptionProps  #[derive(Props, C
 dialog::DialogDescriptionProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 dialog::DialogDescriptionProps.children  field Element
 dialog::DialogDescriptionProps.id  field ReadSignal<Option<String>>
-dialog::DialogMedia  fn DialogMedia(props: DialogMediaProps) -> Element  #[component]
-dialog::DialogMedia  use crate::dialog_flight::DialogMedia
-dialog::DialogMediaProps  struct DialogMediaProps  #[derive(Props, Clone, PartialEq)]
-dialog::DialogMediaProps  use crate::dialog_flight::DialogMediaProps
-dialog::DialogMediaProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
-dialog::DialogMediaProps.children  field Element
-dialog::DialogMediaProps.source  field Option<LightboxSource>  #[props(default)]
 dialog::DialogRoot  fn DialogRoot(props: DialogRootProps) -> Element  #[component]
 dialog::DialogRootProps  struct DialogRootProps  #[derive(Props, Clone, PartialEq)]
 dialog::DialogRootProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 dialog::DialogRootProps.children  field Element
 dialog::DialogRootProps.default_open  field bool  #[props(default)]
 dialog::DialogRootProps.disable_pointer_dismissal  field ReadSignal<bool>  #[props(default = ReadSignal::new(Signal::new(false)))]
+dialog::DialogRootProps.flight  field ReadSignal<Option<FlightAt>>  #[props(default = ReadSignal::new(Signal::new(None)))]
 dialog::DialogRootProps.id  field ReadSignal<Option<String>>
 dialog::DialogRootProps.is_modal  field ReadSignal<bool>  #[props(default = ReadSignal::new(Signal::new(true)))]
 dialog::DialogRootProps.on_open_change  field Callback<bool>  #[props(default)]
@@ -2227,11 +2236,25 @@ dialog::DialogTitleProps  struct DialogTitleProps  #[derive(Props, Clone, Partia
 dialog::DialogTitleProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
 dialog::DialogTitleProps.children  field Element
 dialog::DialogTitleProps.id  field ReadSignal<Option<String>>
-dialog::LightboxSource  struct LightboxSource  [private fields]  #[doc = " `data-dx-lightbox-flying`, which a stylesheet turns into `visibility: hidden` so one image is"]  #[derive(Clone, Copy, PartialEq)]
-dialog::LightboxSource  use crate::dialog_flight::LightboxSource
-dialog::LightboxSource::attributes  fn attributes(&self) -> Vec<Attribute>
-dialog::use_lightbox_source  fn use_lightbox_source() -> LightboxSource
-dialog::use_lightbox_source  use crate::dialog_flight::use_lightbox_source
+dialog::Flight  impl std::fmt::Debug for Flight
+dialog::Flight  struct Flight  [private fields]  #[derive(Clone, Copy, PartialEq)]
+dialog::Flight  use crate::flight::Flight
+dialog::Flight::at  fn at(&self, item: usize) -> FlightAt
+dialog::Flight::source  fn source(&self, item: usize) -> Vec<Attribute>
+dialog::FlightAt  struct FlightAt  [private fields]  #[derive(Clone, Copy, PartialEq, Debug)]
+dialog::FlightAt  use crate::flight::FlightAt
+dialog::FlightAt::item  fn item(&self) -> usize
+dialog::FlightTarget  fn FlightTarget(props: FlightTargetProps) -> Element  #[component]
+dialog::FlightTarget  use crate::flight::FlightTarget
+dialog::FlightTargetProps  struct FlightTargetProps  #[derive(Props, Clone, PartialEq)]
+dialog::FlightTargetProps  use crate::flight::FlightTargetProps
+dialog::FlightTargetProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
+dialog::FlightTargetProps.children  field Element
+dialog::FlightTargetProps.flight  field Flight
+dialog::FlightTargetProps.item  field usize
+dialog::FlightTargetProps.ready  field ReadSignal<bool>  #[props(default = ReadSignal::new(Signal::new(true)))]
+dialog::use_flight  fn use_flight() -> Flight
+dialog::use_flight  use crate::flight::use_flight
 dioxus_attributes  use dioxus_attributes
 direction  mod
 direction::Direction  enum Direction  #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -2432,6 +2455,22 @@ dropdown_menu::DropdownMenuTriggerProps.attributes  field Vec<Attribute>  #[prop
 dropdown_menu::DropdownMenuTriggerProps.children  field Element
 dropdown_menu::DropdownMenuTriggerProps.id  field ReadSignal<Option<String>>
 dropdown_menu::DropdownMenuTriggerProps.r#as  field Option<Callback<AsChild, Element>>  #[props(default)]
+flight  mod
+flight::BOUND  const BOUND: std::time::Duration = std::time::Duration::from_millis(300)
+flight::Flight  impl std::fmt::Debug for Flight
+flight::Flight  struct Flight  [private fields]  #[derive(Clone, Copy, PartialEq)]
+flight::Flight::at  fn at(&self, item: usize) -> FlightAt
+flight::Flight::source  fn source(&self, item: usize) -> Vec<Attribute>
+flight::FlightAt  struct FlightAt  [private fields]  #[derive(Clone, Copy, PartialEq, Debug)]
+flight::FlightAt::item  fn item(&self) -> usize
+flight::FlightTarget  fn FlightTarget(props: FlightTargetProps) -> Element  #[component]
+flight::FlightTargetProps  struct FlightTargetProps  #[derive(Props, Clone, PartialEq)]
+flight::FlightTargetProps.attributes  field Vec<Attribute>  #[props(extends = GlobalAttributes)]
+flight::FlightTargetProps.children  field Element
+flight::FlightTargetProps.flight  field Flight
+flight::FlightTargetProps.item  field usize
+flight::FlightTargetProps.ready  field ReadSignal<bool>  #[props(default = ReadSignal::new(Signal::new(true)))]
+flight::use_flight  fn use_flight() -> Flight
 hover_card  mod
 hover_card::DEFAULT_HOVER_CARD_CLOSE_DELAY  const DEFAULT_HOVER_CARD_CLOSE_DELAY: u64 = 300
 hover_card::DEFAULT_HOVER_CARD_DELAY  const DEFAULT_HOVER_CARD_DELAY: u64 = 600

@@ -1,10 +1,10 @@
 use crate::components::carousel::{
     Carousel, CarouselNext, CarouselPrevious, CarouselVirtualContent,
 };
-use crate::components::dialog::{Dialog, DialogMedia, DialogTitle};
+use crate::components::dialog::{Dialog, DialogTitle, Flight, FlightTarget};
 use crate::components::icons::{ChevronLeft, ChevronRight};
 use dioxus::prelude::*;
-use dioxus_primitives::dialog::LightboxSource;
+use dioxus_primitives::carousel::use_carousel_positioned;
 use dioxus_primitives::dioxus_attributes::attributes;
 use dioxus_primitives::modality::FocusTarget;
 use dioxus_primitives::{merge_attributes, use_controlled};
@@ -17,7 +17,7 @@ pub struct LightboxContext<T: Clone + PartialEq + 'static> {
     items: ReadSignal<Vec<T>>,
     render_item: Callback<(usize, T), Element>,
     caption: Option<Callback<(usize, T), Option<String>>>,
-    fly_in: Option<Callback<usize, Option<LightboxSource>>>,
+    flight: Option<Flight>,
     current: Memo<usize>,
 }
 
@@ -80,13 +80,12 @@ pub struct LightboxProps<T: Clone + PartialEq + 'static> {
     #[props(default)]
     pub on_index_change: Callback<usize>,
 
-    /// The fly-in: the registered source of the item at an index
-    /// ([`use_lightbox_source`](crate::components::dialog::use_lightbox_source), its `attributes()`
-    /// spread on the item's thumbnail). The slide grows out of the source of the item opened and
-    /// shrinks into the source of the item shown at the close. `None` for an item with no source
-    /// on screen: the plain exit runs.
+    /// The fly-in: a [`use_flight`](crate::components::dialog::use_flight) handle whose `source(index)` is
+    /// spread on each item's thumbnail. The thumbnail of the item opened flies into its slide once the
+    /// carousel is in place, and the slide shown flies back into its own thumbnail at the close. An item
+    /// with no thumbnail on screen opens and closes with the plain fade.
     #[props(default)]
-    pub fly_in: Option<Callback<usize, Option<LightboxSource>>>,
+    pub flight: Option<Flight>,
 
     /// The accessible name of the lightbox. Defaults to `"Gallery"`.
     #[props(into, default = "Gallery".to_string())]
@@ -109,7 +108,7 @@ pub fn Lightbox<T: Clone + PartialEq + 'static>(props: LightboxProps<T>) -> Elem
         items: props.items,
         render_item: props.render_item,
         caption: props.caption,
-        fly_in: props.fly_in,
+        flight: props.flight,
         current,
     });
     // The carousel root takes the keys, so a keyboard open lands where the arrows page.
@@ -117,13 +116,12 @@ pub fn Lightbox<T: Clone + PartialEq + 'static>(props: LightboxProps<T>) -> Elem
         FocusTarget::selector("[data-dx-lightbox-carousel] .dx-carousel-content")
     });
 
-    // The panel is wide (the slide is the content) and fades without a scale: the media flies in the
-    // panel's own coordinates, so a panel at rest scale of 1 keeps the pose exact for any slide.
+    // The panel is wide: the slide is the content.
     let base = attributes!(div {
         class: "dx-lightbox",
         "data-slot": "lightbox",
         "data-dx-root": "",
-        style: "max-width: min(64rem, calc(100% - 2rem)); --dx-dialog-enter-scale: 1;",
+        style: "max-width: min(64rem, calc(100% - 2rem));",
     });
     let merged = merge_attributes(vec![base, props.attributes]);
     let label = props.label.clone();
@@ -134,6 +132,7 @@ pub fn Lightbox<T: Clone + PartialEq + 'static>(props: LightboxProps<T>) -> Elem
             open: props.open,
             default_open: props.default_open,
             on_open_change: props.on_open_change,
+            flight: props.flight.map(|flight| flight.at(current())),
             initial_focus: Some(initial_focus),
             attributes: merged,
             DialogTitle { "data-dx-visually-hidden": "", "{label}" }
@@ -159,7 +158,11 @@ pub fn Lightbox<T: Clone + PartialEq + 'static>(props: LightboxProps<T>) -> Elem
     }
 }
 
-/// One slide: the item inside the dialog media, which carries the fly-in when it is the slide shown.
+/// The wrapper of a slide's item: it hugs the item, so the fly-in lands on the item's own box.
+const SLIDE_ITEM_STYLE: &str =
+    "display: flex; max-width: 100%; max-height: 100%; align-items: center; justify-content: center;";
+
+/// One slide: the item, inside the flight's target of its index when the lightbox has a fly-in.
 #[component]
 fn LightboxSlide<T: Clone + PartialEq + 'static>(
     /// The slide's index in the list.
@@ -168,17 +171,15 @@ fn LightboxSlide<T: Clone + PartialEq + 'static>(
     item: T,
 ) -> Element {
     let ctx: LightboxContext<T> = use_context();
-    let source = if ctx.current() == index {
-        ctx.fly_in.and_then(|fly_in| fly_in.call(index))
-    } else {
-        None
-    };
+    // The fly-in lands once the carousel stands at the slide shown, so the open never paints another slide.
+    let positioned = use_carousel_positioned();
+    let content = ctx.render_item.call((index, item));
     rsx! {
         div { class: "dx-lightbox-slide",
-            DialogMedia {
-                source,
-                style: "display: flex; max-width: 100%; max-height: 100%; align-items: center; justify-content: center;",
-                {ctx.render_item.call((index, item))}
+            if let Some(flight) = ctx.flight {
+                FlightTarget { flight, item: index, ready: positioned, style: SLIDE_ITEM_STYLE, {content} }
+            } else {
+                div { style: SLIDE_ITEM_STYLE, {content} }
             }
         }
     }

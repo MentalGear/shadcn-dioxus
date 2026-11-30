@@ -3,20 +3,17 @@ import type { Locator, Page } from "@playwright/test";
 import { BASE_URL } from "./base-url";
 import { gotoHydrated } from "./hydration";
 import { demoFrame } from "./demo-frame";
-import { installFrameRecorder, readFrames } from "./frame-recorder";
 
 /**
  * The Lightbox component (backlog row 543, version 1): a Dialog around a Carousel with a counter, an optional caption and
- * the optional fly-in of the dialog's media (row 535).
+ * the optional fly-in (row 546, whose per-frame cases are `flight.spec.ts`).
  *
  * Three demos: `main` (a gallery of eight thumbnails, fly-in on), `cards` (items that are not images, no fly-in) and `many`
- * (90,000 numbered items). The flight cases read the frames the page paints (`installFrameRecorder`) and run on a release
- * build; the paging, key, focus and gesture cases do not depend on timing.
+ * (90,000 numbered items). The paging, key, focus and gesture cases do not depend on timing.
  */
 
 const GOTO = { timeout: 20 * 60 * 1000 };
 const URL = `${BASE_URL}/component/lightbox/`;
-const FRAMES = "__lightboxPageFrames";
 
 const dialog = (page: Page) => page.locator("dialog[open]");
 const counter = (page: Page) => dialog(page).locator("[data-slot=lightbox-counter]");
@@ -33,8 +30,14 @@ async function openPage(page: Page, reducedMotion: "no-preference" | "reduce" = 
   await demoFrame(page).scrollIntoViewIfNeeded();
 }
 
+/** Waits until no view transition runs: the page takes no pointer input while the fly-in flies (row 546). */
+async function landed(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.matches(":active-view-transition"))).toBe(false);
+}
+
 async function openGallery(page: Page, at = 0, how: "pointer" | "keyboard" = "pointer") {
   const t = thumb(page, at);
+  await landed(page);
   await t.scrollIntoViewIfNeeded();
   if (how === "pointer") await t.click();
   else {
@@ -43,6 +46,7 @@ async function openGallery(page: Page, at = 0, how: "pointer" | "keyboard" = "po
   }
   await expect(dialog(page)).toBeVisible();
   await expect(counter(page)).toHaveText(new RegExp(`^${at + 1} / 8$`));
+  await landed(page);
 }
 
 test.describe("lightbox paging", () => {
@@ -163,7 +167,7 @@ test.describe("items that are not images", () => {
     await expect(dialog(page).locator("[data-selected] [data-slot=card]")).toBeVisible();
     await next(page).click();
     await expect(caption(page)).toHaveText("3: Paging");
-    await expect(dialog(page).locator("[data-dx-lightbox-media][data-dx-lightbox-pose]")).toHaveCount(0);
+    await expect(dialog(page).locator("[data-dx-flight-target]")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
   });
@@ -205,137 +209,5 @@ test.describe("ninety thousand items", () => {
     await page.keyboard.press("ArrowLeft");
     await expect.poll(() => plain(counter(page))).toBe("45001/90000");
     expect(await mounted(page)).toBeLessThanOrEqual(21);
-  });
-});
-
-type Box = { cx: number; cy: number; w: number };
-type Frame = { dlg: boolean; m: Box | null; pose: boolean; ta: number; srcs: (Box & { vis: boolean; flying: boolean })[]; trs: string; sc: string; tp: string };
-
-async function record(page: Page) {
-  await installFrameRecorder(page, FRAMES, () => {
-    if (document.readyState === "loading") return null;
-    const box = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, w: r.width };
-    };
-    const dlg = document.querySelector<HTMLElement>("dialog[open]");
-    const media = dlg?.querySelector<HTMLElement>("[data-selected] [data-dx-lightbox-media]") ?? null;
-    const cs = media ? getComputedStyle(media) : null;
-    const srcs = [...document.querySelectorAll<HTMLElement>("[data-dx-lightbox-source]")].map((el) => ({
-      ...box(el),
-      vis: getComputedStyle(el).visibility !== "hidden",
-      flying: el.hasAttribute("data-dx-lightbox-flying"),
-    }));
-    return {
-      dlg: !!dlg,
-      m: media ? box(media) : null,
-      pose: !!media?.hasAttribute("data-dx-lightbox-pose"),
-      ta: media
-        ? document.getAnimations().filter((a) => {
-            const t = a as CSSTransition;
-            return (a.effect as KeyframeEffect | null)?.target === media && /^(translate|scale)$/.test(t.transitionProperty ?? "") && a.playState === "running";
-          }).length
-        : 0,
-      srcs,
-      trs: cs?.translate ?? "",
-      sc: cs?.scale ?? "",
-      tp: cs?.transitionProperty ?? "",
-    } as Frame;
-  });
-}
-
-const frames = (page: Page) => readFrames<Frame>(page, FRAMES);
-const dist = (a: Box, b: Box) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
-
-/** The thumbnail image `i`'s rect, read before anything opens. */
-const thumbRect = (page: Page, i: number): Promise<Box> =>
-  page.evaluate((n) => {
-    const r = document.querySelector(`[data-lightbox-thumb="${n}"] img`)!.getBoundingClientRect();
-    return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, w: r.width };
-  }, i);
-
-async function settled(page: Page) {
-  await expect
-    .poll(async () => {
-      const f = (await frames(page)).at(-1);
-      return !!f && f.dlg && f.pose && /^(none|0px 0px)$/.test(f.trs) && f.sc === "none" && f.ta === 0;
-    }, { timeout: 10_000 })
-    .toBe(true);
-}
-
-test.describe("fly-in", () => {
-  test("closing after paging flies into the item shown, not the item opened", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await record(page);
-    await gotoHydrated(page, URL, GOTO);
-    await demoFrame(page).scrollIntoViewIfNeeded();
-    const opened = await thumbRect(page, 1);
-    const shown = await thumbRect(page, 3);
-    await openGallery(page, 1);
-    await settled(page);
-    await next(page).click();
-    await next(page).click();
-    await expect(counter(page)).toHaveText("4 / 8");
-    await expect.poll(async () => {
-      const f = (await frames(page)).at(-1)!;
-      return f.m && /^(none|0px 0px)$/.test(f.trs);
-    }).toBeTruthy();
-    // Let the track settle on the slide before the close reads its rectangle.
-    await page.waitForTimeout(600);
-    const rest = (await frames(page)).at(-1)!.m!;
-    const from = (await frames(page)).length;
-    await page.keyboard.press("Escape");
-    await expect.poll(async () => (await frames(page)).at(-1)?.dlg, { timeout: 10_000 }).toBe(false);
-    const closing = (await frames(page)).slice(from).filter((f) => f.dlg && f.m);
-    expect(closing.length, "no frame of the exit was recorded").toBeGreaterThan(0);
-    expect(closing.some((f) => f.ta > 0), "no transition of translate or scale ran on the media while closing").toBe(true);
-    const last = closing.at(-1)!.m!;
-    expect(dist(shown, last), `the last closing frame is ${dist(shown, last)}px from the item shown`).toBeLessThan(dist(shown, rest) * 0.12 + 3);
-    expect(dist(shown, last), "the flight ended at the item opened").toBeLessThan(dist(opened, last));
-    // One image: the item opened shows again as the media leaves it, and the item shown is hidden while the media is up.
-    const posed = closing.filter((f) => f.pose);
-    expect(posed.length).toBeGreaterThan(0);
-    for (const f of posed) {
-      expect(f.srcs[1]?.vis, "the item opened stayed hidden after paging away").toBe(true);
-    }
-    const after = (await frames(page)).at(-1)!;
-    expect(after.srcs.every((s) => s.vis && !s.flying), "an item stayed hidden after the close").toBe(true);
-  });
-
-  test("opening grows the shown slide out of the pressed item", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await record(page);
-    await gotoHydrated(page, URL, GOTO);
-    await demoFrame(page).scrollIntoViewIfNeeded();
-    const item = await thumbRect(page, 2);
-    await openGallery(page, 2);
-    await settled(page);
-    const all = (await frames(page)).filter((f) => f.dlg && f.m && f.pose);
-    const rest = all.at(-1)!.m!;
-    const travel = dist(item, rest);
-    expect(travel).toBeGreaterThan(40);
-    expect(dist(item, all[0].m!), "the first frame is at the item").toBeLessThan(travel * 0.3);
-    expect(all.some((f) => f.ta > 0), "no transition ran").toBe(true);
-    expect(all.filter((f) => f.srcs[2]?.vis), "the item and the media were both visible").toEqual([]);
-  });
-
-  test("reduced motion: the media has no translate, scale or transition of them", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await record(page);
-    await gotoHydrated(page, URL, GOTO);
-    await demoFrame(page).scrollIntoViewIfNeeded();
-    await openGallery(page, 1);
-    await next(page).click();
-    await expect(counter(page)).toHaveText("3 / 8");
-    await page.waitForTimeout(400);
-    await page.keyboard.press("Escape");
-    await expect.poll(async () => (await frames(page)).at(-1)?.dlg, { timeout: 10_000 }).toBe(false);
-    const withMedia = (await frames(page)).filter((f) => f.dlg && f.m);
-    expect(withMedia.length).toBeGreaterThan(0);
-    for (const f of withMedia) {
-      expect(f.trs, "translate").toMatch(/^(none|0px 0px)$/);
-      expect(f.sc, "scale").toBe("none");
-      expect(f.tp, "transition-property").not.toMatch(/translate|scale/);
-    }
   });
 });
