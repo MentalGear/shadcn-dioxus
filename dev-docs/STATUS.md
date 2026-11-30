@@ -4,7 +4,7 @@
 the page as stale and check `git log` and the flag files named here.** What each batch contained is in `git log` and the
 backlog row files, not here: this page says only what is deployed, what runs, what is next and what waits for the owner.
 
-Last updated: **2026-11-29**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
+Last updated: **2026-11-30**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
 Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-11-29 (PR #205, deployed by PR #206 from `f12278ae`; row 543's Lightbox version 1;
 release suite 4245 passed, 0 failed, 0 flaky, 19 skipped on the batch tree, the `@timing` cases deactivated per row 494). Check
 `git log origin/main -1` for the exact tip rather than trusting a SHA frozen here.
@@ -34,7 +34,8 @@ version 1 (the `Lightbox` component, with the fly-in on the photo wall), row 535
 table's typing pass (its unknown share fell from 7.93 % to 4.38 %, against a 2 % target that needs type inference), the
 popover fade-out and preview Style-tab specs made stable, and rows 517, 528 and 530 closed. Row 535's fly-in for the
 rest of the dialog family and row 523's remainder wait until after the ports (owner 2026-11-29: "Keep both after the
-ports"). Next in the order: row 544 (only with the owner's approval), then the ports. The same session evaluated a functional core and a graph as the single source of truth
+ports"). Next in the order: row 545 (the Lightbox opens in place at any item with its fly-in; the owner's bug
+report of 2026-11-30), then row 544 (only with the owner's approval), then the ports. The same session evaluated a functional core and a graph as the single source of truth
 ([`research/functional-core-and-graph-ssot-2026-11-19.md`](./research/functional-core-and-graph-ssot-2026-11-19.md)); its
 steps 1 and 2 are row 542 (approved), and its step 3 (the code graph explorer reads the item table) is approved too, to be
 built after the table passes its proof (owner 2026-11-19: "ok"). On 2026-11-20 the owner held the batch ("Not yet") for an evaluation of the Vine
