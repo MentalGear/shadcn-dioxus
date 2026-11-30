@@ -27,8 +27,9 @@ serde_json = "1.0.149"
 palette = { version = "0.7.6", optional = true, default-features = false, features = ["std"] }
 
 # `src/sleep.rs`, the one timer: tokio on native, gloo-timers on wasm (what `dioxus-sdk-time::sleep` was).
+# `rt` gives `Handle::try_current`: with no runtime there is no clock, and the sleep never completes.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-tokio = { version = "1.52.3", features = ["time"] }
+tokio = { version = "1.52.3", features = ["rt", "time"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 gloo-timers = { version = "0.3.0", features = ["futures"] }
