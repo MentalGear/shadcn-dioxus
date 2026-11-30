@@ -18,6 +18,10 @@ pub(super) struct CarouselContext {
     /// current."
     pub(super) selected: Memo<usize>,
     pub(super) set_selected: Callback<usize>,
+    /// The slide index asked for (`value`, else `default_value`), before the clamp to the registered
+    /// count, which is `0` until the first slides register. [`CarouselVirtualContent`] knows its
+    /// own count from its props, so it starts its window at this index instead of at slide 0.
+    pub(super) requested: Memo<usize>,
     /// Number of currently-registered [`CarouselItem`]s. Empty
     /// (`count == 0`) until the first render's effects have run --
     /// deliberately: see [`CarouselItem`]'s doc, "SSR stability."
@@ -99,6 +103,10 @@ pub(super) struct CarouselContext {
     /// slide that just lost "current" status (and is about to -- or just
     /// did -- become `inert`) held focus at the moment of the transition.
     pub(super) focused_item: Signal<Option<usize>>,
+    /// `true` once the scroller rests at the selected slide after its first positioning: the
+    /// first instant `CAROUSEL_SCROLL_TO_JS` write of the plain path (`Carousel`) or of the
+    /// windowed path (`CarouselVirtualContent`) has run. Read through [`use_carousel_positioned`].
+    pub(super) positioned: Signal<bool>,
 }
 
 impl CarouselContext {
