@@ -408,7 +408,7 @@ pub(crate) fn use_dialog_flight(
     open: Memo<bool>,
     at: ReadSignal<Option<FlightAt>>,
 ) -> DialogFlight {
-    use crate::bridge::{FlightMessage, FlightReport, Subscription};
+    use crate::bridge::Subscription;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -456,25 +456,9 @@ pub(crate) fn use_dialog_flight(
         if steps.is_empty() {
             return;
         }
-        let mut held = session.borrow_mut();
-        if held.is_none() {
-            let report = move |message: FlightMessage| {
-                let report = match message.flight {
-                    FlightReport::Plain => Report::Plain,
-                    FlightReport::Captured => Report::Captured,
-                    FlightReport::Finished => Report::Finished,
-                };
-                decide(Some(report), *open.peek(), *at.peek());
-            };
-            *held = Some(crate::bridge::Session::new().open(report));
-        }
-        let commands: Vec<_> = steps
-            .into_iter()
-            .map(|(flight, out)| crate::bridge::Command::Flight(step(flight, out)))
-            .collect();
-        if let Some(subscription) = held.as_ref() {
-            subscription.send(&commands);
-        }
+        send(&session, steps, move |report| {
+            decide(Some(report), *open.peek(), *at.peek())
+        });
     });
 
     let with_flight = use_memo(move || at().is_some() || gate().phase != Phase::Idle);
@@ -482,6 +466,31 @@ pub(crate) fn use_dialog_flight(
         shown: use_memo(move || if with_flight() { gate().shown } else { open() }),
         mark: use_memo(move || gate().mark.attr()),
     }
+}
+
+/// Sends `steps` on the dialog's flight session, opening it (with `on_report` as its reports' handler) the first time.
+#[cfg(not(feature = "native"))]
+fn send(
+    session: &std::rc::Rc<std::cell::RefCell<Option<crate::bridge::Subscription>>>,
+    steps: Vec<(Flight, Out)>,
+    mut on_report: impl FnMut(Report) + 'static,
+) {
+    use crate::bridge::{FlightMessage, FlightReport};
+    let mut held = session.borrow_mut();
+    let subscription = held.get_or_insert_with(|| {
+        crate::bridge::Session::new().open(move |message: FlightMessage| {
+            on_report(match message.flight {
+                FlightReport::Plain => Report::Plain,
+                FlightReport::Captured => Report::Captured,
+                FlightReport::Finished => Report::Finished,
+            })
+        })
+    });
+    let commands: Vec<_> = steps
+        .into_iter()
+        .map(|(flight, out)| crate::bridge::Command::Flight(step(flight, out)))
+        .collect();
+    subscription.send(&commands);
 }
 
 /// The page's step for `out` of `flight`.

@@ -12,7 +12,7 @@ import { installFrameRecorder, readFrames } from "./frame-recorder";
  *
  * Every case reads the frames the page paints (`installFrameRecorder`): the flight group's box, whether a view transition
  * is active, how many elements carry the name, whether the dialog is painted and which carousel slide stands at the
- * viewport's centre. While the open holds the old screen the page renders no frame (the document's rendering is
+ * viewport's centre. While the open holds the captured page, the document renders no frame (the document's rendering is
  * suppressed), so a frame of the dialog is a frame the user sees. The animations run at a fifth of their speed (CDP
  * `Animation.setPlaybackRate`) so a close lands inside the entry on any machine.
  */

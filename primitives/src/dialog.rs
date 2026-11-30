@@ -172,7 +172,7 @@ pub struct DialogRootProps {
     /// The fly-in ([`crate::flight`], row 546): the item whose source the dialog flies from when it opens
     /// and back to when it closes ([`Flight::at`]); its [`FlightTarget`] inside the content is where it
     /// lands. While a flight is in progress the dialog's open state follows the flight: the open waits for
-    /// the old screen to be captured, and a close during the entry plays the flight back first. Without one
+    /// the page to be captured, and a close during the entry plays the flight back first. Without one
     /// (`None`, no View Transitions, reduced motion, no source on screen) the dialog's own motion runs.
     #[props(default = ReadSignal::new(Signal::new(None)))]
     pub flight: ReadSignal<Option<FlightAt>>,
