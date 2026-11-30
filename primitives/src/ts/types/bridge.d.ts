@@ -77,7 +77,7 @@ type DxCommand =
       cmd: "executor";
       target: string;
     }
-  /** A flight (row 546): a view transition from `from`, whose update callback waits for `land` or `boundMs`. */
+  /** A flight (row 546): a view transition from `from` whose update callback waits for `land` or `boundMs`. */
   | { cmd: "flight"; op: "start"; from: DxTargetish; to?: DxTargetish | null; boundMs: number }
   | { cmd: "flight"; op: "land"; to: DxTargetish }
   | { cmd: "flight"; op: "reverse" };

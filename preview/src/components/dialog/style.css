@@ -170,10 +170,10 @@ dialog.dx-dialog[data-closed] {
 }
 
 /* The fly-in (`primitives/src/flight.rs`, row 546): a View Transition flies the clicked item into the dialog's
- * `FlightTarget` and back. While a flight moves the dialog (`data-dx-flight`) the panel and its scrim show and hide with
- * no transition of their own: the transition's cross-fade of the page is their fade, and a close after the entry
- * hides them inside the flight that returns to the item. While the entry plays back (`data-dx-flight="reverse"`) the
- * dialog stays painted in the flight's live layer and is hidden in the frame the transition ends, before it closes. */
+ * `FlightTarget` and back. While a flight moves the dialog (`data-dx-flight`) the panel shows and hides with no transition
+ * of its own: the transition's cross-fade of the page is its fade, and a close after the entry hides it inside the flight
+ * that returns to the item. While the entry plays back (`data-dx-flight="reverse"`) the dialog stays painted in the
+ * flight's live layer and is hidden in the frame the transition ends, before it closes. */
 dialog.dx-dialog[data-dx-flight] {
   transition: none;
 }
@@ -183,34 +183,25 @@ dialog.dx-dialog[data-dx-flight][open]:not([data-closed]) {
   scale: 1;
 }
 
-dialog.dx-dialog[data-dx-flight]::backdrop {
-  transition: none;
-}
-
-dialog.dx-dialog[data-dx-flight][open]:not([data-closed], [data-dx-overlay="off"])::backdrop {
-  backdrop-filter: blur(var(--dx-overlay-blur));
-  background: var(--dx-overlay-scrim);
-}
-
 :root:not(:active-view-transition) dialog.dx-dialog[data-dx-flight="reverse"] {
   visibility: hidden;
 }
 
-/* The flight's look: the group morphs from the item's box into the target's, the image pair is clipped and rounded,
- * and both images cover the pair, so a square cover-cropped tile turns into a contained photo of another aspect. An
- * app restyles a flight with its own `::view-transition-*(dx-flight)` rules. */
-::view-transition-group(dx-flight) {
+/* The flight's look (class `dx-flight`): the group morphs from the item's box into the target's, the image pair is
+ * clipped and rounded, and both images cover the pair, so a square cover-cropped tile turns into a contained photo of
+ * another aspect. An app restyles a flight with its own `::view-transition-*(dx-flight)` rules. */
+::view-transition-group(*.dx-flight) {
   animation-duration: calc(var(--dx-overlay-duration) * 1.5);
   animation-timing-function: var(--dx-overlay-ease);
 }
 
-::view-transition-image-pair(dx-flight) {
+::view-transition-image-pair(*.dx-flight) {
   overflow: clip;
   border-radius: var(--dx-radius-md);
 }
 
-::view-transition-old(dx-flight),
-::view-transition-new(dx-flight) {
+::view-transition-old(*.dx-flight),
+::view-transition-new(*.dx-flight) {
   width: 100%;
   height: 100%;
   object-fit: cover;

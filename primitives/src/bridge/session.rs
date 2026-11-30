@@ -466,16 +466,16 @@ pub enum Command {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "op", rename_all = "kebab-case")]
 pub enum FlightStep {
-    /// Starts a view transition from `from`, which carries the transition's name for the old capture. Answered
+    /// Starts a view transition from `from`, which carries the transition's name for the first capture. Answered
     /// `plain` (no API, reduced motion, a transition already running, `from` or `to` not on screen) or `captured`
-    /// (the old screen is captured and stays painted until [`Land`](FlightStep::Land) or `bound_ms`).
+    /// (the page is captured and stays on screen until [`Land`](FlightStep::Land) or `bound_ms`).
     Start {
         /// The element the flight leaves from.
         from: Target,
         /// The element the flight must be able to reach, checked on screen before the start.
         #[serde(skip_serializing_if = "Option::is_none")]
         to: Option<Target>,
-        /// How long the old screen stays up at most before the page captures the new state itself.
+        /// How long the captured page stays on screen at most before the page captures the next state itself.
         #[serde(rename = "boundMs")]
         bound_ms: u32,
     },
@@ -494,7 +494,7 @@ pub enum FlightStep {
 pub enum FlightReport {
     /// No view transition runs: the change is made without one.
     Plain,
-    /// The old screen is captured; the change is made now and [`FlightStep::Land`] follows.
+    /// The page is captured; the change is made now and [`FlightStep::Land`] follows.
     Captured,
     /// The view transition has ended.
     Finished,
@@ -1537,7 +1537,14 @@ mod tests {
     #[test]
     fn every_command_name_is_a_case_of_the_pages_run_switch() {
         let js = include_str!("../ts/bridge.ts");
-        for name in ["listen", "observe", "media", "sample", "behaviour", "flight"] {
+        for name in [
+            "listen",
+            "observe",
+            "media",
+            "sample",
+            "behaviour",
+            "flight",
+        ] {
             assert!(js.contains(&format!("case \"{name}\":")), "{name}");
         }
         assert!(!js.contains("case \"rule\":"), "the rule layer is gone");

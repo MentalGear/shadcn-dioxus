@@ -1054,15 +1054,15 @@ function publish(el: HTMLElement, rows: DxPublish[] | undefined, read: (field: s
 
 // ---------------------------------------------------------------- scope
 
-/** The one `view-transition-name` of a flight: one view transition runs per document, so one name is unique. */
-const FLIGHT = "dx-flight";
+/** A flight's `view-transition-name` and `-class`: one view transition runs per document, so one name is unique. */
 const name = (el: HTMLElement | null, on: boolean): void => {
-  if (el && isEl(el) && el.style) {
-    if (on) el.style.setProperty("view-transition-name", FLIGHT);
-    else el.style.removeProperty("view-transition-name");
+  if (!el?.style) return;
+  for (const p of ["view-transition-name", "view-transition-class"]) {
+    if (on) el.style.setProperty(p, "dx-flight");
+    else el.style.removeProperty(p);
   }
 };
-/** An element in the document with a box that meets the viewport. */
+/** An element in the document whose box meets the viewport. */
 function onScreen(el: HTMLElement | null): el is HTMLElement {
   if (!el || !isEl(el) || !el.isConnected) return false;
   const r = el.getBoundingClientRect();
@@ -1089,8 +1089,7 @@ function scope(raw?: DioxusChannel): Scope {
     if (done) fn();
     else offs.push(fn);
   };
-  // The flight of a `bridge::flight` session (row 546): its view transition, the resolver of its update callback,
-  // the target that took the name, and whether the flight plays back.
+  // A flight (`flight.rs`, row 546): its transition, the resolver of its update callback, the named target, the reverse.
   let vt: { ready: Promise<void>; finished: Promise<void> } | null = null;
   let release: (() => void) | null = null;
   let landed: HTMLElement | null = null;
@@ -1338,13 +1337,13 @@ function scope(raw?: DioxusChannel): Scope {
     flight(spec) {
       const d = W.document;
       if (spec.op === "land") {
-        // the target takes the name and the update callback resolves: the browser captures the new state
+        // the target takes the name and the update callback resolves
         const to = resolve(spec.to);
         if (!release) return;
         if (onScreen(to)) name((landed = to), true);
         release();
       } else if (spec.op === "reverse") {
-        // the flight plays back to its source: the pseudo-elements' own animations, reversed once they exist
+        // the pseudo-elements' animations reverse once they exist
         back = true;
         if (release) release();
         else if (ready) turn();
@@ -1355,7 +1354,7 @@ function scope(raw?: DioxusChannel): Scope {
           W.matchMedia("(prefers-reduced-motion: reduce)").matches ||
           !onScreen(from) || (spec.to != null && !onScreen(resolve(spec.to)))
         ) return send({ flight: "plain" });
-        // the source carries the name for the old capture only; the old screen stays painted until `land`
+        // the source is named for the first capture; the page stays as it is until `land`
         name(from, true);
         back = ready = turned = false;
         const t = (vt = d.startViewTransition(() => new Promise<void>((resolveUpdate) => {

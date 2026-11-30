@@ -14,8 +14,8 @@
 //! }
 //! ```
 //!
-//! - **Open.** The dialog holds its open state back while the page captures the old screen with the source
-//!   named, then opens. The old screen stays painted (the update callback's promise is pending) until the
+//! - **Open.** The dialog holds its open state back while the page captures the screen with the source
+//!   named, then opens. The page stays as it was captured (the update callback's promise is pending) until the
 //!   target of the item reports [`FlightTargetProps::ready`] (a carousel positioned at the slide), or
 //!   [`BOUND`]: the name moves to the target and the browser flies.
 //! - **Close.** During the entry the flight plays back: the pseudo-elements' own animations reverse, and the
@@ -62,7 +62,9 @@ pub struct FlightAt {
 
 impl std::fmt::Debug for Flight {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Flight").field("id", &self.id.peek()).finish()
+        f.debug_struct("Flight")
+            .field("id", &self.id.peek())
+            .finish()
     }
 }
 
@@ -78,7 +80,10 @@ impl Flight {
 
     /// This flight about `item`, for a dialog's `flight` prop.
     pub fn at(&self, item: usize) -> FlightAt {
-        FlightAt { flight: *self, item }
+        FlightAt {
+            flight: *self,
+            item,
+        }
     }
 
     /// Records the `ready` of the target of `item` (`None`: unmounted). The map belongs to the caller's scope,
@@ -104,18 +109,12 @@ impl Flight {
 
     #[cfg(not(feature = "native"))]
     fn source_of(&self, item: usize) -> crate::bridge::Target {
-        crate::bridge::Target::selector(format!(
-            "[data-dx-flight-source=\"{}\"]",
-            self.slot(item)
-        ))
+        crate::bridge::Target::selector(format!("[data-dx-flight-source=\"{}\"]", self.slot(item)))
     }
 
     #[cfg(not(feature = "native"))]
     fn target_of(&self, item: usize) -> crate::bridge::Target {
-        crate::bridge::Target::selector(format!(
-            "[data-dx-flight-target=\"{}\"]",
-            self.slot(item)
-        ))
+        crate::bridge::Target::selector(format!("[data-dx-flight-target=\"{}\"]", self.slot(item)))
     }
 
     #[cfg(not(feature = "native"))]
@@ -138,7 +137,7 @@ pub struct FlightTargetProps {
     pub flight: Flight,
     /// The item it shows.
     pub item: usize,
-    /// Whether the element is in place: the open holds the old screen until it is (a carousel positioned at
+    /// Whether the element is in place: the open keeps the page as captured until it is (a carousel positioned at
     /// the slide), for at most [`BOUND`]. Defaults to `true`: in place once mounted.
     #[props(default = ReadSignal::new(Signal::new(true)))]
     pub ready: ReadSignal<bool>,
@@ -205,7 +204,7 @@ pub fn FlightTarget(props: FlightTargetProps) -> Element {
     }
 }
 
-/// How long an open keeps the old screen painted at most while its target is not ready; the page captures the
+/// How long an open keeps the captured page on screen at most while its target is not ready; the page captures the
 /// new state itself at this bound, so a late or wedged Rust side never keeps the screen frozen longer.
 pub const BOUND: std::time::Duration = std::time::Duration::from_millis(300);
 
@@ -225,7 +224,7 @@ pub(crate) enum Phase {
     Idle,
     /// The page was asked to start; its answer is pending.
     Starting(Dir, usize),
-    /// The old screen is captured and stays painted; the open waits for its target.
+    /// The page is captured and stays on screen; the open waits for its target.
     Captured(Dir, usize),
     /// The flight runs.
     Flying(Dir, usize),
@@ -414,31 +413,42 @@ pub(crate) fn use_dialog_flight(
     use std::rc::Rc;
 
     let mut gate = use_signal(|| Gate::new(*open.peek()));
-    let mut outbox = use_signal(Vec::<(Flight, Out)>::new);
+    // The steps not sent yet, and a count that wakes the effect that sends them.
+    let mut queue = use_hook(|| CopyValue::new(Vec::<(Flight, Out)>::new()));
+    let mut queued = use_signal(|| 0u64);
     let session = use_hook(|| Rc::new(RefCell::new(None::<Subscription>)));
 
-    // The caller's state, the item and its target's `ready`: the gate decides.
-    use_effect(move || {
-        let open = open();
-        let at = at();
-        let mut next = *gate.read();
-        let out = next.tick(open, at.map(|a| a.item), |item| {
+    // One decision: the page's report if there is one, then the caller's state. `ready` reads the targets.
+    let mut decide = move |report: Option<Report>, open: bool, at: Option<FlightAt>| {
+        let mut next = *gate.peek();
+        let mut outs = Vec::new();
+        if let Some(report) = report {
+            outs.extend(next.report(report, open));
+        }
+        outs.extend(next.tick(open, at.map(|a| a.item), |item| {
             at.is_some_and(|a| a.flight.is_ready(item))
-        });
+        }));
         if next != *gate.peek() {
             gate.set(next);
         }
-        if let (Some(out), Some(at)) = (out, at) {
-            outbox.write().push((at.flight, out));
+        if let (false, Some(at)) = (outs.is_empty(), at) {
+            queue
+                .write()
+                .extend(outs.into_iter().map(|out| (at.flight, out)));
+            *queued.write() += 1;
         }
-    });
+    };
+
+    // The caller's state, the item and its target's `ready`.
+    use_effect(move || decide(None, open(), at()));
 
     // The steps, after the render that made them.
     use_effect(move || {
-        if outbox.read().is_empty() {
+        let _ = queued();
+        let steps = std::mem::take(&mut *queue.write());
+        if steps.is_empty() {
             return;
         }
-        let steps = std::mem::take(&mut *outbox.write());
         let mut held = session.borrow_mut();
         if held.is_none() {
             let report = move |message: FlightMessage| {
@@ -447,14 +457,7 @@ pub(crate) fn use_dialog_flight(
                     FlightReport::Captured => Report::Captured,
                     FlightReport::Finished => Report::Finished,
                 };
-                let mut next = *gate.peek();
-                let out = next.report(report, *open.peek());
-                if next != *gate.peek() {
-                    gate.set(next);
-                }
-                if let (Some(out), Some(at)) = (out, *at.peek()) {
-                    outbox.write().push((at.flight, out));
-                }
+                decide(Some(report), *open.peek(), *at.peek());
             };
             *held = Some(crate::bridge::Session::new().open(report));
         }
@@ -519,14 +522,20 @@ mod tests {
     #[test]
     fn an_open_waits_for_the_capture_and_lands_when_the_target_is_ready() {
         let mut gate = Gate::new(false);
-        assert_eq!(gate.tick(true, Some(3), READY), Some(Out::Start(Dir::Open, 3)));
-        assert!(!gate.shown, "the old screen is captured before the dialog opens");
+        assert_eq!(
+            gate.tick(true, Some(3), READY),
+            Some(Out::Start(Dir::Open, 3))
+        );
+        assert!(!gate.shown, "the page is captured before the dialog opens");
         assert_eq!(gate.report(Report::Captured, true), None);
         assert!(gate.shown);
         assert_eq!(gate.mark, Mark::Flight);
         let mut waiting = gate;
         assert_eq!(waiting.tick(true, Some(3), NOT_READY), None);
-        assert_eq!(gate.tick(true, Some(3), READY), Some(Out::Land(Dir::Open, 3)));
+        assert_eq!(
+            gate.tick(true, Some(3), READY),
+            Some(Out::Land(Dir::Open, 3))
+        );
         assert_eq!(gate.report(Report::Finished, true), None);
         assert_eq!(gate.phase, Phase::Idle);
         assert!(gate.shown);
@@ -539,7 +548,10 @@ mod tests {
         gate.report(Report::Plain, true);
         assert!(gate.shown);
         assert_eq!(gate.mark, Mark::None);
-        assert_eq!(gate.tick(false, Some(0), READY), Some(Out::Start(Dir::Close, 0)));
+        assert_eq!(
+            gate.tick(false, Some(0), READY),
+            Some(Out::Start(Dir::Close, 0))
+        );
         gate.report(Report::Plain, false);
         assert!(!gate.shown);
         assert_eq!(gate.mark, Mark::None, "the dialog's own exit runs");
@@ -553,14 +565,17 @@ mod tests {
         gate.tick(true, Some(1), READY);
         assert_eq!(gate.tick(false, Some(1), READY), Some(Out::Reverse));
         assert_eq!(gate.mark, Mark::Reverse);
-        assert!(gate.shown, "the dialog stays until the flight has played back");
+        assert!(
+            gate.shown,
+            "the dialog stays until the flight has played back"
+        );
         gate.report(Report::Finished, false);
         assert!(!gate.shown);
         assert_eq!(gate.mark, Mark::Reverse, "the exit stays instant");
     }
 
     #[test]
-    fn a_close_while_the_old_screen_is_held_reverses_too() {
+    fn a_close_while_the_captured_page_is_held_reverses_too() {
         let mut gate = Gate::new(false);
         gate.tick(true, Some(1), READY);
         gate.report(Report::Captured, true);
@@ -575,9 +590,15 @@ mod tests {
         gate.report(Report::Captured, true);
         gate.tick(true, Some(1), READY);
         gate.report(Report::Finished, true);
-        assert_eq!(gate.tick(false, Some(4), READY), Some(Out::Start(Dir::Close, 4)));
-        assert!(gate.shown, "the open dialog is the old capture");
-        assert_eq!(gate.report(Report::Captured, false), Some(Out::Land(Dir::Close, 4)));
+        assert_eq!(
+            gate.tick(false, Some(4), READY),
+            Some(Out::Start(Dir::Close, 4))
+        );
+        assert!(gate.shown, "the open dialog is the first capture");
+        assert_eq!(
+            gate.report(Report::Captured, false),
+            Some(Out::Land(Dir::Close, 4))
+        );
         assert!(!gate.shown);
         gate.report(Report::Finished, false);
         assert_eq!(gate.phase, Phase::Idle);
@@ -600,7 +621,10 @@ mod tests {
     fn a_close_before_the_capture_lands_on_nothing() {
         let mut gate = Gate::new(false);
         gate.tick(true, Some(2), READY);
-        assert_eq!(gate.report(Report::Captured, false), Some(Out::Land(Dir::Open, 2)));
+        assert_eq!(
+            gate.report(Report::Captured, false),
+            Some(Out::Land(Dir::Open, 2))
+        );
         assert!(!gate.shown);
         gate.report(Report::Finished, false);
         assert_eq!(gate.phase, Phase::Idle);
@@ -612,8 +636,15 @@ mod tests {
         gate.tick(true, Some(0), READY);
         gate.report(Report::Plain, true);
         gate.tick(false, Some(1), READY);
-        assert_eq!(gate.report(Report::Captured, false), Some(Out::Land(Dir::Close, 1)));
-        assert_eq!(gate.mark, Mark::Flight, "the dialog hides inside the flight");
+        assert_eq!(
+            gate.report(Report::Captured, false),
+            Some(Out::Land(Dir::Close, 1))
+        );
+        assert_eq!(
+            gate.mark,
+            Mark::Flight,
+            "the dialog hides inside the flight"
+        );
         assert!(!gate.shown);
     }
 
