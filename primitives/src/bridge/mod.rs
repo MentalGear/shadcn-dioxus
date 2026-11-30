@@ -133,7 +133,7 @@ pub use session::{
     boot, page_seen, use_behaviour, use_document_listener, use_element_listener,
     use_event_listener, use_intersection_observer, use_media_query, use_mutation_observer,
     use_observer, use_resize_observer, use_sample, use_window_listener, use_window_size, Command,
-    Flush, Intersection, ListenOptions, MediaChange, Mutation, ObserveOptions, ObserverKind,
+    FlightMessage, FlightReport, FlightStep, Flush, Intersection, ListenOptions, MediaChange, Mutation, ObserveOptions, ObserverKind,
     Publish, ResizeBox, SampleField, Sampled, Session, Size, Subscription, Until, WindowSize,
 };
 pub use transport::{is_unsupported, BRIDGE_JS};

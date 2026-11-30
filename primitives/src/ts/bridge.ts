@@ -77,6 +77,7 @@ type ListenSpec = Extract<DxCommand, { cmd: "listen" }>;
 type ObserveSpec = Extract<DxCommand, { cmd: "observe" }>;
 type SampleSpec = Extract<DxCommand, { cmd: "sample" }>;
 type BehaviourSpec = Extract<DxCommand, { cmd: "behaviour" }>;
+type FlightSpec = Extract<DxCommand, { cmd: "flight" }>;
 
 interface Scope extends DxScope {
   listen(spec: Omit<ListenSpec, "cmd">): () => void;
@@ -84,6 +85,7 @@ interface Scope extends DxScope {
   media(query: string): () => void;
   sample(spec: Omit<SampleSpec, "cmd">): () => void;
   behaviour(spec: Omit<BehaviourSpec, "cmd">): () => void;
+  flight(spec: FlightSpec): void;
 }
 
 const W = window as any;
@@ -1052,6 +1054,21 @@ function publish(el: HTMLElement, rows: DxPublish[] | undefined, read: (field: s
 
 // ---------------------------------------------------------------- scope
 
+/** The one `view-transition-name` of a flight: one view transition runs per document, so one name is unique. */
+const FLIGHT = "dx-flight";
+const name = (el: HTMLElement | null, on: boolean): void => {
+  if (el && isEl(el) && el.style) {
+    if (on) el.style.setProperty("view-transition-name", FLIGHT);
+    else el.style.removeProperty("view-transition-name");
+  }
+};
+/** An element in the document with a box that meets the viewport. */
+function onScreen(el: HTMLElement | null): el is HTMLElement {
+  if (!el || !isEl(el) || !el.isConnected) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < W.innerHeight && r.left < W.innerWidth;
+}
+
 function scope(raw?: DioxusChannel): Scope {
   const offs: (() => void)[] = [];
   let done = false;
@@ -1072,6 +1089,21 @@ function scope(raw?: DioxusChannel): Scope {
     if (done) fn();
     else offs.push(fn);
   };
+  // The flight of a `bridge::flight` session (row 546): its view transition, the resolver of its update callback,
+  // the target that took the name, and whether the flight plays back.
+  let vt: { ready: Promise<void>; finished: Promise<void> } | null = null;
+  let release: (() => void) | null = null;
+  let landed: HTMLElement | null = null;
+  let back = false;
+  let ready = false;
+  let turned = false;
+  const turn = () => {
+    if (turned) return;
+    turned = true;
+    for (const a of W.document.getAnimations()) if (String(a.effect?.pseudoElement).startsWith("::view-transition")) a.reverse();
+  };
+  // a torn-down session never keeps the screen frozen
+  offs.push(() => release?.());
   const on: Scope["on"] = (target, type, handler, options) => {
     if (done) return () => {};
     return bareOn(target, type, handler, options, (off) => offs.push(off));
@@ -1303,6 +1335,50 @@ function scope(raw?: DioxusChannel): Scope {
     behaviour(spec) {
       return done ? () => {} : installBehaviour(s, spec);
     },
+    flight(spec) {
+      const d = W.document;
+      if (spec.op === "land") {
+        // the target takes the name and the update callback resolves: the browser captures the new state
+        const to = resolve(spec.to);
+        if (!release) return;
+        if (onScreen(to)) name((landed = to), true);
+        release();
+      } else if (spec.op === "reverse") {
+        // the flight plays back to its source: the pseudo-elements' own animations, reversed once they exist
+        back = true;
+        if (release) release();
+        else if (ready) turn();
+      } else {
+        const from = resolve(spec.from);
+        if (
+          vt || done || typeof d.startViewTransition !== "function" ||
+          W.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+          !onScreen(from) || (spec.to != null && !onScreen(resolve(spec.to)))
+        ) return send({ flight: "plain" });
+        // the source carries the name for the old capture only; the old screen stays painted until `land`
+        name(from, true);
+        back = ready = turned = false;
+        const t = (vt = d.startViewTransition(() => new Promise<void>((resolveUpdate) => {
+          name(from, false);
+          const bound = W.setTimeout(() => release?.(), spec.boundMs);
+          release = () => {
+            W.clearTimeout(bound);
+            release = null;
+            resolveUpdate();
+          };
+          send({ flight: "captured" });
+        })));
+        t.ready.then(() => {
+          ready = true;
+          if (back) turn();
+        }, () => {});
+        t.finished.finally(() => {
+          name(landed, false);
+          landed = vt = release = null;
+          send({ flight: "finished" });
+        });
+      }
+    },
     run(command) {
       try {
         switch (command.cmd) {
@@ -1320,6 +1396,9 @@ function scope(raw?: DioxusChannel): Scope {
             break;
           case "behaviour":
             s.behaviour(command);
+            break;
+          case "flight":
+            s.flight(command);
             break;
           case "sub":
             sub = command.id;

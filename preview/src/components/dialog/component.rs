@@ -1,9 +1,9 @@
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use crate::components::icons::X;
 use dioxus::prelude::*;
-pub use dioxus_primitives::dialog::use_lightbox_source;
+pub use dioxus_primitives::dialog::{use_flight, Flight, FlightTarget};
 use dioxus_primitives::dialog::{
-    self, DialogCtx, DialogDescriptionProps, DialogMediaProps, DialogTitleProps,
+    self, DialogCtx, DialogDescriptionProps, DialogTitleProps, FlightAt,
 };
 use dioxus_primitives::keyboard_inset::{use_keyboard_panel, KeyboardInset};
 use dioxus_primitives::AsChild;
@@ -38,6 +38,11 @@ pub struct DialogProps {
     /// A callback that is called when the open state changes.
     #[props(default)]
     pub on_open_change: Callback<bool>,
+
+    /// The fly-in: the item the dialog flies from and back to (`flight.at(item)` of a [`use_flight`]
+    /// handle); see [`dialog::DialogRootProps::flight`]. Its [`FlightTarget`] in `children` is where it lands.
+    #[props(default = ReadSignal::new(Signal::new(None)))]
+    pub flight: ReadSignal<Option<FlightAt>>,
 
     /// Whether the panel renders its own close button, an `X` at the top end. Defaults to `true`,
     /// as shadcn's `DialogContent showCloseButton`. The button is the last child of the panel, so
@@ -85,6 +90,7 @@ pub fn Dialog(props: DialogProps) -> Element {
             open: props.open,
             default_open: props.default_open,
             on_open_change: props.on_open_change,
+            flight: props.flight,
             dialog::DialogContent {
                 id: panel.id(),
                 class: None,
@@ -236,23 +242,3 @@ pub fn DialogDescription(props: DialogDescriptionProps) -> Element {
     }
 }
 
-/// The media of a lightbox dialog (an image). With a `source` (`use_lightbox_source`, its
-/// `attributes()` spread on the clicked item) it appears to fly out of that item when the dialog opens and
-/// back into it when the dialog closes; without one, or under reduced motion, the dialog's own
-/// fade-and-scale is the whole motion. The wrapper is a block; size the media inside it.
-#[component]
-pub fn DialogMedia(props: DialogMediaProps) -> Element {
-    let base = attributes!(div {
-        class: "dx-dialog-media",
-        "data-slot": "dialog-media",
-    });
-    let merged = merge_attributes(vec![base, props.attributes.clone()]);
-
-    rsx! {
-        document::Link { rel: "stylesheet", href: asset!("/src/components/dialog/style.css") }
-        dialog::DialogMedia {
-            attributes: merged,
-            ..props
-        }
-    }
-}

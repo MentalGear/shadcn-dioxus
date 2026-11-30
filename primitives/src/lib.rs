@@ -65,13 +65,13 @@ pub mod date_picker;
 pub mod default_checked;
 mod delayed_action;
 pub mod dialog;
-mod dialog_flight;
 pub mod direction;
 mod dismiss;
 pub mod drag_and_drop_list;
 pub mod drawer;
 pub mod dropdown_menu;
 mod escape;
+pub mod flight;
 mod form_reset;
 pub use form_reset::{
     use_dom_value_report, use_dom_value_restore, use_form_value_report, MIRROR_AUTOCOMPLETE,

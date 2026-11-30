@@ -458,6 +458,53 @@ pub enum Command {
         /// The element's `id`.
         target: String,
     },
+    /// A step of the session's flight, a same-document view transition (`flight.rs`, row 546).
+    Flight(FlightStep),
+}
+
+/// A step of a flight: the session sends [`FlightReport`]s back.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "op", rename_all = "kebab-case")]
+pub enum FlightStep {
+    /// Starts a view transition from `from`, which carries the transition's name for the old capture. Answered
+    /// `plain` (no API, reduced motion, a transition already running, `from` or `to` not on screen) or `captured`
+    /// (the old screen is captured and stays painted until [`Land`](FlightStep::Land) or `bound_ms`).
+    Start {
+        /// The element the flight leaves from.
+        from: Target,
+        /// The element the flight must be able to reach, checked on screen before the start.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        to: Option<Target>,
+        /// How long the old screen stays up at most before the page captures the new state itself.
+        #[serde(rename = "boundMs")]
+        bound_ms: u32,
+    },
+    /// `to` takes the name (when it is on screen) and the page captures the new state: the flight runs.
+    Land {
+        /// The element the flight arrives at.
+        to: Target,
+    },
+    /// The running flight plays back to where it left from: its animations reverse once they exist.
+    Reverse,
+}
+
+/// What a flight's page reports.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum FlightReport {
+    /// No view transition runs: the change is made without one.
+    Plain,
+    /// The old screen is captured; the change is made now and [`FlightStep::Land`] follows.
+    Captured,
+    /// The view transition has ended.
+    Finished,
+}
+
+/// The message a flight's page sends.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub struct FlightMessage {
+    /// What happened.
+    pub flight: FlightReport,
 }
 
 /// A `matchMedia` answer.
@@ -653,6 +700,13 @@ pub struct Subscription {
     /// subscription ends is taken (its number counts) and not handled.
     pump: Pump,
     id: u64,
+}
+
+impl Subscription {
+    /// Sends more commands to the running session, on its own channel.
+    pub fn send(&self, commands: &[Command]) {
+        transport::send(&self.eval, commands);
+    }
 }
 
 impl Drop for Subscription {
@@ -1331,6 +1385,39 @@ mod tests {
     }
 
     #[test]
+    fn flight_steps_have_the_shapes_the_page_reads() {
+        let steps = [
+            Command::Flight(FlightStep::Start {
+                from: Target::selector("[data-a]"),
+                to: None,
+                bound_ms: 300,
+            }),
+            Command::Flight(FlightStep::Start {
+                from: Target::selector("[data-a]"),
+                to: Some(Target::selector("[data-b]")),
+                bound_ms: 300,
+            }),
+            Command::Flight(FlightStep::Land {
+                to: Target::selector("[data-b]"),
+            }),
+            Command::Flight(FlightStep::Reverse),
+        ];
+        assert_eq!(
+            serde_json::to_value(steps).expect("serialises"),
+            json!([
+                {"cmd": "flight", "op": "start", "from": {"kind": "selector", "selector": "[data-a]"}, "boundMs": 300},
+                {"cmd": "flight", "op": "start", "from": {"kind": "selector", "selector": "[data-a]"},
+                 "to": {"kind": "selector", "selector": "[data-b]"}, "boundMs": 300},
+                {"cmd": "flight", "op": "land", "to": {"kind": "selector", "selector": "[data-b]"}},
+                {"cmd": "flight", "op": "reverse"},
+            ])
+        );
+        let message: FlightMessage =
+            serde_json::from_value(json!({"flight": "captured"})).expect("a report");
+        assert_eq!(message.flight, FlightReport::Captured);
+    }
+
+    #[test]
     fn listen_options_omit_their_defaults_and_have_no_passive() {
         assert_eq!(
             serde_json::to_value(ListenOptions::default()).expect("serialises"),
@@ -1450,7 +1537,7 @@ mod tests {
     #[test]
     fn every_command_name_is_a_case_of_the_pages_run_switch() {
         let js = include_str!("../ts/bridge.ts");
-        for name in ["listen", "observe", "media", "sample", "behaviour"] {
+        for name in ["listen", "observe", "media", "sample", "behaviour", "flight"] {
             assert!(js.contains(&format!("case \"{name}\":")), "{name}");
         }
         assert!(!js.contains("case \"rule\":"), "the rule layer is gone");
