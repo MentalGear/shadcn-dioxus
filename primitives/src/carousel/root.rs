@@ -247,12 +247,14 @@ pub fn Carousel(props: CarouselProps) -> Element {
     // for the plain children API for the whole lifetime of this
     // component, since nothing else ever writes it.
     let virtualized_loop_active: Signal<bool> = use_signal(|| false);
+    let mut positioned: Signal<bool> = use_signal(|| false);
 
     use_context_provider(|| CarouselContext {
         orientation,
         align,
         selected,
         set_selected,
+        requested: raw_selected,
         count,
         item_ids,
         content_id,
@@ -266,6 +268,7 @@ pub fn Carousel(props: CarouselProps) -> Element {
         tablist_present,
         visible_range,
         focused_item,
+        positioned,
     });
 
     // Page the scroller to the selected slide whenever it changes,
@@ -391,6 +394,14 @@ pub fn Carousel(props: CarouselProps) -> Element {
             CAROUSEL_SNAP_RESTORE_FALLBACK_MS,
             align_str,
         ));
+        if first {
+            // The write is an instant `scrollBy` that runs in a microtask after this effect; the
+            // timer is a later task, so the scroller rests at the slide when `positioned` flips.
+            spawn(async move {
+                crate::sleep::sleep(Duration::from_millis(1)).await;
+                positioned.set(true);
+            });
+        }
     });
 
     // Focus safety (module doc §3 / `dev-docs/archive/research/carousel-loop-2026-09-25/loop-a11y-guidance.md` §7's "Focus
@@ -553,6 +564,7 @@ pub fn Carousel(props: CarouselProps) -> Element {
             aria_roledescription: "carousel",
             "data-orientation": orientation().as_str(),
             "data-direction": direction.as_str(),
+            "data-positioned": positioned(),
             style: style,
         }),
     ]);
