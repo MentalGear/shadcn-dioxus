@@ -44,7 +44,7 @@ impl ValueWrite {
     pub fn to_value(&self) -> Value {
         // the range is ordered, and its offsets are exact as `f64` (below 2^53)
         debug_assert!(self.from <= self.to);
-        debug_assert!(self.to < 1 << 53 && self.caret < 1 << 53);
+        debug_assert!((self.to as u64) < 1 << 53 && (self.caret as u64) < 1 << 53);
         Value::Obj(vec![
             ("from".to_owned(), Value::Num(self.from as f64)),
             ("to".to_owned(), Value::Num(self.to as f64)),
