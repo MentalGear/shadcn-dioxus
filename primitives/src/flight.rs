@@ -439,8 +439,15 @@ pub(crate) fn use_dialog_flight(
         }
     };
 
-    // The caller's state, the item and its target's `ready`.
-    use_effect(move || decide(None, open(), at()));
+    // The caller's state, the item and the `ready` of the flight's targets (read here, so a target that reports after
+    // the capture runs the effect again).
+    use_effect(move || {
+        let at = at();
+        if let Some(at) = at {
+            at.flight.ready.read();
+        }
+        decide(None, open(), at);
+    });
 
     // The steps, after the render that made them.
     use_effect(move || {
