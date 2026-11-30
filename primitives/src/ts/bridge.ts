@@ -1054,11 +1054,12 @@ function publish(el: HTMLElement, rows: DxPublish[] | undefined, read: (field: s
 
 // ---------------------------------------------------------------- scope
 
-/** A flight's `view-transition-name` and `-class`: one view transition runs per document, so one name is unique. */
+/** A flight's `view-transition-name` (one view transition runs per document, so one name is unique) and its class, the
+ * dialog's look (`dialog/style.css`). */
 const name = (el: HTMLElement | null, on: boolean): void => {
   if (!el?.style) return;
-  for (const p of ["view-transition-name", "view-transition-class"]) {
-    if (on) el.style.setProperty(p, "dx-flight");
+  for (const [p, v] of [["view-transition-name", "dx-flight"], ["view-transition-class", "dx-dialog-flight"]]) {
+    if (on) el.style.setProperty(p, v);
     else el.style.removeProperty(p);
   }
 };

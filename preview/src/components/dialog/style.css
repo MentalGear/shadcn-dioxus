@@ -187,21 +187,21 @@ dialog.dx-dialog[data-dx-flight][open]:not([data-closed]) {
   visibility: hidden;
 }
 
-/* The flight's look (class `dx-flight`): the group morphs from the item's box into the target's, the image pair is
+/* The flight's look (class `dx-dialog-flight`): the group morphs from the item's box into the target's, the image pair is
  * clipped and rounded, and both images cover the pair, so a square cover-cropped tile turns into a contained photo of
  * another aspect. An app restyles a flight with its own `::view-transition-*(dx-flight)` rules. */
-::view-transition-group(*.dx-flight) {
+::view-transition-group(*.dx-dialog-flight) {
   animation-duration: calc(var(--dx-overlay-duration) * 1.5);
   animation-timing-function: var(--dx-overlay-ease);
 }
 
-::view-transition-image-pair(*.dx-flight) {
+::view-transition-image-pair(*.dx-dialog-flight) {
   overflow: clip;
   border-radius: var(--dx-radius-md);
 }
 
-::view-transition-old(*.dx-flight),
-::view-transition-new(*.dx-flight) {
+::view-transition-old(*.dx-dialog-flight),
+::view-transition-new(*.dx-dialog-flight) {
   width: 100%;
   height: 100%;
   object-fit: cover;
