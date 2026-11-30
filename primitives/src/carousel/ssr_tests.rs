@@ -1311,3 +1311,31 @@ fn virtual_content_slides_reserve_gap_the_same_way_plain_items_do() {
     assert!(html.contains("padding-inline-start:var(--dx-carousel-gap, 0px)"));
     assert!(html.contains("margin-inline-start:calc(var(--dx-carousel-gap, 0px) * -1)"));
 }
+
+#[component]
+fn PositionedProbe() -> Element {
+    let positioned = use_carousel_positioned();
+    rsx! { span { "data-probe": positioned() } }
+}
+
+#[component]
+fn PositionedCarousel() -> Element {
+    rsx! {
+        Carousel { aria_label: "Featured photos",
+            PositionedProbe {}
+            CarouselContent {
+                CarouselItem { index: 0usize, "One" }
+                CarouselItem { index: 1usize, "Two" }
+            }
+        }
+    }
+}
+
+#[test]
+fn use_carousel_positioned_is_false_before_the_first_positioning() {
+    // No effect runs in a server render, so the scroller has not been positioned: the hook and the
+    // root's `data-positioned` both read `false`.
+    let html = render(PositionedCarousel);
+    assert!(html.contains("data-probe=false"), "{html}");
+    assert!(html.contains("data-positioned=false"), "{html}");
+}
