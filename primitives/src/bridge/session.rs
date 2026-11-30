@@ -479,7 +479,8 @@ pub enum FlightStep {
         #[serde(rename = "boundMs")]
         bound_ms: u32,
     },
-    /// `to` takes the name (when it is on screen) and the page captures the new state: the flight runs.
+    /// Once the images inside `to` are decoded, `to` takes the name (when it is on screen) and the page captures
+    /// the next state: the flight runs.
     Land {
         /// The element the flight arrives at.
         to: Target,

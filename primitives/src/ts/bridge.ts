@@ -1337,11 +1337,14 @@ function scope(raw?: DioxusChannel): Scope {
     flight(spec) {
       const d = W.document;
       if (spec.op === "land") {
-        // the target takes the name and the update callback resolves
-        const to = resolve(spec.to);
-        if (!release) return;
-        if (onScreen(to)) name((landed = to), true);
-        release();
+        // once its images are decoded (so it has its box), the target takes the name and the update callback resolves
+        const to: HTMLElement | null = resolve(spec.to);
+        const images: HTMLImageElement[] = to ? Array.from(to.querySelectorAll("img")) : [];
+        Promise.all(images.map((img) => img.decode().catch(() => {}))).then(() => {
+          if (!release) return;
+          if (onScreen(to)) name((landed = to), true);
+          release();
+        });
       } else if (spec.op === "reverse") {
         // the pseudo-elements' animations reverse once they exist
         back = true;

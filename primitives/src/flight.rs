@@ -16,8 +16,8 @@
 //!
 //! - **Open.** The dialog holds its open state back while the page captures the screen with the source
 //!   named, then opens. The page stays as it was captured (the update callback's promise is pending) until the
-//!   target of the item reports [`FlightTargetProps::ready`] (a carousel positioned at the slide), or
-//!   [`BOUND`]: the name moves to the target and the browser flies.
+//!   target of the item reports [`FlightTargetProps::ready`] (a carousel positioned at the slide) and its
+//!   images are decoded, or [`BOUND`]: the name moves to the target and the browser flies.
 //! - **Close.** During the entry the flight plays back: the pseudo-elements' own animations reverse, and the
 //!   dialog closes when the flight has ended (`data-dx-flight="reverse"` hides it in the frame the transition
 //!   ends). Otherwise (after the entry, or after an open without a flight) a new flight runs from the target
