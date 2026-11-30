@@ -35,7 +35,8 @@ table's typing pass (its unknown share fell from 7.93 % to 4.38 %, against a 2 %
 popover fade-out and preview Style-tab specs made stable, and rows 517, 528 and 530 closed. Row 535's fly-in for the
 rest of the dialog family and row 523's remainder wait until after the ports (owner 2026-11-29: "Keep both after the
 ports"). Next in the order: row 545 (the Lightbox opens in place at any item with its fly-in; the owner's bug
-report of 2026-11-30), then row 544 (only with the owner's approval), then the ports. The same session evaluated a functional core and a graph as the single source of truth
+report of 2026-11-30), then row 546 (the fly-in on View Transitions, the construction the owner approved on
+2026-11-30), then row 544 (only with the owner's approval), then the ports. The same session evaluated a functional core and a graph as the single source of truth
 ([`research/functional-core-and-graph-ssot-2026-11-19.md`](./research/functional-core-and-graph-ssot-2026-11-19.md)); its
 steps 1 and 2 are row 542 (approved), and its step 3 (the code graph explorer reads the item table) is approved too, to be
 built after the table passes its proof (owner 2026-11-19: "ok"). On 2026-11-20 the owner held the batch ("Not yet") for an evaluation of the Vine

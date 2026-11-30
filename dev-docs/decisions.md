@@ -221,3 +221,10 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   2026-11-29: "Grant, from merged build"): its stylesheet adds 557 B to the shared component bundle every page loads, and
   its own page is new, so `scripts/check-output-budgets.css.budgets.tsv` is written from the release build of the merged
   batch of 2026-11-29 once its suite is green.
+- The fly-in runs on same-document View Transitions, not on a FLIP of the real media nor on a caller-defined ghost (owner
+  2026-11-30: "record it"): the source and the target share a `view-transition-name` for the flight, the browser flies and
+  cross-fades their own pixels above the top layer, a close mid-entry reverses the flight's animations, and an engine
+  without the API gets the plain fade. The pointer is captured for the flight's duration, which is not a UX issue (owner:
+  "the pointer being briefly unavailable after a user-interaction and during a transition is really not a UX issue").
+  Row [546](./backlog/546-fly-in-through-view-transitions.md) builds it after row
+  [545](./backlog/545-lightbox-opens-in-place-at-any-index.md).

@@ -60,6 +60,12 @@ browser. If the `main` demo slides there, the non-windowed path has a second cau
 
 ### Construction
 
+The flight half of this row (the flight measured before its target is in place) is subsumed by row
+[546](./546-fly-in-through-view-transitions.md) (owner 2026-11-30, "record it"): there the open resolves only once the
+target reports `ready`, and the old screen stays painted until then. This row keeps the carousel's half, so the open is
+right on every path, the plain fade included.
+
+
 The carousel's first position is part of the open, not an effect after it:
 
 1. The windowed carousel's first active alignment is instant and happens before the content is shown. The
