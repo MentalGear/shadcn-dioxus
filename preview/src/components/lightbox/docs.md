@@ -33,7 +33,11 @@ The slides are mounted through a windowed carousel, so a list of tens of thousan
 
 ## Fly-in
 
-Pass `fly_in` and the shown slide grows out of the item that was pressed and shrinks into the item shown when it closes. `fly_in` is a callback from an index to that item's source: create a source per item with `use_lightbox_source()`, spread `source.attributes()` on the thumbnail, and return it for its index. An item with no source on screen (a thumbnail scrolled out of a virtual list), a missing `fly_in` and `prefers-reduced-motion: reduce` all give the plain fade.
+Pass `flight` and the thumbnail of the item pressed flies into its slide, and the slide shown flies back into its own thumbnail when the lightbox closes. Create the handle with `use_flight()` (from the dialog component) and spread `flight.source(index)` on each thumbnail.
+
+The flight is the browser's View Transition: the thumbnail and the slide share one `view-transition-name` (`dx-flight`) for the flight only, and the browser flies and cross-fades their own pixels above the dialog. The page behind stays on screen until the carousel stands at the slide (at most 300 ms), so the lightbox never shows another slide first. A close during the fly-in plays the flight back. While a flight runs (about 300 ms) the page takes no pointer input.
+
+A browser without View Transitions, `prefers-reduced-motion: reduce`, and an item with no thumbnail on screen (scrolled out of a virtual list) give the plain fade. Restyle the flight with `::view-transition-group(dx-flight)`, `::view-transition-image-pair(dx-flight)`, `::view-transition-old(dx-flight)` and `::view-transition-new(dx-flight)`.
 
 ## Not in this version
 

@@ -20,8 +20,8 @@
 //!   [`BOUND`]: the name moves to the target and the browser flies.
 //! - **Close.** During the entry the flight plays back: the pseudo-elements' own animations reverse, and the
 //!   dialog closes when the flight has ended (`data-dx-flight="reverse"` hides it in the frame the transition
-//!   ends). After the entry a new flight runs from the target of the item shown to that item's source; the
-//!   dialog closes inside it with no exit of its own.
+//!   ends). Otherwise (after the entry, or after an open without a flight) a new flight runs from the target
+//!   of the item shown to that item's source, and the dialog closes inside it with no exit of its own.
 //! - **Without a flight.** No View Transitions, `prefers-reduced-motion: reduce`, a source that is not on screen
 //!   (a virtual list dropped the item, or it is scrolled out of the window) or the native arm: the dialog opens
 //!   and closes with its plain motion.
