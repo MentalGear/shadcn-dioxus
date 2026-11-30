@@ -1036,13 +1036,9 @@ fn no_aria_live_before_carousel_autoplay_has_mounted() {
 #[component]
 fn AutoplayCarouselNotPlaying() -> Element {
     // `default_playing: false` -- deliberately never `true` in this
-    // fixture. The `rotating=true` (ticking) case needs a real
-    // `sleep().await` registration, which `crate::sleep::sleep`
-    // asserts requires "a Tokio 1.x runtime" (`render_immediate`
-    // panics under a plain `#[test]`, with no reactor
-    // present) -- a synchronous SSR unit test has none, and adding one
-    // just to spawn-and-immediately-abandon a timer would test the
-    // runtime, not this component. The actual tick -> advance ->
+    // fixture. The `rotating=true` (ticking) case needs a clock, and a
+    // synchronous SSR unit test has none (`crate::sleep::sleep` never
+    // completes without a Tokio runtime). The actual tick -> advance ->
     // aria-live="off" round trip is exercised in a browser instead,
     // `playwright/carousel-rewind-autoplay.spec.ts`'s own "autoplay" describe block,
     // where a real browser's own JS timer backs it.
