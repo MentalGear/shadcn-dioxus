@@ -19,6 +19,13 @@ effect belong in the library at all?": "yes"). The one construction is below.
 
 ## Status / trigger
 
+SUPERSEDED for the Lightbox, the photo wall and the dialog demo by [row 546](./546-fly-in-through-view-transitions.md)
+(2026-11-30, lane `flight-view-transitions`): the fly-in runs on same-document View Transitions, and this row's FLIP
+(`primitives/src/dialog_flight.rs`, `use_lightbox_source`, `LightboxSource`, `DialogMedia`, the `data-dx-lightbox-*`
+CSS) is deleted. Its two `onmounted` handles (the grant `mounted=2`) are freed. What stays open here is the fly-in for
+the rest of the dialog family after the ports (owner 2026-11-29: "Keep both after the ports"), on row 546's
+construction. The text below is the FLIP's record.
+
 BUILT 2026-11-28 for the modal Dialog, in the batch of 2026-11-27. The owner approved the row 2026-11-19 ("yes"), ordered the
 Lightbox before the Rust ports 2026-11-28 ("also put the lightbox before starting new rust porting work") and scoped it to
 what the Lightbox component's version 1 (row 543) uses ("only lightbox v1 before the rust port, not the full version").

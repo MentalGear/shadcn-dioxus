@@ -30,8 +30,14 @@ async function openPage(page: Page, reducedMotion: "no-preference" | "reduce" = 
   await demoFrame(page).scrollIntoViewIfNeeded();
 }
 
+/** Waits until no view transition runs: the page takes no pointer input while the fly-in flies (row 546). */
+async function landed(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.matches(":active-view-transition"))).toBe(false);
+}
+
 async function openGallery(page: Page, at = 0, how: "pointer" | "keyboard" = "pointer") {
   const t = thumb(page, at);
+  await landed(page);
   await t.scrollIntoViewIfNeeded();
   if (how === "pointer") await t.click();
   else {
@@ -40,6 +46,7 @@ async function openGallery(page: Page, at = 0, how: "pointer" | "keyboard" = "po
   }
   await expect(dialog(page)).toBeVisible();
   await expect(counter(page)).toHaveText(new RegExp(`^${at + 1} / 8$`));
+  await landed(page);
 }
 
 test.describe("lightbox paging", () => {

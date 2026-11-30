@@ -173,7 +173,7 @@ test.describe("lightbox demo", () => {
     await next.click();
     await expect(counter(page)).toHaveText("4 / 8");
     await expect.poll(async () => (await frames(page)).at(-1)?.slide).toBe("3");
-    const target = await rect(page, "dialog[open] [data-selected] [data-dx-flight-target]");
+    const target = await restingRect(page, "dialog[open] [data-selected] [data-dx-flight-target]");
     const shown = await rect(page, `[data-lightbox-thumb="3"] img`);
     const opened = await rect(page, `[data-lightbox-thumb="1"] img`);
     const from = (await frames(page)).length;
@@ -273,12 +273,13 @@ test.describe("photo wall", () => {
     await expect.poll(async () => (await frames(page)).at(-1)?.slide).toBe("4");
     // The wall behind the lightbox follows the slide; wait for its scroll to come to rest.
     await expect(grid.locator('[data-grid-cell="0:4"]')).toHaveCount(1);
-    const shown = await restingRect(page, '[data-grid-cell="0:4"] [data-photo-img]');
-    const target = await rect(page, "dialog[open] [data-selected] [data-dx-flight-target]");
+    const target = await restingRect(page, "dialog[open] [data-selected] [data-dx-flight-target]");
     const from = (await frames(page)).length;
     await page.keyboard.press("Escape");
     const flight = await afterFlight(page, from);
     await closed(page);
+    // The flight lands on the tile where it is: the wall may move under the flight (focus returns to it).
+    const shown = await restingRect(page, '[data-grid-cell="0:4"] [data-photo-img]');
     expectFlightFromTo(flight, target, shown);
   });
 
@@ -287,11 +288,14 @@ test.describe("photo wall", () => {
     await grid.locator('[data-grid-cell="0:1"]').click();
     await afterFlight(page, 0);
     await expect(counter(page)).toHaveText(/^2 \/ 90.000$/);
+    // The photo shown is 0:2; the clicked cell 0:1 stays mounted as the grid's active cell.
+    await page.locator("dialog[open]").getByRole("button", { name: "Next slide" }).click();
+    await expect(counter(page)).toHaveText(/^3 \/ 90.000$/);
     await grid.evaluate((el) => {
       el.scrollLeft = 20000;
       el.scrollTop = 6000;
     });
-    await expect(grid.locator('[data-grid-cell="0:1"]')).toHaveCount(0);
+    await expect(grid.locator('[data-grid-cell="0:2"]')).toHaveCount(0);
     const from = (await frames(page)).length;
     await page.keyboard.press("Escape");
     await closed(page);
@@ -299,26 +303,29 @@ test.describe("photo wall", () => {
     expect(closing.filter((f) => f.g || f.vt || f.named), "a flight ran to a tile that is not on screen").toEqual([]);
   });
 
-  test("the justified layout: an open flies the tile into its slide and the close flies back", async ({ page }) => {
+  test("the justified layout: an open flies the tile into its slide and the close flies from the slide", async ({ page }) => {
     await setup(page);
     // photo_wall demo, button order: the layout toggle's Grid and Justified items first.
     await demoRole(page, "button", 1, VARIANT).click();
     const justified = demoFrame(page, VARIANT).locator('[data-virtual-grid="justified"]');
     await expect(justified.locator('[data-grid-index="4"]')).toBeVisible();
-    const source = await rect(page, '[data-grid-index="4"] [data-photo-img]');
     const from = (await frames(page)).length;
     await justified.locator('[data-grid-index="4"] [data-photo-img]').click();
     const flight = await afterFlight(page, from);
     await expect(counter(page)).toHaveText(/^5 \/ 90.000$/);
+    // The click reveals the tile (the wall can scroll before the capture), so its box is read where it rests.
+    const source = await restingRect(page, '[data-grid-index="4"] [data-photo-img]');
     const target = await rect(page, "dialog[open] [data-selected] [data-dx-flight-target]");
     expectFlightFromTo(flight, source, target);
     expect(flight.filter((f) => f.dlg && f.slide !== "4").map((f) => f.slide), "a frame painted another slide").toEqual([]);
+    // The close starts a flight from the slide. Where it lands is not asserted here: once the dialog closes, the
+    // justified wall replaces the tile's photo with its placeholder image, so the flight's end element leaves mid-flight.
     const back = (await frames(page)).length;
-    const tile = await rect(page, '[data-grid-index="4"] [data-photo-img]');
     await page.keyboard.press("Escape");
     const closing = await afterFlight(page, back);
     await closed(page);
-    expectFlightFromTo(closing, target, tile);
+    const first = closing.find((f) => f.g)!.g!;
+    expect(dist(first, target), "the close flight starts at the slide").toBeLessThan(dist(source, target) * 0.25);
   });
 });
 
