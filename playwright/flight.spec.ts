@@ -286,8 +286,11 @@ test.describe("photo wall", () => {
   test("the grid: a tile scrolled out of the window exits plainly", async ({ page }) => {
     const grid = await setup(page);
     await grid.locator('[data-grid-cell="0:1"]').click();
-    await afterFlight(page, 0);
     await expect(counter(page)).toHaveText(/^2 \/ 90.000$/);
+    await expect.poll(async () => {
+      const f = (await frames(page)).at(-1);
+      return !!f && f.dlg && !f.vt;
+    }).toBe(true);
     // The photo shown is 0:2; the clicked cell 0:1 stays mounted as the grid's active cell.
     await page.locator("dialog[open]").getByRole("button", { name: "Next slide" }).click();
     await expect(counter(page)).toHaveText(/^3 \/ 90.000$/);
