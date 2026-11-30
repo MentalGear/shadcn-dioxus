@@ -1,7 +1,7 @@
 ---
 id: 535
 title: "The dialog family gets a lightbox fly-in: the clicked item grows into the modal's media and shrinks back, proven on the photo wall"
-status: "BUILT 2026-11-28 for the modal Dialog, in the batch of 2026-11-27. The owner approved the row…"
+status: "SUPERSEDED for the Lightbox, the photo wall and the dialog demo by row 546 (2026-11-30, lane…"
 size: "M (inferred): four S to M parts"
 area: primitives
 js-grant: mounted=2
