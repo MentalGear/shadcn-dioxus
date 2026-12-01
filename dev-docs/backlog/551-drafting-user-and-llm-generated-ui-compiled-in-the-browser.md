@@ -1,6 +1,6 @@
 ---
 id: 551
-title: "Drafting user- and LLM-generated UI: a draft is an ordinary Dioxus crate, compiled by the real rustc in the browser in edit mode"
+title: "Drafting user- and LLM-generated UI: a draft is an ordinary Dioxus crate on the prelude, compiled by the real rustc in the browser, loaded lazily"
 status: "APPROVED 2026-12-01. It is a product addition on top of the library, recorded as a scope decision…"
 size: "L (inferred)."
 area: tooling
@@ -11,41 +11,68 @@ updated: 2026-12-01
 
 ## Item
 
-A drafting mechanism for UI that a user or an LLM writes, on top of the library. A draft composes our real
-components with custom logic, shows each edit while it is being made, and is kept as the file itself. The example: a
-Lightbox over the photo wall whose slides swipe up to add the photo to an album and down to delete it. Rows
+A drafting mechanism for UI that a user or an LLM writes. A draft composes our real components with custom logic,
+shows each edit while it is being made, and is kept as the file itself. The example: a Lightbox over the photo wall
+whose slides swipe up to add the photo to an album and down to delete it. Rows
 [548](./548-public-gesture-primitive-an-axis-with-snap-points.md) (the gesture primitive) and
 [549](./549-public-view-transition-primitive.md) (the view-transition primitive) supply the swipe and the re-layout.
 
-**The construction:**
+**Drafting is not a mode of the library.** It is the library's ordinary authoring loop hosted in the browser:
+- the prelude (row [552](./552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md));
+- the docs (row [553](./553-docs-output-one-composer-html-markdown-and-llms-txt.md));
+- the test harness;
+- check, then test, then render.
 
-- **A draft is one ordinary Dioxus crate.** Its `rsx`, its components and its logic are plain Rust, and keeping a draft
-  means keeping the file.
-- **Edit mode carries the real `rustc`, compiled to WebAssembly** (Weblings-style). A one-time, cached download checks
-  and compiles the draft against `draft_prelude`, the library half's facade crate (row
-  [552](./552-draftable-library-rule-types-colour-contract-and-the-draft-prelude.md)).
-  - `rustc` is the only checker. Its error codes, spans and suggestions are what a user or an LLM repairs a draft
-    from, and `rustfix` applies the suggestions.
-  - Viewing a draft needs only its finished `.wasm`, not the toolchain.
-- **The macros run inside that `rustc`, through its own procedural-macro bridge.** `rsx!`, `#[component]` and
-  `#[derive(Props)]` come from `dioxus-core-macro`, which is linked statically into the browser `rustc`'s macro
-  loader, or loaded as a WebAssembly module once `rustc` supports that. Spans are the real ones, so an error points
-  into the draft's own `rsx`; no span map and no second expansion exist.
-- **Structure edits take Dioxus's own hot-reload path.** As in `dx serve`, the `rsx` is diffed and templates are sent
-  to the running draft; the receiver, `dioxus-devtools`, is already in our lockfile. The compiler runs only for edits
-  that change code.
-- **Isolation by construction.**
-  - The draft runs in a sandboxed iframe on an opaque origin.
-  - `rustc` resolves names only from `draft_prelude` and `std`. On `wasm32-unknown-unknown`, `std` has no file system
-    and no network.
-  - `#![forbid(unsafe_code)]` rules out raw WebAssembly imports.
-  - A draft that never returns, such as an endless loop, is caught by a heartbeat from the editor, which replaces the
-    unresponsive iframe and reports it as a diagnostic. That holds only where the browser runs the sandboxed iframe
-    in its own process; confirm per engine when the row opens (Residue).
-- **Versions.** A draft is a crate, so its own `Cargo.toml` records the library version. A renamed prop reaches it
-  through row 552's `#[deprecated]` aliases, which `rustfix` migrates.
-- **The reference for users and LLMs is the library's own documentation.** That is each component's `docs.md` and its
-  `variants/` (already compiled by the build), and the rustdoc of `draft_prelude`. There is no separate catalogue.
+The whole design, its map and its sources: [`drafting-ui-one-owner-per-fact-2026-12-01.md`](../research/drafting-ui-one-owner-per-fact-2026-12-01.md). This row is only the host. It applies the principle in [`decisions.md`](../decisions.md): every fact has exactly one
+owner, the party that cannot be wrong about it.
+
+1. **A draft is an ordinary Dioxus crate on the prelude.** Its `rsx`, its model, its `update` and its `view` are plain
+   Rust, and keeping a draft means keeping the file. Its own `Cargo.toml` records the library version, and a renamed
+   prop reaches it through row 552's `#[deprecated]` aliases, which `rustfix` migrates.
+2. **The real `rustc` runs in the browser, loaded lazily.**
+   - **What needs no toolchain:** viewing a draft needs only its compiled `.wasm`. Editing its structure (text, static
+     attributes, element structure) goes through Dioxus's own hot reload, as in `dx serve`: the `rsx` is diffed and
+     templates are sent to the running draft, whose receiver, `dioxus-devtools`, is already in our lockfile.
+   - **What downloads, and when:** the toolchain downloads on the first edit that changes logic. That is about 7 MB of
+     `rustc` compiled to WebAssembly (Weblings-style), plus 36 MB of metadata to check and 52 MB of libraries to
+     build, gzipped (measured below), cached once.
+   - **It runs in a long-lived Worker,** which keeps the metadata and `rustc`'s incremental state between rounds, the
+     way a language server stays warm.
+   - **`rustc` is the only checker.** Its error codes, spans and suggestions are what a user or an LLM repairs a draft
+     from.
+3. **Dioxus's macros run inside that `rustc`, through its own procedural-macro bridge.** `rsx!`, `#[component]` and
+   `#[derive(Props)]` (from `dioxus-core-macro` in 0.7 and `dioxus-vdom-macro` from 0.8), and the derives the prelude's
+   model needs, are linked statically into the browser `rustc`'s
+   macro loader, or loaded as WebAssembly modules once `rustc` supports that. Spans are the real ones, so an error
+   points into the draft's own `rsx`.
+4. **The capability policy.** The prelude is the same crate every user imports; the restriction is only in what the
+   host passes to `rustc`.
+   - `rustc` is given only the prelude and `std`, so the prelude's export list is the draft's complete list of
+     capabilities. On `wasm32-unknown-unknown`, `std` has no file system and no network.
+   - The draft runs in a sandboxed iframe on an opaque origin.
+   - `#![forbid(unsafe_code)]` rules out raw WebAssembly imports.
+   - A heartbeat from the editor replaces a draft that never returns, such as an endless loop, and reports it as a
+     diagnostic. That holds where the browser runs the sandboxed iframe in its own process (Residue).
+5. **The feedback pipeline.** Stages run cheapest first and only the first failing one reports, errors before
+   warnings.
+   1. A check, without building.
+   2. The draft's message-sequence tests, headless, through row 552's test harness.
+   3. A render at phone and laptop widths, with overflow reported.
+
+   `rustfix` applies `rustc`'s suggestions.
+6. **Across a code edit, the user notices nothing they own.**
+   - The host replays the message log through the new `update` (row 552), so the model survives fields that change
+     shape.
+   - It refocuses the element with the same declared identity (role and `Label`) and restores each identified scroll
+     container's position. The platform owns focus and scroll; the host only re-applies them.
+   - An animation in progress restarts.
+7. **Agents operate a draft the way a user does:** they find elements by the declared identities and act through the
+   UI or through messages. The message log records what they did.
+8. **Streaming arrives in whole Rust items.** An item is complete once its closing brace arrives, so an LLM's draft
+   is shown item by item. A component that has not arrived yet renders as a placeholder, and errors are held until
+   the stream ends (OpenUI Lang's rule). No tolerant parser is needed.
+9. **The reference for users and LLMs is the library's documentation** (row 553): the HTML and Markdown pages,
+   `llms.txt`, and the prelude's reference within its size budget. There is no separate catalogue.
 
 The owner's words (2026-12-01), in order:
 
@@ -58,28 +85,32 @@ The owner's words (2026-12-01), in order:
 - "Very well, file all properly. But also add to the row that when it is opened, but before the work is started, to
   check for the upcoming dioxus release if it might change anything to the plan."
 - "I approve, make sure all is properly documented. Also set the spikes when relevant when the row opens, not now."
+- On the design summary: "very well, make sure all is documented properly. also the check again with latest dioxus in
+  development to ensure when the relevant rows for this design builds, it is in line with what comes".
 
 ## Status / trigger
 
 APPROVED 2026-12-01. It is a product addition on top of the library, recorded as a scope decision in
-[`decisions.md`](../decisions.md). It comes after the ports and after row 552, the library half it compiles against.
+[`decisions.md`](../decisions.md). It comes after the ports and after row 552; row 553 does not wait.
 
 **When the row opens, before any work, in this order:**
 
-1. **The Dioxus release check.** Check the next Dioxus release after the version in the workspace's `Cargo.toml`
-   against this plan: read its release notes or changelog, its roadmap and the open work in its repository. Write the
-   findings into this row with sources and dates, and change the plan where they reach it. Look for:
-   - hot reload and hot-patching (subsecond) running in the browser;
-   - the split of `dioxus-core-macro` into libraries, as `dioxus-rsx` is today;
-   - changes to procedural macros or to wasm-bindgen's post-link step;
-   - exporting components as Web Components;
-   - changes to the component and Props model.
+1. **The Dioxus check.** Repeat the check of 2026-12-01 (below) against the then-current Dioxus: its release notes or
+   changelog, its roadmap, its main branch and its open work. Write the findings into this row with sources and
+   dates, and change the plan where they reach it. Rows 552 and 553 do the same when they open. Look for:
+   - hot reload and hot-patching (subsecond) in the browser;
+   - the split of `dioxus-core-macro` into libraries;
+   - changes to procedural macros or wasm-bindgen's post-link step;
+   - Web Components;
+   - the component, Props and Store model;
+   - accessibility in Dioxus or Blitz;
+   - official LLM tooling or an in-browser playground.
 
    Also check `rustc`'s WebAssembly procedural macros
    ([rust-lang/rust#157709](https://github.com/rust-lang/rust/pull/157709), a draft on 2026-12-01) and the state of the
    in-browser `rustc` projects.
-2. **The spikes.** Choose the ones that are still relevant after step 1 (owner 2026-12-01: "set the spikes when
-   relevant when the row opens, not now"). None runs before the row opens. The candidates are under Detail.
+2. **The spikes.** Choose the ones still relevant after step 1 (owner 2026-12-01: "set the spikes when relevant when
+   the row opens, not now"). None runs before the row opens. The candidates are under Detail.
 
 ## Size
 
@@ -87,6 +118,29 @@ L (inferred).
 
 ## Detail
 
+- **Dioxus in development, checked 2026-12-01** (a sub-agent, through summaries of GitHub and the Dioxus site; PR numbers
+  as relayed). Row [525](./525-dioxus-0-8-readiness-ledger.md), the 0.8 readiness ledger, holds the items for the whole
+  repository.
+  - **Releases.** The latest stable is 0.7.11 (2026-11-27, a CLI-only patch). The latest pre-release is
+    0.8.0-alpha.4 (2026-11-27), which `main` carries. No date for a stable 0.8 is stated. The 0.8 roadmap
+    (https://github.com/DioxusLabs/dioxus/discussions/5024) has "no plans to drastically change state management or
+    fullstack".
+  - **The macro crate is renamed in 0.8.** `dioxus-core-macro` becomes `dioxus-vdom-macro` (alpha.4, #6021 and #6024),
+    and `dioxus-core` becomes `dioxus-vdom` behind a new `dioxus-core` facade; the `dioxus::core` paths stay.
+    `#[component]` and `#[derive(Props)]` stay inside the macro crate, with no stated plan to split them out. Item 3's
+    static link names the macro crate of the Dioxus version the row builds on.
+  - **`rsx!` expands to a const builder API that can be used directly, with trait-based elements and
+    `define_elements!`** (alpha.2, #5554). To evaluate when the row opens, as inference: the builder could carry
+    structure edits as data without the macro, and row 552's declared semantics could render through typed elements.
+  - **Hot reload is driven by the `dx` CLI.** The diffing crate (`dioxus-rsx-hotreload`, pure `syn` and `quote`) and
+    the receiver (`dioxus-devtools`, optional in `dioxus-web` from alpha.4, #6028) are separate crates, but no
+    in-browser path or official playground exists. This row's host runs the diffing itself in the browser and feeds
+    the draft's receiver; spike 3 measures it.
+  - **Subsecond hot-patching runs on wasm only under `dx`** (alpha.2, #5843), so this row does not rely on it.
+  - **No official LLM tooling:** `dioxuslabs.com/llms.txt` is not found, and only a community MCP server exists. Row
+    553's `llms.txt` is ours.
+  - **The edition is 2024** from 0.8.0-alpha.0.
+  - **Not verified:** the Stores API on `main`, and the comments of the roadmap discussion.
 - **Evidence, measured or verified 2026-12-01.**
   - `rsx!` in `dioxus-core-macro` 0.7.9 is `syn::parse::<dioxus_rsx::CallBody>` followed by `into_token_stream`.
     `#[component]` and `#[derive(Props)]` are about 2,600 lines in the same crate, written on `syn`, `quote` and
@@ -99,60 +153,92 @@ L (inferred).
     - full libraries (enough to compile and link): 216 MB raw, 52 MB gzipped.
 
     That was an LLVM build, which would be rebuilt with the browser toolchain's exact `rustc`.
-  - For comparison, the preview's whole graph: 323 MB raw and 86 MB gzipped of libraries. The site's finished `.wasm`:
-    21 MB raw, 5.6 MB gzipped.
+  - For comparison, the preview's whole graph is 323 MB raw and 86 MB gzipped of libraries, and the site's finished
+    `.wasm` is 21 MB raw and 5.6 MB gzipped.
   - The owner reports that Weblings' playground is about 7 MB, and that a hello world compiles in milliseconds to
     seconds.
-- **How this construction was reached.** Each earlier version was taken apart until every remaining cause was a
-  platform limit or a deliberate choice.
-  - **A JSON tree** was rejected: a second language that needs code generation to keep a draft.
-  - **An `rsx` interpreter with a reflected registry** was rejected: its checker reimplemented Rust's rules for prop
-    values.
-  - **`FromDraft` conversions with a `model!` macro** were rejected: still an interpreter, a second model
-    description, and a parity gate, with less expressiveness.
-  - **Pre-expanding `rsx!` outside `rustc`** was rejected: it needs a span map back to the draft, which the macro bridge
-    makes unnecessary.
-  - **An LLM evaluation of two modes** was dropped once there was one mode. Its proof purpose is taken by the fix
-    corpus below.
-- **Lessons from Declare** (2026-12-01). The sources: the article, a declarative UI language for humans and AIs
-  (https://davidtemkin.github.io/declarelang/), and its Hacker News thread
-  (https://news.ycombinator.com/item?id=50622854), read in full and through summaries of about 60 of 98 comments. The
-  article's evaluations are single runs. Each lesson was taken apart to its root, and this is where each ended:
+- **How this construction was reached.** Each version was taken apart until every remaining cause was a platform limit
+  or a deliberate choice.
+  - **A JSON tree:** a second language that needs code generation to keep a draft.
+  - **An `rsx` interpreter with a reflected registry:** its checker reimplemented Rust's rules for prop values.
+  - **`FromDraft` conversions with a `model!` macro:** still an interpreter, a second description of the model, and a
+    parity gate.
+  - **Pre-expanding `rsx!` outside `rustc`:** it needs a span map, which the macro bridge makes unnecessary.
+  - **A facade crate only for drafts:** it became the library's own prelude, because everything a draft needs (a narrow
+    vocabulary, a test harness, a size budget) is what every user needs.
+  - **An LLM evaluation:** dropped once there was one mode; the fix corpus and deterministic tests are the proof.
+- **Lessons from Declare** (2026-12-01).
+  - **Sources:**
+    - the article (https://davidtemkin.github.io/declarelang/), read in full;
+    - its skill file (https://raw.githubusercontent.com/davidtemkin/declarelang/main/skill/SKILL.md);
+    - its Hacker News thread (https://news.ycombinator.com/item?id=50622854), read through summaries of about 60 of 98
+      comments.
+
+    The article's evaluations are single runs, and its language reference returned an error. Each lesson was taken
+    apart to its root, and this is where each ended:
   - **Diagnostics with a code, a span and a fix:** `rustc`'s own errors and suggestions, applied by `rustfix`.
-  - **A verification ladder:** `rustc` is the one static check, and the fix corpus is the proof.
-  - **Reads that cannot be followed are errors, never silent fallbacks:** name resolution in `rustc`.
-  - **Handlers without page access:** the `draft_prelude` facade and the sandboxed iframe.
+  - **A verification ladder:** the feedback pipeline, with `rustc` as its one static check.
+  - **Reads that cannot be followed are errors:** name resolution in `rustc`.
+  - **Handlers without page access:** the capability policy.
   - **Version stamps:** the draft's `Cargo.toml` and row 552's deprecations.
-  - **A language reference for LLMs:** the library's own docs and compiled `variants/`.
-  - **Typed URLs and required labels:** row 552's `Href` and `Label`.
-  - **Contrast:** row 552's colour contract.
-  - **The thread's objection that models have no training data for a new language:** it does not apply, because a draft
+  - **A drift check against hand-built overlays:** row 552's prelude offers no hand-built measuring or focus.
+  - **A help command:** `rustc --explain`, and a lookup over the prelude's reference (row 553).
+  - **A language reference for LLMs:** row 553's output, within row 552's size budget.
+  - **Typed URLs, required labels, contrast:** row 552's `Href`, `Label` and colour contract.
+  - **The thread's objection that models lack training data for a new language:** it does not apply, because a draft
     is `rsx` and Rust.
-- **Candidate spikes, chosen when the row opens.** Each has a fallback, and the draft's format is the same `rsx` crate
-  under every fallback.
-  1. **The browser toolchain builds and links a small Dioxus web app against `draft_prelude`.** That needs a matching
-     `rustc` version, a linker for a multi-MB output, and wasm-bindgen's post-link step in the browser.
+- **Compared with Slint** (2026-12-01, independently, by a sub-agent).
+  - **Slint owns its language,** so one front end serves as checker, interpreter, code generator and language server.
+    SlintPad previews every keystroke from one module measured at 4.7 MB gzipped, and keeps the app's state across
+    reloads.
+  - **Slint's web target renders into a `<canvas>`,** and its docs say "Accessibility features (such as screen readers)
+    are not available" and that it "is currently not recommended for building general-purpose web applications"
+    (https://docs.slint.dev/latest/docs/slint/guide/platforms/web/).
+  - **SlintPad runs no Rust logic,** so it cannot run a draft such as the triage example.
+  - **Slint's royalty-free licence forbids apps that expose "the Software's APIs"** (https://slint.dev/terms-and-conditions).
+  - **What was taken from it, each at its root:**
+    - accessibility identity for tests and agents became row 552's declared semantics;
+    - its purity rules became the single model changed only by `update`;
+    - its state across reloads became the message log;
+    - its small footprint became this row's lazy toolchain;
+    - its Markdown docs and `llms.txt` became row 553.
+  - **The verdict:** the DOM foundation is right for a web component library.
+- **Other projects read** (2026-12-01):
+  - A2UI Express (https://developers.googleblog.com/fast-reliable-a2ui/): a prompt and a compiler from one schema. Our
+    prelude and its reference already work this way.
+  - OpenUI Lang (https://www.openui.com/docs/openui-lang/specification): errors held until a stream ends, taken for
+    streaming.
+  - Slab (https://github.com/stencil-hq/slab): golden-output tests, which our Playwright specs already cover.
+  - Exact (https://github.com/expo/exact): one command surface for agents, which agrees with item 7.
+- **Candidate spikes, chosen when the row opens.** Each has a fallback, and the draft's format is the same crate under
+  every fallback.
+  1. **The browser toolchain builds and links a small Dioxus web app on the prelude.** That needs a matching `rustc`
+     version, a linker for a multi-MB output, and wasm-bindgen's post-link step in the browser.
      - Fallback: the interpreter construction of 2026-12-01 (`FromDraft` conversions, the `model!` macro, a parity gate
        against the compiled `variants/`), as a separate engine.
-  2. **`dioxus-core-macro` runs inside the browser `rustc` through the macro bridge,** statically linked.
+  2. **Dioxus's macros run inside the browser `rustc` through the macro bridge,** statically linked.
      - Fallback: pre-expansion with the same libraries and a span map.
-  3. **Dioxus's hot-reload diffing builds for and runs in the browser,** and the time per code edit.
-     - Fallback: every edit recompiles, with the model's state serialised across reloads.
+  3. **Dioxus's hot-reload diffing runs in the browser.** Measure the share of edits it applies and the time per code
+     edit.
+     - Fallback: every edit recompiles, with the message log replayed.
   4. **The real download,** rebuilt with the browser toolchain.
+  5. **Process isolation of a sandboxed iframe per engine,** for the heartbeat.
 - **Proof.**
   - The triage example is drafted and kept, with the same per-frame behaviour as a draft and as a kept crate.
   - **The fix corpus:** for each broken draft in it, applying `rustc`'s suggestions with `rustfix` yields a draft that
     compiles.
-  - A draft that names anything outside `draft_prelude` fails to compile, and the sandboxed iframe reaches no other
-    origin.
+  - A draft that names anything outside the prelude fails to compile, and the sandboxed iframe reaches no other origin.
+  - A code edit keeps the model (by replay), the focused element and the scroll positions.
+  - A streamed draft shows each completed item, and no error appears before the stream ends.
   - A kept draft passes every gate.
   - Moving an existing animation in the example onto row 548's or row 549's primitive needs the owner's A/B approval.
-- **Residue.**
-  - The edit-mode download (about 60 MB once, inferred from the measured 52 MB plus the toolchain).
-  - The compiler-version lock between the browser `rustc` and the `draft_prelude` build.
+- **Residue** (only at boundaries we do not control).
+  - The download on the first edit that changes logic (about 60 MB once, inferred from the measured 52 MB plus the
+    toolchain).
+  - The compiler-version lock between the browser `rustc` and the prelude's build.
   - A maintained patch to the browser `rustc`'s macro loader, until `rustc` loads WebAssembly macros itself.
-  - A draft's app state is lost on a code edit unless the model is serialised across the reload.
-  - An endless loop in a draft can freeze the editor where the browser does not give the sandboxed iframe its own
-    process.
+  - Which edits Dioxus's hot reload can apply.
+  - An endless loop can freeze the editor where the browser does not give the sandboxed iframe its own process.
+  - Rust's grammar decides the streaming unit.
   - How long the in-browser `rustc` projects stay maintained. Weblings had 13 commits and none after July 2026 when
     checked on 2026-12-01; the toolchain is a swappable backend.

@@ -1,10 +1,10 @@
 ---
 id: 525
 title: "Dioxus 0.8 readiness: the ledger of what the 0.8 alphas change for this repository, with the row or construction each item lands in"
-status: "BACKLOG (checked 2026-11-15). Research-gated: nothing is taken until 0.8 is stable. 0.7.10 is not…"
+status: "BACKLOG (checked 2026-11-15, again 2026-12-01). Research-gated: nothing is taken until 0.8 is…"
 size: "S (the ledger); the migration is sized…"
 area: build
-updated: 2026-11-18
+updated: 2026-12-01
 ---
 
 # Row 525: Dioxus 0.8 readiness ledger
@@ -22,7 +22,7 @@ hold the earlier reads; this row is the one place the readiness items live.
 
 ## Status / trigger
 
-BACKLOG (checked 2026-11-15). Research-gated: nothing is taken until 0.8 is stable. 0.7.10 is not taken: its one fix
+BACKLOG (checked 2026-11-15, again 2026-12-01). Research-gated: nothing is taken until 0.8 is stable. 0.7.10 is not taken: its one fix
 is for a bin whose crate name differs from its package name, which this workspace has no instance of, and a `Cargo.lock`
 change rebuilds the warm release template for no gain. Trigger for the migration: a stable 0.8 and a library baseline
 that passes its own gates on it ([row 438](./438-blitz-native-renderer.md) is gated the same way).
@@ -75,6 +75,23 @@ What the alphas change, read from the release notes and docs.rs, with the consum
   stylesheets stay in the head after the first request (alpha.1).** Consumer: `default_checked.rs` and the form
   primitives of [row 458](./458-port-3-fc-form-and-input-primitives-and-the-native-slot-kinds.md); the SSG head.
 - **Security: an h2 DoS fix for fullstack servers (alpha.3).** No fullstack server here; the SSG is static files.
+- **Checked again 2026-12-01: 0.7.11 (2026-11-27, a CLI-only patch, not taken) and 0.8.0-alpha.4 (2026-11-27).**
+  The 0.8 roadmap (https://github.com/DioxusLabs/dioxus/discussions/5024) states no date and "no plans to
+  drastically change state management or fullstack". The alpha.4 items:
+  - **Crate renames (#6021, #6024).** `dioxus-core` becomes `dioxus-vdom` behind a new renderer-agnostic `dioxus-core`
+    facade, `dioxus-core-macro` becomes `dioxus-vdom-macro`, and `dioxus-core-template` becomes
+    `dioxus-vdom-template`. The `dioxus::core` paths keep their names. Consumers: `dioxus-attributes` and the
+    collision checker, and row [551](./551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md)'s
+    statically linked macro crate.
+  - **Pointer capture on `MountedData` (#6121, #6135, #6154).** Consumers: the recogniser of
+    [row 455](./455-port-3-gs-gestures-slider-resizable-drawer-toast-pan.md) and
+    [row 548](./548-public-gesture-primitive-an-axis-with-snap-points.md), whose capture may move from the bridge into
+    Rust.
+  - **`dioxus-timers` (#6162):** `use_interval`, `use_timeout`, `use_debounce` and `sleep`, not yet re-exported by
+    `dioxus`. Consumers: `primitives/src/sleep.rs`, and the timer commands of
+    [row 552](./552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md)'s prelude.
+  - **`dioxus-devtools` becomes optional in `dioxus-web` (#6028),** and `HotReloadingContext` moves to
+    `dioxus_rsx_hotreload`. Consumer: row 551's in-browser hot reload.
 
 **Proof when taken.** The gates and the release suite green on the 0.8 baseline; the rows above each name what their
 item becomes.

@@ -4,7 +4,7 @@ title: "One generated item table of the workspace, read by the gates; handler de
 status: "BACKLOG, steps 1-3 approved by the owner 2026-11-19. The first lane is on main (PR #203, the batch…"
 size: "S-M for the table and the first gate; S…"
 area: tooling
-updated: 2026-11-27
+updated: 2026-12-01
 ---
 
 # Row 542: one generated item table of the workspace
@@ -25,6 +25,12 @@ Three steps, approved by the owner 2026-11-19 (steps 1 and 2: "yes for 1 and 2";
 
 3. **The code graph explorer reads the table.** Approved after the table passes its proof; nothing of it is built. The
    construction is the section below.
+
+4. **One scanner** (owner 2026-12-01, with the design of rows 551-553). The props tables that `preview/build.rs`
+   generates and `check-props-docs` read the item table; the separate `scripts/props-scan` binary goes. Two `syn`
+   scanners of the same code are two owners of one fact (the principle in [`decisions.md`](../decisions.md)). The
+   component list of row [553](./553-docs-output-one-composer-html-markdown-and-llms-txt.md) (the site navigation
+   and `llms.txt`) is read from the table as well.
 
 ## Status / trigger
 
