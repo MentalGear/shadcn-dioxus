@@ -263,13 +263,17 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
         n > 0 && mounted() && explicit_virtualize.unwrap_or_else(|| n > 2 * radius + 1)
     };
 
-    let mut anchor = use_signal(|| (ctx.selected)() as isize);
+    // The window starts around the slide asked for, not around slide 0: `ctx.selected` is `0` until the
+    // slides register, so a carousel that mounts at slide `k` would render slide 0's window first and
+    // then re-anchor.
+    let start = use_hook(move || clamp_selected(*ctx.requested.peek(), *count.peek()) as isize);
+    let mut anchor = use_signal(move || start);
     // The position the next physical step should be computed relative to
     // -- see the paging effect's own doc, "Load-bearing guard" and the
     // dedicated doc just above it, for why this must be tracked
     // separately from `anchor` (which only ever moves once a physical
     // scroll has genuinely settled).
-    let mut intended = use_signal(|| (ctx.selected)() as isize);
+    let mut intended = use_signal(move || start);
 
     // Publish `count` into the shared context, and either a real
     // per-data-index id (small/non-virtualised -- the existing built-in
@@ -479,6 +483,7 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
     // A carousel that renders windowed from its first frame (created after hydration) has no
     // `false -> true` flip to react to, so its first active pass aligns too.
     let mut aligned_once = use_signal(|| false);
+    let mut positioned = ctx.positioned;
     use_effect(move || {
         let (a, active) = align_key();
         let (pa, pactive) = prev_align_key();
@@ -509,6 +514,14 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
             CAROUSEL_SNAP_RESTORE_FALLBACK_MS,
             align_str,
         ));
+        if first {
+            // The write is an instant `scrollBy` that runs in a microtask after this effect; the
+            // timer is a later task, so the scroller rests at the slide when `positioned` flips.
+            spawn(async move {
+                crate::sleep::sleep(Duration::from_millis(1)).await;
+                positioned.set(true);
+            });
+        }
     });
 
     let n = count();
@@ -603,6 +616,12 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
         }),
     ]);
 
+    // The slide the first alignment targets is the scroller's initial scroll target, so a browser that
+    // supports `scroll-initial-target` lays the scroller out at that slide: the first painted frame is
+    // already in place, with no scroll in between. The declaration stays on that slide for good: a
+    // slide's `style` string never changes after it mounts (a changed string is patched property by
+    // property, and the browser drops the shorthand `flex` with it), and the property acts only on a
+    // scroller's first layout.
     let slides = win.into_iter().map(move |item| {
         let data_index = item.data_index;
         let position = item.position;
@@ -615,8 +634,13 @@ pub fn CarouselVirtualContent<T: Clone + PartialEq + 'static>(
         let slide_id = format!("{scroller_id_now}-p{position}");
         let value = items_now[data_index].clone();
         let content = render_item.call((data_index, value));
+        let initial_target = if position == start {
+            "scroll-initial-target:nearest;"
+        } else {
+            ""
+        };
         let item_style = format!(
-            "{}scroll-snap-align:{};scroll-snap-stop:always;min-width:0;min-height:0;{}",
+            "{}scroll-snap-align:{};scroll-snap-stop:always;min-width:0;min-height:0;{}{initial_target}",
             item_basis_style(),
             align_now.as_str(),
             item_gap_padding(orientation_now)

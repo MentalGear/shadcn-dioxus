@@ -192,3 +192,26 @@ pub fn use_carousel() -> CarouselApi {
         autoplay: ctx.autoplay,
     }
 }
+
+/// Whether the nearest ancestor [`Carousel`]'s scroller rests at the selected slide after its
+/// first positioning: `false` until that first instant write has run, `true` from then on. It holds
+/// on both content paths, [`CarouselContent`] and [`CarouselVirtualContent`], so a carousel that
+/// mounts at slide `k` reports `true` only once `k` is in view; a modal that holds its entry for
+/// the slide, such as the Lightbox, reads it as its target's readiness.
+///
+/// Panics (via [`use_context`]) if called outside a [`Carousel`].
+///
+/// ## Example
+/// ```rust
+/// use dioxus::prelude::*;
+/// use dioxus_primitives::carousel::use_carousel_positioned;
+/// #[component]
+/// fn PositionedBadge() -> Element {
+///     let positioned = use_carousel_positioned();
+///     rsx! { span { "data-ready": positioned() } }
+/// }
+/// ```
+pub fn use_carousel_positioned() -> ReadSignal<bool> {
+    let ctx: CarouselContext = use_context();
+    ctx.positioned.into()
+}

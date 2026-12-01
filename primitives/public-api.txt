@@ -773,6 +773,7 @@ carousel::LoopMode  enum LoopMode  #[derive(Debug, Clone, Copy, PartialEq, Eq, D
 carousel::LoopMode::Rewind  variant Rewind
 carousel::LoopMode::Seamless  variant Seamless
 carousel::use_carousel  fn use_carousel() -> CarouselApi
+carousel::use_carousel_positioned  fn use_carousel_positioned() -> ReadSignal<bool>
 chart  mod
 chart::AreaOptions  impl Default for AreaOptions
 chart::AreaOptions  struct AreaOptions  #[derive(Clone, PartialEq, Debug)]
