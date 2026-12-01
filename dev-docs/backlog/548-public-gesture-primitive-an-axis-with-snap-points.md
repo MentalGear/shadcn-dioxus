@@ -83,6 +83,10 @@ properties, the moves of Toast, Drawer and the Lightbox, the specs.
   on snaps: a second mode of the same handle, not a second system.
 - **Lightbox.** Its slide takes the snaps rest and Down ("Close") with `Settle::Leave`; the backdrop fades by the
   progress variable; a commit closes through row 546's flight, which captures the slide where the finger left it.
+- **An A/B before each move of an existing drag** (owner 2026-12-01, [`decisions.md`](../decisions.md)): Toast,
+  Drawer, the Carousel and the Lightbox keep their current drag next to the primitive's on the preview, behind a URL
+  switch (row [443](./443-owner-measurement-kit-perf-recorder-and-impl-switch.md)'s `?dx-impl`); the old one is deleted
+  only after the owner approves the A/B on their own devices. Classification, which has no drag today, needs none.
 - **Proof.**
   - Kernel test vectors: axis lock, resistance, projection, snap choice.
   - Per-frame specs: a diagonal drag commits only its dominant axis; cards swipe vertically while the carousel still
