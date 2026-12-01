@@ -22,7 +22,7 @@ The owner's words (2026-12-01), on whether the gates run only what a documentati
 ## Status / trigger
 
 APPROVED 2026-12-01, measure first. Not started. Its neighbours are row 320 (the cargo gates' reuse) and row
-[513](./done/513-release-suite-reuse-across-spec-only-changes.md) (release-suite reuse across spec-only changes).
+[513](./513-release-suite-reuse-across-spec-only-changes.md) (release-suite reuse across spec-only changes).
 
 ## Size
 
