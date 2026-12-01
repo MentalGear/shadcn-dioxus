@@ -27,7 +27,7 @@
 //!   and closes with its plain motion.
 //!
 //! The page side is one session command of the bridge (`FlightStep`: start, land, reverse); the decision of
-//! what the dialog does next is [`Gate`], a pure state machine.
+//! what the dialog does next is `Gate`, a pure state machine.
 
 use dioxus::prelude::*;
 use dioxus_attributes::attributes;
@@ -208,177 +208,184 @@ pub fn FlightTarget(props: FlightTargetProps) -> Element {
 /// new state itself at this bound, so a late or wedged Rust side never keeps the screen frozen longer.
 pub const BOUND: std::time::Duration = std::time::Duration::from_millis(300);
 
-/// The direction of a flight.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Dir {
-    /// From the source into the dialog.
-    Open,
-    /// From the dialog back to the source.
-    Close,
-}
-
-/// Where a dialog's flight is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Phase {
-    /// No flight: the dialog shows what it was last told.
-    Idle,
-    /// The page was asked to start; its answer is pending.
-    Starting(Dir, usize),
-    /// The page is captured and stays on screen; the open waits for its target.
-    Captured(Dir, usize),
-    /// The flight runs.
-    Flying(Dir, usize),
-    /// The entry plays back to its source.
-    Reversing,
-}
-
-/// What a dialog's flight state renders on the `<dialog>`: `data-dx-flight`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub(crate) enum Mark {
-    /// The dialog's own motion.
-    #[default]
-    None,
-    /// A flight moves the dialog: it shows and hides with no transition of its own (`""`).
-    Flight,
-    /// The entry plays back: the dialog is hidden once the transition has ended (`"reverse"`).
-    Reverse,
-}
-
-impl Mark {
-    pub(crate) fn attr(self) -> Option<&'static str> {
-        match self {
-            Mark::None => None,
-            Mark::Flight => Some(""),
-            Mark::Reverse => Some("reverse"),
-        }
+/// The pure state machine of a dialog with a flight. The native arm has no page and shows `open`, so only the
+/// browser-engine arm and the tests run it.
+#[cfg(any(not(feature = "native"), test))]
+mod gate {
+    /// The direction of a flight.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub(crate) enum Dir {
+        /// From the source into the dialog.
+        Open,
+        /// From the dialog back to the source.
+        Close,
     }
-}
 
-/// A step for the page, by item: translated into a [`crate::bridge::FlightStep`] when it is sent.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Out {
-    /// Start a flight in this direction for this item.
-    Start(Dir, usize),
-    /// Land the flight in this direction for this item.
-    Land(Dir, usize),
-    /// Play the entry back.
-    Reverse,
-}
+    /// Where a dialog's flight is.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub(crate) enum Phase {
+        /// No flight: the dialog shows what it was last told.
+        Idle,
+        /// The page was asked to start; its answer is pending.
+        Starting(Dir, usize),
+        /// The page is captured and stays on screen; the open waits for its target.
+        Captured(Dir, usize),
+        /// The flight runs.
+        Flying(Dir, usize),
+        /// The entry plays back to its source.
+        Reversing,
+    }
 
-/// What the page reported.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Report {
-    Plain,
-    Captured,
-    Finished,
-}
+    /// What a dialog's flight state renders on the `<dialog>`: `data-dx-flight`.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+    pub(crate) enum Mark {
+        /// The dialog's own motion.
+        #[default]
+        None,
+        /// A flight moves the dialog: it shows and hides with no transition of its own (`""`).
+        Flight,
+        /// The entry plays back: the dialog is hidden once the transition has ended (`"reverse"`).
+        Reverse,
+    }
 
-/// The decision of a dialog with a flight: whether it is shown, how it is marked and what the page is asked
-/// next, from the caller's `open`, the item and its target's `ready`, and the page's reports.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct Gate {
-    pub(crate) phase: Phase,
-    /// The open state the dialog renders.
-    pub(crate) shown: bool,
-    pub(crate) mark: Mark,
-}
-
-impl Gate {
-    pub(crate) fn new(open: bool) -> Self {
-        Gate {
-            phase: Phase::Idle,
-            shown: open,
-            mark: Mark::None,
+    impl Mark {
+        pub(crate) fn attr(self) -> Option<&'static str> {
+            match self {
+                Mark::None => None,
+                Mark::Flight => Some(""),
+                Mark::Reverse => Some("reverse"),
+            }
         }
     }
 
-    /// The caller's state changed (or the page's last report was taken): what the dialog does next.
-    /// `item` is the flight's item, `None` without a flight; `ready` reads a target's `ready`.
-    pub(crate) fn tick(
-        &mut self,
-        open: bool,
-        item: Option<usize>,
-        ready: impl Fn(usize) -> bool,
-    ) -> Option<Out> {
-        match self.phase {
-            Phase::Idle => match item {
-                None => {
+    /// A step for the page, by item: translated into a [`crate::bridge::FlightStep`] when it is sent.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub(crate) enum Out {
+        /// Start a flight in this direction for this item.
+        Start(Dir, usize),
+        /// Land the flight in this direction for this item.
+        Land(Dir, usize),
+        /// Play the entry back.
+        Reverse,
+    }
+
+    /// What the page reported.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub(crate) enum Report {
+        Plain,
+        Captured,
+        Finished,
+    }
+
+    /// The decision of a dialog with a flight: whether it is shown, how it is marked and what the page is asked
+    /// next, from the caller's `open`, the item and its target's `ready`, and the page's reports.
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub(crate) struct Gate {
+        pub(crate) phase: Phase,
+        /// The open state the dialog renders.
+        pub(crate) shown: bool,
+        pub(crate) mark: Mark,
+    }
+
+    impl Gate {
+        pub(crate) fn new(open: bool) -> Self {
+            Gate {
+                phase: Phase::Idle,
+                shown: open,
+                mark: Mark::None,
+            }
+        }
+
+        /// The caller's state changed (or the page's last report was taken): what the dialog does next.
+        /// `item` is the flight's item, `None` without a flight; `ready` reads a target's `ready`.
+        pub(crate) fn tick(
+            &mut self,
+            open: bool,
+            item: Option<usize>,
+            ready: impl Fn(usize) -> bool,
+        ) -> Option<Out> {
+            match self.phase {
+                Phase::Idle => match item {
+                    None => {
+                        self.shown = open;
+                        None
+                    }
+                    Some(item) if open && !self.shown => {
+                        self.mark = Mark::None;
+                        self.phase = Phase::Starting(Dir::Open, item);
+                        Some(Out::Start(Dir::Open, item))
+                    }
+                    Some(item) if !open && self.shown => {
+                        self.phase = Phase::Starting(Dir::Close, item);
+                        Some(Out::Start(Dir::Close, item))
+                    }
+                    Some(_) => None,
+                },
+                Phase::Captured(Dir::Open, _) if !open => {
+                    self.phase = Phase::Reversing;
+                    self.mark = Mark::Reverse;
+                    Some(Out::Reverse)
+                }
+                Phase::Captured(Dir::Open, item) if ready(item) => {
+                    self.phase = Phase::Flying(Dir::Open, item);
+                    Some(Out::Land(Dir::Open, item))
+                }
+                Phase::Flying(Dir::Open, _) if !open => {
+                    self.phase = Phase::Reversing;
+                    self.mark = Mark::Reverse;
+                    Some(Out::Reverse)
+                }
+                _ => None,
+            }
+        }
+
+        /// The page reported `report`; `open` is the caller's state now.
+        pub(crate) fn report(&mut self, report: Report, open: bool) -> Option<Out> {
+            match (report, self.phase) {
+                (Report::Plain, Phase::Starting(Dir::Open, _)) => {
+                    self.phase = Phase::Idle;
                     self.shown = open;
                     None
                 }
-                Some(item) if open && !self.shown => {
+                (Report::Plain, Phase::Starting(Dir::Close, _)) => {
+                    self.phase = Phase::Idle;
                     self.mark = Mark::None;
-                    self.phase = Phase::Starting(Dir::Open, item);
-                    Some(Out::Start(Dir::Open, item))
+                    self.shown = open;
+                    None
                 }
-                Some(item) if !open && self.shown => {
-                    self.phase = Phase::Starting(Dir::Close, item);
-                    Some(Out::Start(Dir::Close, item))
+                (Report::Captured, Phase::Starting(Dir::Open, item)) if open => {
+                    self.phase = Phase::Captured(Dir::Open, item);
+                    self.mark = Mark::Flight;
+                    self.shown = true;
+                    None
                 }
-                Some(_) => None,
-            },
-            Phase::Captured(Dir::Open, _) if !open => {
-                self.phase = Phase::Reversing;
-                self.mark = Mark::Reverse;
-                Some(Out::Reverse)
+                (Report::Captured, Phase::Starting(Dir::Open, item)) => {
+                    // closed before the capture: the flight lands on nothing and ends where it left from
+                    self.phase = Phase::Flying(Dir::Close, item);
+                    Some(Out::Land(Dir::Open, item))
+                }
+                (Report::Captured, Phase::Starting(Dir::Close, item)) => {
+                    self.phase = Phase::Flying(Dir::Close, item);
+                    self.mark = Mark::Flight;
+                    self.shown = false;
+                    Some(Out::Land(Dir::Close, item))
+                }
+                (Report::Finished, Phase::Reversing) => {
+                    self.phase = Phase::Idle;
+                    self.shown = false;
+                    None
+                }
+                (Report::Finished, Phase::Flying(..) | Phase::Captured(..)) => {
+                    self.phase = Phase::Idle;
+                    None
+                }
+                _ => None,
             }
-            Phase::Captured(Dir::Open, item) if ready(item) => {
-                self.phase = Phase::Flying(Dir::Open, item);
-                Some(Out::Land(Dir::Open, item))
-            }
-            Phase::Flying(Dir::Open, _) if !open => {
-                self.phase = Phase::Reversing;
-                self.mark = Mark::Reverse;
-                Some(Out::Reverse)
-            }
-            _ => None,
-        }
-    }
-
-    /// The page reported `report`; `open` is the caller's state now.
-    pub(crate) fn report(&mut self, report: Report, open: bool) -> Option<Out> {
-        match (report, self.phase) {
-            (Report::Plain, Phase::Starting(Dir::Open, _)) => {
-                self.phase = Phase::Idle;
-                self.shown = open;
-                None
-            }
-            (Report::Plain, Phase::Starting(Dir::Close, _)) => {
-                self.phase = Phase::Idle;
-                self.mark = Mark::None;
-                self.shown = open;
-                None
-            }
-            (Report::Captured, Phase::Starting(Dir::Open, item)) if open => {
-                self.phase = Phase::Captured(Dir::Open, item);
-                self.mark = Mark::Flight;
-                self.shown = true;
-                None
-            }
-            (Report::Captured, Phase::Starting(Dir::Open, item)) => {
-                // closed before the capture: the flight lands on nothing and ends where it left from
-                self.phase = Phase::Flying(Dir::Close, item);
-                Some(Out::Land(Dir::Open, item))
-            }
-            (Report::Captured, Phase::Starting(Dir::Close, item)) => {
-                self.phase = Phase::Flying(Dir::Close, item);
-                self.mark = Mark::Flight;
-                self.shown = false;
-                Some(Out::Land(Dir::Close, item))
-            }
-            (Report::Finished, Phase::Reversing) => {
-                self.phase = Phase::Idle;
-                self.shown = false;
-                None
-            }
-            (Report::Finished, Phase::Flying(..) | Phase::Captured(..)) => {
-                self.phase = Phase::Idle;
-                None
-            }
-            _ => None,
         }
     }
 }
+#[cfg(not(feature = "native"))]
+use gate::{Dir, Gate, Out, Phase, Report};
 
 /// A dialog's open state through its flight: what `DialogRoot` renders and drives the `<dialog>` with.
 #[derive(Clone, Copy)]
@@ -521,7 +528,7 @@ fn step(flight: Flight, out: Out) -> crate::bridge::FlightStep {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::gate::*;
 
     const READY: fn(usize) -> bool = |_| true;
     const NOT_READY: fn(usize) -> bool = |_| false;
@@ -673,5 +680,12 @@ mod tests {
         gate.report(Report::Finished, false);
         gate.tick(true, Some(2), READY);
         assert_eq!(gate.mark, Mark::None);
+    }
+
+    #[test]
+    fn the_mark_renders_its_data_dx_flight_value() {
+        assert_eq!(Mark::None.attr(), None);
+        assert_eq!(Mark::Flight.attr(), Some(""));
+        assert_eq!(Mark::Reverse.attr(), Some("reverse"));
     }
 }
