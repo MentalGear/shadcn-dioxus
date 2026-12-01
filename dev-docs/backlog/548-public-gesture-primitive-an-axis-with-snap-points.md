@@ -74,7 +74,7 @@ properties, the moves of Toast, Drawer and the Lightbox, the specs.
     takes over. This fixes the class behind row
     [305](./305-side-drawer-scrolling-its-content-also-drags-the.md).
 - **Accessibility is required.** An action snap needs a label, so a swipe-only action does not compile; the label is row
-  [552](./552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md)'s non-empty `Label` type. The arrow key
+  [552](./552-components-copy-no-platform-state-declared-semantics-rule-types-colour-contract.md)'s non-empty `Label` type. The arrow key
   in its direction commits it on the focused element, announced through `aria-keyshortcuts`; a render slot gives
   optional visible buttons. The native desktop build, which has no page, works through the keys and buttons.
 - **Engines, one API.** The kernel engine (pointer events and the kernel function) is the default: full control of

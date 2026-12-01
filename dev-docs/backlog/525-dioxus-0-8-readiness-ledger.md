@@ -89,9 +89,11 @@ What the alphas change, read from the release notes and docs.rs, with the consum
     Rust.
   - **`dioxus-timers` (#6162):** `use_interval`, `use_timeout`, `use_debounce` and `sleep`, not yet re-exported by
     `dioxus`. Consumers: `primitives/src/sleep.rs`, and the timer commands of
-    [row 552](./552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md)'s prelude.
+    [row 554](./554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md)'s prelude.
   - **`dioxus-devtools` becomes optional in `dioxus-web` (#6028),** and `HotReloadingContext` moves to
-    `dioxus_rsx_hotreload`. Consumer: row 551's in-browser hot reload.
+    `dioxus_rsx_hotreload`. Consumer: row 551's in-browser hot reload, which takes the path of Dioxus's playground
+    (`DioxusLabs/docsite`, `packages/playground`): `diff_rsx` in the editor, the JSON `HotReloadMsg` posted into the
+    iframe, and `dioxus-web`'s `playground` listener (0.7.9, `src/devtools.rs`). Edit-mode builds keep the feature on.
 
 **Proof when taken.** The gates and the release suite green on the 0.8 baseline; the rows above each name what their
 item becomes.
