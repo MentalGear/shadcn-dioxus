@@ -74,12 +74,15 @@ properties, the moves of Toast, Drawer and the Lightbox, the specs.
     takes over. This fixes the class behind row
     [305](./305-side-drawer-scrolling-its-content-also-drags-the.md).
 - **Accessibility is required.** An action snap needs a label, so a swipe-only action does not compile; the label is row
-  [552](./552-draftable-library-rule-types-colour-contract-and-the-draft-prelude.md)'s non-empty `Label` type. The arrow key
+  [552](./552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md)'s non-empty `Label` type. The arrow key
   in its direction commits it on the focused element, announced through `aria-keyshortcuts`; a render slot gives
   optional visible buttons. The native desktop build, which has no page, works through the keys and buttons.
 - **Engines, one API.** The kernel engine (pointer events and the kernel function) is the default: full control of
   resistance and the return to rest, which classification needs. The scroll engine (a scroll-snap container with the
   same snaps) is the candidate for the sheet family (Drawer, a Lightbox swipe to close); row 544 decides per use.
+- **Pointer capture in Rust (Dioxus 0.8, checked 2026-12-01).** 0.8.0-alpha.4 adds pointer capture on `MountedData`
+  (#6121, #6135, #6154). Once the library is on 0.8 (row [525](./525-dioxus-0-8-readiness-ledger.md)), the
+  recogniser's capture may move from the bridge into Rust. Row 455 and this row re-check it when they open.
 - **Slider and Resizable** share the recogniser but map the pointer's absolute position to a value instead of settling
   on snaps: a second mode of the same handle, not a second system.
 - **Lightbox.** Its slide takes the snaps rest and Down ("Close") with `Settle::Leave`; the backdrop fades by the

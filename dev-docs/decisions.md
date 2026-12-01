@@ -42,17 +42,23 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   [434](./backlog/434-javascript-in-typescript-modules-not-rust-strings.md),
   [508](./backlog/508-decision-kernel-proof.md), [509](./backlog/509-rust-decision-contract.md);
   [`js-interop.md`](./js-interop.md), "Named behaviours").
+- **Every fact has exactly one owner, the party that cannot be wrong about it** (owner 2026-12-01, on the map of every
+  feature up to where control ends: "OK, very good", then "very well, make sure all is documented properly"). The platform
+  owns what it computes (focus, hover, scroll, selection, input composition, layout, accessible names, animations), the
+  code owns the API (types, `///` comments, compiled examples), and the model owns app state. Everything else is derived
+  from the owner or checked against it with the owner as the oracle; types enforce each owner's rules; a problem may
+  remain only at a boundary the repository does not control. It continues the functional core of 2026-11-19, row 509's
+  decision contract and row 542's item table. The map:
+  [`research/drafting-ui-one-owner-per-fact-2026-12-01.md`](./research/drafting-ui-one-owner-per-fact-2026-12-01.md).
 - A drafting mechanism for user- and LLM-generated UI is in scope as a product addition on top of the library (owner
-  2026-12-01: "I was thinking about adding it as a drafting mechanism for user or llm generated UI"; the construction
-  approved the same day: "I approve, make sure all is properly documented"). A draft is an ordinary Dioxus crate. In
-  edit mode the real `rustc`, compiled to WebAssembly, checks and compiles it against the `draft_prelude` facade, with
-  Dioxus's macros running inside that `rustc` through its procedural-macro bridge. Structure edits take Dioxus's own
-  hot-reload path, the draft runs in a sandboxed iframe, and a kept draft is the file itself. Rejected on the way, by
-  taking each version apart: a JSON tree, an `rsx` interpreter with a reflected registry, `FromDraft` conversions
-  with a `model!` macro, and pre-expanding `rsx!` with a span map. Rule types, the colour contract and the facade are
-  the library half. Rows [552](./backlog/552-draftable-library-rule-types-colour-contract-and-the-draft-prelude.md)
-  and [551](./backlog/551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md), after the ports. Row 551
-  opens with a check of the upcoming Dioxus release, and its spikes are chosen only then.
+  2026-12-01: "I was thinking about adding it as a drafting mechanism for user or llm generated UI"; the design
+  approved the same day). Drafting is the library's ordinary authoring loop hosted in the browser: a draft is an
+  ordinary Dioxus crate on the library's prelude, checked and compiled by the real `rustc` in the browser (loaded
+  lazily, with Dioxus's macros inside it), run in a sandboxed iframe, and kept as the file itself. Rows
+  [553](./backlog/553-docs-output-one-composer-html-markdown-and-llms-txt.md) (docs output, not waiting for the ports),
+  [552](./backlog/552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md) (the prelude) and
+  [551](./backlog/551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md) (the host), after the ports; each
+  repeats the Dioxus check when it opens, and row 551 chooses its spikes only then.
 - Contrast is the stylesheet's responsibility (owner 2026-12-01): colours are theme tokens in background and foreground
   pairs, a custom background derives its foreground in CSS (`contrast-color()`, or relative colour syntax), and text
   over an image takes a scrim token (row 552).
