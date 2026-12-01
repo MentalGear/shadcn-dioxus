@@ -1,7 +1,7 @@
 ---
 id: 546
 title: "The fly-in runs on the platform's View Transitions: the source and the target share a name, the browser flies and cross-fades them"
-status: "BACKLOG, the construction approved by the owner 2026-11-30. It follows row 545 (the carousel's…"
+status: "LANDED in the batch of 2026-12-01, built on lane flight-view-transitions; the construction approved…"
 size: "M (inferred): the flight hook and its…"
 area: primitives
 updated: 2026-12-01
@@ -12,7 +12,7 @@ js-grant: js_file_bytes=1664, bytes=3775 (the main loop's grant, owner 2026-12-0
 
 ## Item
 
-The fly-in of [row 535](./535-lightbox-fly-in-from-the-clicked-item.md) (the clicked item grows into the dialog and
+The fly-in of [row 535](../535-lightbox-fly-in-from-the-clicked-item.md) (the clicked item grows into the dialog and
 shrinks back) runs on same-document View Transitions instead of a FLIP of the real media. The clicked element and the
 dialog's target carry the same `view-transition-name` for the flight. The browser captures the source, flies a ghost above
 everything (the modal `<dialog>` included), morphs its box and cross-fades it into the live target, then removes it. The
@@ -27,7 +27,36 @@ really not a UX issue", and "record it".
 
 ## Status / trigger
 
-BACKLOG, the construction approved by the owner 2026-11-30. It follows row
+LANDED in the batch of 2026-12-01, built on lane `flight-view-transitions`; the construction approved by the owner 2026-11-30.
+
+**Built.** `primitives/src/flight.rs` (`dioxus_primitives::flight`, re-exported from `dialog`): `use_flight()`,
+`Flight::source(item)` (a `data-dx-flight-source` attribute), `Flight::at(item)` for the new `DialogRootProps::flight`
+(also on the themed `Dialog`), and `FlightTarget { flight, item, ready }`. The dialog's open state passes a pure state
+machine (`Gate`, unit-tested) in `DialogRoot`, before the root and the driver, so the content stays mounted while a flight
+plays back. The page side is one session command of the bridge, `FlightStep` (`start`, `land`, `reverse`) with
+`FlightReport` (`plain`, `captured`, `finished`): the page names elements inline (`view-transition-name` and
+`view-transition-class: dx-flight`), holds the update callback until `land` (which also waits for the target's images to
+decode) or the 300 ms bound, and reverses the pseudo-elements' animations. `data-dx-flight` on the `<dialog>` turns off
+the panel's own transition during a flight, and `"reverse"` hides it with `:root:not(:active-view-transition)` in the
+frame the transition ends. The look is `::view-transition-*(*.dx-flight)` in `dialog/style.css`. The Lightbox takes
+`flight: Option<Flight>` (its slides are `FlightTarget`s whose `ready` is row 545's `use_carousel_positioned()`), and the
+Lightbox demo, the photo wall and the dialog's `lightbox` demo use it. Row 535's FLIP (`dialog_flight.rs`, `DialogMedia`,
+`use_lightbox_source`, `LightboxSource`, the `data-dx-lightbox-*` CSS) is deleted, and its two `onmounted` handles with it.
+
+**Proven** (debug SSG, Chromium 157, `playwright/flight.spec.ts`, 12 cases, 3 of 3 runs green with `lightbox.spec.ts` and
+`virtual-grid-photo-wall.spec.ts`, 36 tests a run): the open at item 4 of the Lightbox demo and of the photo wall's grid
+and justified layouts flies `::view-transition-group(dx-flight)` from the source's box to the target's, never paints
+another slide, and names exactly one element while it flies and none outside; a close mid-entry plays back to the
+thumbnail with no painted frame of the dialog after it; a close after paging flies to the item shown (Lightbox demo, grid);
+a tile scrolled out of the window, a removed thumbnail, reduced motion and a deleted `startViewTransition` give no flight.
+
+**Open elsewhere.** The justified layout's close starts its flight from the slide, but the justified wall replaces the
+tile's photo with its placeholder image once the dialog closes, also on the plain close, so the flight's live end element
+leaves mid-flight; the spec asserts the start only, and row [547](../547-justified-wall-swaps-the-closed-tile-for-its-placeholder.md)
+holds the defect. Firefox 144+ and Safari 18+ are not run (only Chromium is installed in the containers): it is one of the
+owner's browser checks in `STATUS.md`. The rest of the dialog family is row 535's, after the ports.
+
+It follows row
 [545](./545-lightbox-opens-in-place-at-any-index.md) (the carousel's first position) and replaces row 535's FLIP for the
 Lightbox and the photo wall. Row 535's fly-in for the rest of the dialog family stays after the ports (owner 2026-11-29:
 "Keep both after the ports"), and it is built on this construction when it comes.

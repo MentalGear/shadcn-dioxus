@@ -4,7 +4,6 @@ import { BASE_URL } from "./base-url";
 import { demoFrame, demoRole } from "./demo-frame";
 import { gotoHydrated } from "./hydration";
 import { pageMetrics } from "./viewport-box";
-import { installFrameRecorder, readFrames } from "./frame-recorder";
 
 // VirtualGrid page, `photo_wall` demo: a wall of 90,000 mixed-aspect photos, with a Grid / Justified layout toggle:
 // uniform cells of the two-axis VirtualGrid (contain/cover switch), or VirtualJustifiedGrid over the same photos on a
@@ -272,54 +271,10 @@ test.describe("virtual_grid photo_wall", () => {
   });
 });
 
-// The lightbox over the wall (backlog row 543): it pages through all 90,000 photos, the shown slide grows out of the
-// pressed tile, and the close shrinks it into the tile of the photo shown.
-type Box = { cx: number; cy: number; w: number };
-type LightboxFrame = { dlg: boolean; m: Box | null; pose: boolean; ta: number };
-const FRAMES = "__photoWallFrames";
+// The lightbox over the wall (backlog row 543): it pages through all 90,000 photos. Its fly-in (row 546) is
+// `flight.spec.ts`.
 const lightbox = (page: Page) => page.locator("dialog[open]");
 const lightboxCounter = (page: Page) => lightbox(page).locator("[data-slot=lightbox-counter]");
-const nextSlide = (page: Page) => lightbox(page).getByRole("button", { name: "Next slide" });
-const distance = (a: Box, b: Box) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
-
-async function recordLightbox(page: Page) {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await installFrameRecorder(page, FRAMES, () => {
-    if (document.readyState === "loading") return null;
-    const media = document.querySelector<HTMLElement>("dialog[open] [data-selected] [data-dx-lightbox-media]");
-    let m: { cx: number; cy: number; w: number } | null = null;
-    if (media) {
-      const r = media.getBoundingClientRect();
-      m = { cx: r.x + r.width / 2, cy: r.y + r.height / 2, w: r.width };
-    }
-    return {
-      dlg: !!document.querySelector("dialog[open]"),
-      m,
-      pose: !!media?.hasAttribute("data-dx-lightbox-pose"),
-      ta: media
-        ? document.getAnimations().filter((a) => {
-            const t = a as CSSTransition;
-            return (a.effect as KeyframeEffect | null)?.target === media && /^(translate|scale)$/.test(t.transitionProperty ?? "") && a.playState === "running";
-          }).length
-        : 0,
-    } as LightboxFrame;
-  });
-}
-
-const lightboxFrames = (page: Page) => readFrames<LightboxFrame>(page, FRAMES);
-
-/** The photo `index`'s tile image in the wall, as a rect, or null while its tile is not mounted. */
-const tileRect = (page: Page, tile: string): Promise<Box | null> =>
-  page.evaluate((selector) => {
-    const el = document.querySelector(`${selector} [data-photo-img]`);
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { cx: r.x + r.width / 2, cy: r.y + r.height / 2, w: r.width };
-  }, tile);
-
-async function closed(page: Page) {
-  await expect.poll(async () => (await lightboxFrames(page)).at(-1)?.dlg, { timeout: 10_000 }).toBe(false);
-}
 
 test.describe("photo_wall lightbox", () => {
   test("Enter opens the lightbox on the active photo and the arrow keys page through the 90,000", async ({ page }) => {
@@ -338,80 +293,4 @@ test.describe("photo_wall lightbox", () => {
     await page.keyboard.press("Escape");
     await expect(lightbox(page)).toHaveCount(0);
   });
-
-  test("the grid layout: closing shrinks the photo into the tile of the photo shown", async ({ page }) => {
-    await recordLightbox(page);
-    const grid = await open(page);
-    await grid.locator('[data-grid-cell="0:1"]').click();
-    await expect(lightboxCounter(page)).toHaveText(/^2 \/ 90.000$/);
-    for (let i = 0; i < 3; i++) await nextSlide(page).click();
-    await expect(lightboxCounter(page)).toHaveText(/^5 \/ 90.000$/);
-    // The wall behind the lightbox follows the slide: the tile of the photo shown is mounted, and the tiles sit where they will be at the close.
-    await expect(grid.locator('[data-grid-cell="0:4"]')).toHaveCount(1);
-    await page.waitForTimeout(900);
-    const shown = (await tileRect(page, '[data-grid-cell="0:4"]'))!;
-    const opened = (await tileRect(page, '[data-grid-cell="0:1"]'))!;
-    const rest = (await lightboxFrames(page)).at(-1)!.m!;
-    const from = (await lightboxFrames(page)).length;
-    await page.keyboard.press("Escape");
-    await closed(page);
-    const closing = (await lightboxFrames(page)).slice(from).filter((f) => f.dlg && f.m);
-    expect(closing.some((f) => f.ta > 0), "no transition ran while closing").toBe(true);
-    const last = closing.at(-1)!.m!;
-    expect(distance(shown, last), "the last closing frame is at the tile of the photo shown").toBeLessThan(distance(shown, rest) * 0.12 + 3);
-    if (opened) expect(distance(shown, last)).toBeLessThan(distance(opened, last));
-    // The tiles show again.
-    await expect(grid.locator('[data-grid-cell="0:4"] [data-photo-img]')).toHaveCSS("visibility", "visible");
-  });
-
-  test("the grid layout: a tile scrolled out of the window exits plainly, with no flight to its stale place", async ({ page }) => {
-    await recordLightbox(page);
-    const grid = await open(page);
-    await grid.locator('[data-grid-cell="0:1"]').click();
-    await expect(lightboxCounter(page)).toHaveText(/^2 \/ 90.000$/);
-    await nextSlide(page).click();
-    await expect(lightboxCounter(page)).toHaveText(/^3 \/ 90.000$/);
-    await expect(grid.locator('[data-grid-cell="0:2"]')).toHaveCount(1);
-    await page.waitForTimeout(900);
-    const stale = (await tileRect(page, '[data-grid-cell="0:2"]'))!;
-    await grid.evaluate((el) => {
-      el.scrollLeft = 20000;
-      el.scrollTop = 6000;
-    });
-    await expect(grid.locator('[data-grid-cell="0:2"]')).toHaveCount(0);
-    const rest = (await lightboxFrames(page)).at(-1)!.m!;
-    const from = (await lightboxFrames(page)).length;
-    await page.keyboard.press("Escape");
-    await closed(page);
-    const closing = (await lightboxFrames(page)).slice(from).filter((f) => f.dlg && f.m);
-    const travel = distance(stale, rest);
-    expect(travel).toBeGreaterThan(40);
-    const nearest = Math.min(...closing.map((f) => distance(stale, f.m!)));
-    expect(nearest, `the media came within ${nearest}px of the stale rect (travel ${travel})`).toBeGreaterThan(travel * 0.85);
-  });
-
-  test("the justified layout: the wall follows the slide and the close lands on the tile of the photo shown", async ({ page }) => {
-    await recordLightbox(page);
-    const grid = await open(page);
-    await demoRole(page, "button", JUSTIFIED_TOGGLE, VARIANT).click();
-    const justified = demoFrame(page, VARIANT).locator('[data-virtual-grid="justified"]');
-    await expect(justified).toBeVisible();
-    await expect(justified.locator("[data-grid-index]").first()).toBeVisible();
-    await justified.locator('[data-grid-index="0"]').click();
-    await expect(lightboxCounter(page)).toHaveText(/^1 \/ 90.000$/);
-    await nextSlide(page).click();
-    await nextSlide(page).click();
-    await expect(lightboxCounter(page)).toHaveText(/^3 \/ 90.000$/);
-    await page.waitForTimeout(700);
-    const shown = await expect.poll(() => tileRect(page, '[data-grid-index="2"]')).not.toBeNull().then(() => tileRect(page, '[data-grid-index="2"]'));
-    const rest = (await lightboxFrames(page)).at(-1)!.m!;
-    const from = (await lightboxFrames(page)).length;
-    await page.keyboard.press("Escape");
-    await closed(page);
-    const closing = (await lightboxFrames(page)).slice(from).filter((f) => f.dlg && f.m);
-    const last = closing.at(-1)!.m!;
-    expect(distance(shown!, last)).toBeLessThan(distance(shown!, rest) * 0.12 + 3);
-    void grid;
-  });
 });
-

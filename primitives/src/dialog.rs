@@ -79,9 +79,7 @@ use dioxus_attributes::attributes;
 
 use crate::{merge_attributes, use_animated_open, use_controlled, use_id_or, use_unique_id};
 
-pub use crate::dialog_flight::{
-    use_lightbox_source, DialogMedia, DialogMediaProps, LightboxSource,
-};
+pub use crate::flight::{use_flight, Flight, FlightAt, FlightTarget, FlightTargetProps};
 
 /// Context for the [`DialogRoot`] component
 #[derive(Clone, Copy)]
@@ -98,6 +96,9 @@ pub struct DialogCtx {
     // Whether the dialog dims the page behind it -- see `DialogRootProps::overlay`.
     #[allow(unused, reason = "read only in some browser/native arms")]
     overlay: ReadSignal<bool>,
+    // `data-dx-flight` of the `<dialog>` -- see `DialogRootProps::flight`.
+    #[allow(unused, reason = "read only in some browser/native arms")]
+    flight_mark: Memo<Option<&'static str>>,
     // See `DialogRootProps::disable_pointer_dismissal`.
     #[allow(unused, reason = "read only in some browser/native arms")]
     disable_pointer_dismissal: ReadSignal<bool>,
@@ -168,6 +169,14 @@ pub struct DialogRootProps {
     #[props(default)]
     pub on_open_change: Callback<bool>,
 
+    /// The fly-in ([`crate::flight`], row 546): the item whose source the dialog flies from when it opens
+    /// and back to when it closes ([`Flight::at`]); its [`FlightTarget`] inside the content is where it
+    /// lands. While a flight is in progress the dialog's open state follows the flight: the open waits for
+    /// the page to be captured, and a close during the entry plays the flight back first. Without one
+    /// (`None`, no View Transitions, reduced motion, no source on screen) the dialog's own motion runs.
+    #[props(default = ReadSignal::new(Signal::new(None)))]
+    pub flight: ReadSignal<Option<FlightAt>>,
+
     /// Additional attributes to apply to the dialog root element.
     #[props(extends = GlobalAttributes)]
     pub attributes: Vec<Attribute>,
@@ -237,7 +246,11 @@ pub fn DialogRoot(props: DialogRootProps) -> Element {
     let dialog_labelledby = use_unique_id();
     let dialog_describedby = use_unique_id();
 
-    let (open, set_open) = use_controlled(props.open, props.default_open, props.on_open_change);
+    let (requested, set_open) =
+        use_controlled(props.open, props.default_open, props.on_open_change);
+    // The open state the dialog renders: the caller's, through the flight when one is in progress.
+    let flight = crate::flight::use_dialog_flight(requested, props.flight);
+    let open = flight.shown;
     // See this function's doc: captures scroll position before `showModal()`
     // (called from `DialogContent`, mounted as a consequence of the same
     // `open` flip) gets a chance to move it.
@@ -251,6 +264,7 @@ pub fn DialogRoot(props: DialogRootProps) -> Element {
         set_open,
         is_modal: props.is_modal,
         overlay: props.overlay,
+        flight_mark: flight.mark,
         disable_pointer_dismissal: props.disable_pointer_dismissal,
         dialog_labelledby,
         dialog_describedby,
@@ -569,23 +583,7 @@ fn DialogContentModal(
     // dev-docs/reference/platform-rationale.md Caveat 1) and signal -> browser
     // (guarded against `InvalidStateError`), both from `lib.rs`.
     crate::use_dialog_close_sync(id, set_open);
-    let driver_state = crate::use_dialog_open_driver(id, open);
-    // The media inside the panel (`DialogMedia`) reads the same three-valued state to place its
-    // lightbox pose on the entering frame, and holds the entering state while it does
-    // (`dialog_flight::DialogEntryState`): the dialog's `data-open` waits for the pose, for a bounded time.
-    let hold = use_signal(|| false);
-    let entry_state = use_memo(move || {
-        let state = driver_state();
-        if state == state_attrs::OpenState::Open && hold() {
-            state_attrs::OpenState::Entering
-        } else {
-            state
-        }
-    });
-    use_context_provider(|| crate::dialog_flight::DialogEntryState {
-        state: entry_state,
-        hold,
-    });
+    let entry_state = crate::use_dialog_open_driver(id, open);
     // Escape is the dialog's own `cancel`, routed through state by `use_dialog_close_sync`; the
     // layer only keeps the dialog's place in the dismiss core's Escape order, so a layer opened
     // inside it (a Select, a Popover) takes the first Escape and the dialog the second.
@@ -621,6 +619,9 @@ fn DialogContentModal(
             // stylesheet keys the exit on `[data-closed]` and the first frame on `[data-entering]` instead.
             ..state_attrs::open_state(entry_state()),
             "data-dx-overlay": overlay_off(ctx.overlay),
+            // A flight moves the dialog (`crate::flight`): `""` while it shows and hides with no motion of
+            // its own, `"reverse"` while the entry plays back.
+            "data-dx-flight": (ctx.flight_mark)(),
         }),
     ]);
 

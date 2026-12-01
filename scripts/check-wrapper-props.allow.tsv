@@ -24,3 +24,4 @@ preview/src/components/select/component.rs	select::SelectTrigger.id	Internal par
 preview/src/components/select/component.rs	select::SelectValue.placeholder	Passed when the caller gives one; the call without it keeps the primitive's default text.
 preview/src/components/select/component.rs	select::SelectList.id	Internal part of the composite Select; the primitive generates its id.
 preview/src/components/slider/component.rs	slider::SliderThumb.index	Slider renders its single thumb, index 0 (RangeSlider renders 0 and 1).
+preview/src/components/sheet/component.rs	dialog::DialogRoot.flight	a Sheet has no fly-in until row 535 builds the dialog family on row 546's flight, after the ports

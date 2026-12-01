@@ -15,17 +15,16 @@
 //! wall behind it follows the slide, so that tile is on screen when the lightbox closes.
 use super::super::component::*;
 use crate::components::button::{Button, ButtonVariant};
-use crate::components::dialog::use_lightbox_source;
+use crate::components::dialog::{use_flight, Flight};
 use crate::components::field::{Field, FieldLabel, FieldOrientation};
 use crate::components::lightbox::Lightbox;
 use crate::components::switch::Switch;
 use crate::components::toggle::ToggleVariant;
 use crate::components::toggle_group::{ToggleGroup, ToggleItem};
 use dioxus::prelude::*;
-use dioxus_primitives::dialog::LightboxSource;
 use dioxus_primitives::dioxus_attributes::attributes;
 use dioxus_primitives::merge_attributes;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use dioxus_primitives::js_listener::{use_js_listeners, JsListeners};
 
 /// Tiles per side: the wall is `SIDE x SIDE` = 90,000 photos.
@@ -255,28 +254,9 @@ enum Layout {
     Justified,
 }
 
-/// The registered fly-in sources of the mounted tiles, by photo index.
-type Sources = Signal<HashMap<usize, LightboxSource>>;
-
-/// Registers a tile's photo as the fly-in source of `index` while the tile is mounted.
-fn use_photo_source(index: usize, mut sources: Sources) -> LightboxSource {
-    let source = use_lightbox_source();
-    use_effect(move || {
-        sources.write().insert(index, source);
-    });
-    use_drop(move || {
-        let mut map = sources.write();
-        if map.get(&index) == Some(&source) {
-            map.remove(&index);
-        }
-    });
-    source
-}
-
 /// One cell of the two-axis grid: a mat with the photo on it.
 #[component]
-fn GridPhoto(index: usize, sources: Sources, on_open: Callback<usize>) -> Element {
-    let source = use_photo_source(index, sources);
+fn GridPhoto(index: usize, flight: Flight, on_open: Callback<usize>) -> Element {
     let (aw, ah) = aspect(index);
     let image = merge_attributes(vec![
         attributes!(img {
@@ -285,7 +265,7 @@ fn GridPhoto(index: usize, sources: Sources, on_open: Callback<usize>) -> Elemen
             alt: "",
             draggable: "false",
         }),
-        source.attributes(),
+        flight.source(index),
     ]);
     rsx! {
         div {
@@ -303,8 +283,7 @@ fn GridPhoto(index: usize, sources: Sources, on_open: Callback<usize>) -> Elemen
 
 /// One tile of the justified grid.
 #[component]
-fn JustifiedPhoto(index: usize, sources: Sources, on_open: Callback<usize>) -> Element {
-    let source = use_photo_source(index, sources);
+fn JustifiedPhoto(index: usize, flight: Flight, on_open: Callback<usize>) -> Element {
     let (aw, ah) = aspect(index);
     let image = merge_attributes(vec![
         attributes!(img {
@@ -315,7 +294,7 @@ fn JustifiedPhoto(index: usize, sources: Sources, on_open: Callback<usize>) -> E
             style: "cursor: pointer; border-radius: inherit;",
             onclick: move |_| on_open.call(index),
         }),
-        source.attributes(),
+        flight.source(index),
     ]);
     rsx! {
         div {
@@ -333,9 +312,8 @@ pub fn Demo() -> Element {
     let mut wall = use_signal(WallState::default);
     let selected = use_signal(|| 0usize);
     let mut preview_open = use_signal(|| false);
-    let sources: Sources = use_signal(HashMap::new);
+    let flight = use_flight();
     let photos = use_signal(|| (0..SIDE * SIDE).collect::<Vec<usize>>());
-    let fly_in = use_callback(move |index: usize| sources.read().get(&index).copied());
     // The active photo by index, shared by both layouts (the justified grid owns it two-way).
     let mut active_index = use_signal(|| 0usize);
     let mut cover = use_signal(|| false);
@@ -453,7 +431,7 @@ pub fn Demo() -> Element {
                         canvas_width: Some(JUSTIFIED_CANVAS),
                         active: active_index,
                         render_tile: move |(index, _rect): (usize, TileRect)| rsx! {
-                            JustifiedPhoto { index, sources, on_open: open_photo }
+                            JustifiedPhoto { index, flight, on_open: open_photo }
                         },
                         "aria-label": "Justified photo wall, 90,000 photos",
                         style: "height: 28rem; cursor: grab; touch-action: pan-x pan-y;",
@@ -465,7 +443,7 @@ pub fn Demo() -> Element {
                         row_height: |_| TILE,
                         column_width: |_| TILE,
                         render_cell: move |(row, column): (usize, usize)| rsx! {
-                            GridPhoto { index: row * SIDE + column, sources, on_open: open_photo }
+                            GridPhoto { index: row * SIDE + column, flight, on_open: open_photo }
                         },
                         row_buffer: 3usize,
                         column_buffer: 3usize,
@@ -558,7 +536,7 @@ pub fn Demo() -> Element {
                 on_open_change: move |open| preview_open.set(open),
                 index: chosen,
                 on_index_change: follow,
-                fly_in,
+                flight,
                 label: "Photo wall",
             }
         }

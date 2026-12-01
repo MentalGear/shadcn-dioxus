@@ -6,7 +6,7 @@ resolves here by id.
 
 <!-- BEGIN GENERATED: scripts/backlog-index.sh rewrites everything up to END; edit the row files, not this block -->
 
-## Done rows (428)
+## Done rows (430)
 
 | # | Item | Updated |
 |---|---|---|
@@ -438,5 +438,7 @@ resolves here by id.
 | [522](backlog/done/522-padded-pie-inner-radius-follows-the-padding.md) | A padded pie with no inner radius ends its slices in tips at the centre: the inner circle has to grow with the padding to read as even gaps | 2026-11-15 |
 | [528](backlog/done/528-hoversurface-tooltip-and-hovercard-as-one-surface.md) | HoverSurface: Tooltip and HoverCard as one root, trigger and content, configured by one struct | 2026-11-29 |
 | [530](backlog/done/530-add-installs-transactionally.md) | `add` installs transactionally: stage, move into place, edit Cargo.toml and mod.rs last, save the lock on every exit | 2026-11-29 |
+| [545](backlog/done/545-lightbox-opens-in-place-at-any-index.md) | Lightbox: an open at any item shows that item in place on its first frame, with its fly-in, never a slide from the first item | 2026-12-01 |
+| [546](backlog/done/546-fly-in-through-view-transitions.md) | The fly-in runs on the platform's View Transitions: the source and the target share a name, the browser flies and cross-fades them | 2026-12-01 |
 
 <!-- END GENERATED -->

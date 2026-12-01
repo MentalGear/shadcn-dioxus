@@ -3,6 +3,6 @@
 # path	bytes
 primitives/src/ts/behaviours/fixture.ts	667
 primitives/src/ts/behaviours/otp-filter.ts	704
-primitives/src/ts/bridge.ts	61792	# raised: row 449 the page executor: its module, its registration and boot, the show and hide rows of APPLY and its session command type (bytes 60838->61792)
+primitives/src/ts/bridge.ts	65271	# raised: row 546 the flight command: its session step, its report and its type (bytes 61792->65271)
 primitives/src/ts/lib/register.ts	1435
-primitives/src/ts/types/bridge.d.ts	8327	# raised: row 449 the page executor: its module, its registration and boot, the show and hide rows of APPLY and its session command type (bytes 8026->8327)
+primitives/src/ts/types/bridge.d.ts	8623	# raised: row 546 the flight command: its session step, its report and its type (bytes 8327->8623)

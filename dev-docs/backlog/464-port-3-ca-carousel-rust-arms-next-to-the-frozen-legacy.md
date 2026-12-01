@@ -6,7 +6,7 @@ size: "L"
 area: components
 js-grant: js_file_bytes=1100 (60 lines at 18.3 bundle bytes per source line, inferred ceiling: the snap kind of scrollOwner; the main loop's grant row at the merge base is the number the gate reads)
 adds: []
-updated: 2026-11-12
+updated: 2026-12-01
 ---
 
 # Row 464: Measured port 1: 3.CA carousel (C1-C4, C6, L20) as Rust arms next to the frozen legacy arm
@@ -32,3 +32,4 @@ L
 - **Proof:** The owner's `verdict.json` for the carousel; carousel specs on both arms; a `pan` witness per effect.
 - **Hours (inferred):** 24-32 (inferred; it includes the snap kind of `scrollOwner`); removes 412 at the legacy removal, relocates 659 (15 per hour).
 - **Decision in Rust:** the logic this row moves is a pure Rust function over typed inputs; only reading and writing the page goes through the bridge ([`decisions.md`](../decisions.md), "Behaviour is decided in Rust").
+- **The public gesture primitive (row [548](./548-public-gesture-primitive-an-axis-with-snap-points.md), approved 2026-12-01):** the Carousel's pages are one snap per slide of `use_gesture`; this row moves the Carousel onto it.

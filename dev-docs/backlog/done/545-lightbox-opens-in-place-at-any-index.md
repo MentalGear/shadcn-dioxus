@@ -1,10 +1,10 @@
 ---
 id: 545
 title: "Lightbox: an open at any item shows that item in place on its first frame, with its fly-in, never a slide from the first item"
-status: "BACKLOG, filed 2026-11-30 from the owner's report; reproduced on the live preview, cause found…"
+status: "LANDED in the batch of 2026-12-01 BACKLOG, filed 2026-11-30 from the owner's report; reproduced on…"
 size: "S to M (inferred): one positioning path…"
 area: components
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Row 545: the Lightbox opens in place at any item
@@ -22,7 +22,7 @@ carousel and the Lightbox, not to one demo: it holds for the photo wall, the Lig
 
 ## Status / trigger
 
-BACKLOG, filed 2026-11-30 from the owner's report; reproduced on the live preview, cause found (Detail). The carousel half is built on `lane/carousel-open-in-place` (2026-11-30, not merged): `use_carousel_positioned()` is
+LANDED in the batch of 2026-12-01 BACKLOG, filed 2026-11-30 from the owner's report; reproduced on the live preview, cause found (Detail). The carousel half landed in the batch of 2026-12-01: `use_carousel_positioned()` is
 false until the scroller rests at the selected slide and true after, on both content paths; a windowed carousel starts
 its window at the slide asked for, and that slide is the scroller's initial scroll target (`scroll-initial-target`,
 Chromium; elsewhere the instant alignment stays one frame later and `use_carousel_positioned` is the hold). The

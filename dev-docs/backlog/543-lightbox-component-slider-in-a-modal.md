@@ -27,6 +27,11 @@ BUILT 2026-11-29 (version 1), in the batch of 2026-11-29. Approved by the owner 
 version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports, each as its own row when
 the owner asks for it.
 
+The fly-in moved to [row 546](./done/546-fly-in-through-view-transitions.md) on 2026-11-30: `Lightbox { flight }` takes a
+`use_flight()` handle (`flight.source(index)` on each thumbnail) instead of `fly_in`, each slide is a `FlightTarget`
+whose `ready` is the carousel's `use_carousel_positioned()` (row 545), and the photo wall passes its handle the same
+way. The `fly_in`, `LightboxSource` and `DialogMedia` named below are the version-1 record.
+
 **Built.** `preview/src/components/lightbox/{component.json,component.rs,mod.rs,style.css,docs.md}` and the demos
 `variants/{main,cards,many}` (a thumbnail gallery with the fly-in, a card list whose items are not images, 90,000 numbered
 items). `Lightbox<T>` is a themed `Dialog` around a themed `Carousel` with `CarouselVirtualContent`; `LightboxContext<T>`
@@ -188,9 +193,9 @@ the release build of the merged batch of 2026-11-29 through `--update-baseline -
 
 **Residue.** The Carousel inside the modal Dialog works with the focus hand-off through `initial_focus` and no change to the
 Carousel root; the arrow keys page under the dialog's focus trap. The Carousel's virtual window re-anchors only once a
-gesture is over, so a jump far from the current slide shows the window's re-centre. The carousel positions itself on the
-opened slide after its first render (its selection clamps to the first slide until the slides register), so a Lightbox
-opened at another index renders the first slide for a frame behind the entering state. The fly-in's cover and contain
+gesture is over, so a jump far from the current slide shows the window's re-centre. A Lightbox opened at another
+index shows that slide on its first frame (row 545: Chromium places the scroller before the first paint; another engine
+one frame later, behind the flight's hold). The fly-in's cover and contain
 mismatch of row 535 applies to the first frame. The media holds the dialog's entering state for up to about 120 ms while it
 places its pose; a placement that takes longer gives the plain fade. On a Dialog whose panel scales (the default panel), a
 pose placed at the close lands within a few pixels of the item (the Lightbox panel does not scale, so it is exact).

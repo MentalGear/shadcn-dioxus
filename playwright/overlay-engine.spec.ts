@@ -39,7 +39,9 @@ test.describe('overlay engine', () => {
           const body = String(args[args.length - 1] ?? '');
           if (args[0] === 'dioxus') {
             w.__evals++;
-            if (body.includes('getAnimations()') && body.includes('requestAnimationFrame')) w.__closeEvals++;
+            // The bridge bundle loads through the same route and holds both names; it is no close-animation eval.
+            const bundle = body.includes('KERNEL_HASH=');
+            if (!bundle && body.includes('getAnimations()') && body.includes('requestAnimationFrame')) w.__closeEvals++;
           }
           return Reflect.construct(target, args, newTarget);
         },
