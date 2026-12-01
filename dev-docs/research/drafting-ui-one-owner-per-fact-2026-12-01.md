@@ -7,7 +7,8 @@ browser host), [552](../backlog/552-components-copy-no-platform-state-declared-s
 (components copy no platform-owned state, declared semantics, rule types, the colour contract),
 [554](../backlog/554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md) (the prelude), [553](../backlog/553-docs-output-one-composer-html-markdown-and-llms-txt.md) (the docs output) and step 4 of
 [542](../backlog/542-one-generated-item-table-read-by-the-gates.md) (one scanner). The rows hold the work, the proof and
-the residue; this note holds the whole picture.
+the residue; this note holds the whole picture. The owner's words are quoted in each row's Item, and the decisions in
+[`decisions.md`](../decisions.md).
 
 ## The principle
 

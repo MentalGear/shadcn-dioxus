@@ -13,7 +13,8 @@ updated: 2026-12-01
 
 The part of the drafting design that changes the components themselves, so it comes before the ports. The prelude
 built on top of it is row [554](./554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md). The
-whole design, its map and its sources: [`drafting-ui-one-owner-per-fact-2026-12-01.md`](../research/drafting-ui-one-owner-per-fact-2026-12-01.md).
+whole design, its map and its sources:
+[`drafting-ui-one-owner-per-fact-2026-12-01.md`](../research/drafting-ui-one-owner-per-fact-2026-12-01.md).
 It applies the principle recorded in [`decisions.md`](../decisions.md): **every fact has exactly one owner, the party
 that cannot be wrong about it.**
 
@@ -74,7 +75,7 @@ The owner's words (2026-12-01), in order:
 APPROVED 2026-12-01, **before the ports**. This applies the owner's rule of 2026-11-07, recorded in `STATUS.md`: "every
 row that would be needed whether or not the port happens comes first". The audit decides which copies the ports
 delete instead of porting them. The declared semantics and the rule types change the ARIA output and the props of
-the components the ports own, so the ports build on the final API. Rows 553 and 554 do not wait for this row. When
+the components the ports own, so the ports build on the final API. Row 553 does not depend on this row. Row 554 follows it and runs alongside the ports. When
 the row opens, repeat the Dioxus check of row 551 against the then-current Dioxus first.
 
 ## Size

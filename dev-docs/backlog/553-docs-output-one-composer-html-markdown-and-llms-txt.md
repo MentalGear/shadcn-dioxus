@@ -1,7 +1,7 @@
 ---
 id: 553
 title: "Docs output: one component list renders the navigation and llms.txt; one composer renders each page as HTML and Markdown; no uncompiled example"
-status: "APPROVED 2026-12-01. It comes before the ports (the owner's rule of 2026-11-07: a row needed…"
+status: "APPROVED 2026-12-01. It comes before the ports, by the owner's rule of 2026-11-07, \"every row that…"
 size: "S (inferred)."
 area: docs
 updated: 2026-12-01
@@ -11,7 +11,9 @@ updated: 2026-12-01
 
 ## Item
 
-The whole design, its map and its sources: [`drafting-ui-one-owner-per-fact-2026-12-01.md`](../research/drafting-ui-one-owner-per-fact-2026-12-01.md). The docs are read by people and by LLMs. Every fact in them has one owner (the principle in
+The whole design, its map and its sources:
+[`drafting-ui-one-owner-per-fact-2026-12-01.md`](../research/drafting-ui-one-owner-per-fact-2026-12-01.md). The docs
+are read by people and by LLMs. Every fact in them has one owner (the principle in
 [`decisions.md`](../decisions.md)), and every output is rendered from those owners:
 
 | Fact | Owner |
@@ -36,8 +38,10 @@ possibly unify them?", then "very well, make sure all is documented properly."
 
 ## Status / trigger
 
-APPROVED 2026-12-01. It comes before the ports (the owner's rule of 2026-11-07: a row needed whether or not the port happens comes first), and it helps every reader of the docs now. The component list
-comes from row 542's item table once that table carries it. Until then it comes from the list the site already
+APPROVED 2026-12-01. It comes before the ports, by the owner's rule of 2026-11-07, "every row that would be needed whether or not the port happens comes first",
+and it helps every reader of the docs now. When the row opens, check the then-current Dioxus first (row
+[551](./551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md)'s Dioxus check); Dioxus has no official
+`llms.txt` on 2026-12-01. The component list comes from row 542's item table once that table carries it. Until then it comes from the list the site already
 builds its navigation from, and the change of source is one line.
 
 ## Size

@@ -1,7 +1,7 @@
 ---
 id: 549
 title: "Public view-transition primitive: use_view_transition, one arbiter per document, the flight its first client"
-status: "APPROVED 2026-12-01, after the ports, next to row 548 (the public gesture primitive). An existing…"
+status: "APPROVED 2026-12-01, after the ports and after row 456 (which rewrites the dialog's open path)…"
 size: "M (inferred): the arbiter, the name…"
 area: primitives
 updated: 2026-12-01
@@ -37,10 +37,13 @@ before it can be ported".
 
 ## Status / trigger
 
-APPROVED 2026-12-01, after the ports, next to row
+APPROVED 2026-12-01, after the ports and after row
+[456](./456-port-3-ov-overlay-core-escape-dismiss-open-focus.md) (which rewrites the dialog's open path), next to row
 [548](./548-public-gesture-primitive-an-axis-with-snap-points.md) (the public gesture primitive). **An existing
 animation moves onto the primitive only after the owner approves an A/B of it** (see Detail). New uses with no
-animation today need no A/B.
+animation today need no A/B. When the row opens, check the then-current Dioxus first (row
+[551](./551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md)'s Dioxus check), because 0.8 changes `rsx!`'s
+expansion and the element model.
 
 ## Size
 

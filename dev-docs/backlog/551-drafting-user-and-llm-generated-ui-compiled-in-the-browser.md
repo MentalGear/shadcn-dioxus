@@ -18,13 +18,16 @@ whose slides swipe up to add the photo to an album and down to delete it. Rows
 [549](./549-public-view-transition-primitive.md) (the view-transition primitive) supply the swipe and the re-layout.
 
 **Drafting is not a mode of the library.** It is the library's ordinary authoring loop hosted in the browser:
-- the prelude (row [554](./554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md)), on components that copy no platform-owned state and declare their semantics
+- the prelude (row [554](./554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md)), on components that copy no
+  platform-owned state and declare their semantics
   (row [552](./552-components-copy-no-platform-state-declared-semantics-rule-types-colour-contract.md));
 - the docs (row [553](./553-docs-output-one-composer-html-markdown-and-llms-txt.md));
 - the test harness;
 - check, then test, then render.
 
-The whole design, its map and its sources: [`drafting-ui-one-owner-per-fact-2026-12-01.md`](../research/drafting-ui-one-owner-per-fact-2026-12-01.md). This row is only the host. It applies the principle in [`decisions.md`](../decisions.md): every fact has exactly one
+The whole design, its map and its sources:
+[`drafting-ui-one-owner-per-fact-2026-12-01.md`](../research/drafting-ui-one-owner-per-fact-2026-12-01.md). This row
+is only the host. It applies the principle in [`decisions.md`](../decisions.md): every fact has exactly one
 owner, the party that cannot be wrong about it.
 
 1. **A draft is an ordinary Dioxus crate on the prelude.** Its `rsx`, its model, its `update` and its `view` are plain
@@ -243,8 +246,8 @@ L (inferred).
      version, a linker for a multi-MB output, and wasm-bindgen's post-link step in the browser.
      - Fallback: a build server in the manner of Dioxus's playground (`dx build --platform web` per draft, the output
        served from a temporary URL). It reimplements nothing, but it needs hosting that GitHub Pages cannot give, so
-       choosing it is the owner's call when the row opens. The interpreter construction of 2026-12-01 is no longer a
-       fallback: it reimplements Rust's rules for prop values.
+       choosing it is the owner's call when the row opens. The interpreter construction is not a fallback: it
+       reimplements Rust's rules for prop values.
   2. **Dioxus's macros run inside the browser `rustc` through the macro bridge,** statically linked.
      - Fallback: pre-expansion with the same libraries and a span map.
   3. **The playground's structure-edit path in our sandboxed iframe.** The path itself is shown by Dioxus's

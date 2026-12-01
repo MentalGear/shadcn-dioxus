@@ -56,11 +56,14 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   ordinary Dioxus crate on the library's prelude, checked and compiled by the real `rustc` in the browser (loaded
   lazily, with Dioxus's macros inside it), run in a sandboxed iframe, and kept as the file itself. The order follows the
   rule of 2026-11-07 (a row needed whether or not the port happens comes first; owner 2026-12-01: "approved"):
-  - before the ports: rows [553](./backlog/553-docs-output-one-composer-html-markdown-and-llms-txt.md) (docs output)
+  - before the ports: row 542's step 2 remainder and step 4, rows [553](./backlog/553-docs-output-one-composer-html-markdown-and-llms-txt.md) (docs output)
     and [552](./backlog/552-components-copy-no-platform-state-declared-semantics-rule-types-colour-contract.md)
     (components copy no platform-owned state, declared semantics, rule types, the colour contract);
-  - alongside the ports, as a separate lane: row [554](./backlog/554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md) (the prelude);
-  - after the ports: row [551](./backlog/551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md) (the host).
+  - alongside the ports, as a separate lane, after row 552: row
+    [554](./backlog/554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md) (the prelude);
+  - after the ports: row 549 (after row 456), then row
+    [551](./backlog/551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md) (the host), after rows 552
+    and 554. The full order is in the research note's "Order" section.
 
   Each repeats the Dioxus check when it opens, and row 551 chooses its spikes only then.
 - Contrast is the stylesheet's responsibility (owner 2026-12-01): colours are theme tokens in background and foreground
