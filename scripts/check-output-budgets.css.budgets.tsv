@@ -1,105 +1,105 @@
 # check-output-budgets css baseline (scripts/lib/ratchet.py): shrink-only per-file counts, regenerate with --update-baseline.
 #! columns: bytes
 # path	bytes
-charts/area/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-charts/bar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-charts/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-charts/line/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-charts/pie/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-charts/radar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-charts/radial/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-charts/tooltip/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/accordion/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/alert/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/alert_dialog/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/area_chart/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/aspect_ratio/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/attachment/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/avatar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/badge/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/bar_chart/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/block/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/block/sidebar/floating/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/block/sidebar/inset/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/block/sidebar/main/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/breadcrumb/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/bubble/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/button/index.html	458667	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 458110->458667)
-component/button_group/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/calendar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/card/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/carousel/index.html	458750	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 458193->458750)
-component/chart/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/chart_tooltip/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/checkbox/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/checkpoint/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/code_block/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/collapsible/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/color_picker/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/combobox/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/command/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/context_menu/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/data_table/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/date_picker/index.html	458687	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 458130->458687)
-component/dialog/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/direction/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/drag_and_drop_list/index.html	460384	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 459827->460384)
-component/drawer/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/dropdown_menu/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/empty/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/field/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/form/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/hover_card/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/icons/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/input/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/input_group/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/input_otp/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/item/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/kbd/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/label/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/lightbox/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 0->458475)
-component/line_chart/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/markdown/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/marker/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/menubar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/message/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/message_scroller/index.html	458837	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 458280->458837)
-component/native_select/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/navbar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/navigation_menu/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/pagination/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/pie_chart/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/popover/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/progress/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/questionnaire/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/radar_chart/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/radial_chart/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/radio_group/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/resizable/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/scroll_area/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/select/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/separator/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/sheet/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/sidebar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/skeleton/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/slider/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/spinner/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/switch/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/table/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/tabs/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/tag_group/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/textarea/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/toast/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/toggle/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/toggle_group/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/toolbar/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/tooltip/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/top_layer/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/trace/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-component/virtual_grid/index.html	458971	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 458414->458971)
-component/virtual_list/index.html	465154	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 464597->465154)
-dashboard/email-client/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-demos/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-docs/index.html	458475	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 457918->458475)
-index.html	461155	# raised: row 543 the Lightbox sheet adds 557 B to every page and the lightbox page is new (bytes 460598->461155)
+charts/area/index.html	458381
+charts/bar/index.html	458381
+charts/index.html	458381
+charts/line/index.html	458381
+charts/pie/index.html	458381
+charts/radar/index.html	458381
+charts/radial/index.html	458381
+charts/tooltip/index.html	458381
+component/accordion/index.html	458381
+component/alert/index.html	458381
+component/alert_dialog/index.html	458381
+component/area_chart/index.html	458381
+component/aspect_ratio/index.html	458381
+component/attachment/index.html	458381
+component/avatar/index.html	458381
+component/badge/index.html	458381
+component/bar_chart/index.html	458381
+component/block/index.html	458381
+component/block/sidebar/floating/index.html	458381
+component/block/sidebar/inset/index.html	458381
+component/block/sidebar/main/index.html	458381
+component/breadcrumb/index.html	458381
+component/bubble/index.html	458381
+component/button/index.html	458573
+component/button_group/index.html	458381
+component/calendar/index.html	458381
+component/card/index.html	458381
+component/carousel/index.html	458656
+component/chart/index.html	458381
+component/chart_tooltip/index.html	458381
+component/checkbox/index.html	458381
+component/checkpoint/index.html	458381
+component/code_block/index.html	458381
+component/collapsible/index.html	458381
+component/color_picker/index.html	458381
+component/combobox/index.html	458381
+component/command/index.html	458381
+component/context_menu/index.html	458381
+component/data_table/index.html	458381
+component/date_picker/index.html	458593
+component/dialog/index.html	458381
+component/direction/index.html	458381
+component/drag_and_drop_list/index.html	460290
+component/drawer/index.html	458381
+component/dropdown_menu/index.html	458381
+component/empty/index.html	458381
+component/field/index.html	458381
+component/form/index.html	458381
+component/hover_card/index.html	458381
+component/icons/index.html	458381
+component/index.html	458381
+component/input/index.html	458381
+component/input_group/index.html	458381
+component/input_otp/index.html	458381
+component/item/index.html	458381
+component/kbd/index.html	458381
+component/label/index.html	458381
+component/lightbox/index.html	458381
+component/line_chart/index.html	458381
+component/markdown/index.html	458381
+component/marker/index.html	458381
+component/menubar/index.html	458381
+component/message/index.html	458381
+component/message_scroller/index.html	458743
+component/native_select/index.html	458381
+component/navbar/index.html	458381
+component/navigation_menu/index.html	458381
+component/pagination/index.html	458381
+component/pie_chart/index.html	458381
+component/popover/index.html	458381
+component/progress/index.html	458381
+component/questionnaire/index.html	458381
+component/radar_chart/index.html	458381
+component/radial_chart/index.html	458381
+component/radio_group/index.html	458381
+component/resizable/index.html	458381
+component/scroll_area/index.html	458381
+component/select/index.html	458381
+component/separator/index.html	458381
+component/sheet/index.html	458381
+component/sidebar/index.html	458381
+component/skeleton/index.html	458381
+component/slider/index.html	458381
+component/spinner/index.html	458381
+component/switch/index.html	458381
+component/table/index.html	458381
+component/tabs/index.html	458381
+component/tag_group/index.html	458381
+component/textarea/index.html	458381
+component/toast/index.html	458381
+component/toggle/index.html	458381
+component/toggle_group/index.html	458381
+component/toolbar/index.html	458381
+component/tooltip/index.html	458381
+component/top_layer/index.html	458381
+component/trace/index.html	458381
+component/virtual_grid/index.html	458877
+component/virtual_list/index.html	465060
+dashboard/email-client/index.html	458381
+demos/index.html	458381
+docs/index.html	458381
+index.html	461061
