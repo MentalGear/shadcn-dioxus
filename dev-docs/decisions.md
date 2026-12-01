@@ -228,3 +228,11 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   "the pointer being briefly unavailable after a user-interaction and during a transition is really not a UX issue").
   Row [546](./backlog/done/546-fly-in-through-view-transitions.md) builds it after row
   [545](./backlog/done/545-lightbox-opens-in-place-at-any-index.md).
+- An animation that exists today moves onto a new mechanism only after the owner approves an A/B of it (owner 2026-12-01:
+  "for already existing animation mechanism there must be a A/B test to the user (me) for approval before it can be
+  ported"): the old and the new ship side by side on the preview behind a URL switch (row
+  [443](./backlog/443-owner-measurement-kit-perf-recorder-and-impl-switch.md)'s `?dx-impl`), the owner compares them on
+  their own devices, and the old one is deleted only after the approval. It governs the moves onto row
+  [548](./backlog/548-public-gesture-primitive-an-axis-with-snap-points.md)'s gesture primitive and row
+  [549](./backlog/549-public-view-transition-primitive.md)'s view-transition primitive; a use with no animation today
+  needs no A/B.
