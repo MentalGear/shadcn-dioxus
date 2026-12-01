@@ -42,6 +42,13 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   [434](./backlog/434-javascript-in-typescript-modules-not-rust-strings.md),
   [508](./backlog/508-decision-kernel-proof.md), [509](./backlog/509-rust-decision-contract.md);
   [`js-interop.md`](./js-interop.md), "Named behaviours").
+- A drafting mechanism for user- and LLM-generated UI is in scope as a product addition on top of the library (owner
+  2026-12-01: "I was thinking about adding it as a drafting mechanism for user or llm generated UI", then "Very well,
+  file all properly"): the draft is `rsx` interpreted against a registry generated from the components, its logic is
+  pure Rust over a typed model compiled in the browser, and a kept draft is ordinary code. Compiling the whole app in
+  the browser was evaluated and rejected (procedural macros, the size of the libraries). Row
+  [551](./backlog/551-drafting-user-and-llm-generated-ui-rsx-interpreted-logic-compiled.md), after the ports; on opening it
+  checks the upcoming Dioxus release against its plan first.
 
 ## Dependencies and supply chain
 

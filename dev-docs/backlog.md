@@ -46,7 +46,7 @@ proposing one is closed as out of scope (row 337 is the first).
 
 <!-- BEGIN GENERATED: scripts/backlog-index.sh rewrites everything up to END; edit the row files, not this block -->
 
-## Open rows (93)
+## Open rows (94)
 
 | # | Item | Status / trigger | Size | Area |
 |---|---|---|---|---|
@@ -143,5 +143,6 @@ proposing one is closed as out of scope (row 337 is the first).
 | [548](backlog/548-public-gesture-primitive-an-axis-with-snap-points.md) | Public gesture primitive: an axis with snap points (swipe to classify, swipe to dismiss, detents, pages) | APPROVED 2026-12-01. Built after the ports, together with row 455 (3.GS, which builds the… | L (inferred): the snap model, the… | primitives |
 | [549](backlog/549-public-view-transition-primitive.md) | Public view-transition primitive: use_view_transition, one arbiter per document, the flight its first client | APPROVED 2026-12-01, after the ports, next to row 548 (the public gesture primitive). An existing… | M (inferred): the arbiter, the name… | primitives |
 | [550](backlog/550-every-gate-reuses-its-pass-when-the-files-it-read-are-unchanged.md) | Every gate reuses its pass when the files it really read are unchanged, recorded by tracing the run, not declared | APPROVED 2026-12-01, measure first. Not started. Its neighbours are row 320 (the cargo gates'… | M (inferred). | tooling |
+| [551](backlog/551-drafting-user-and-llm-generated-ui-rsx-interpreted-logic-compiled.md) | Drafting user- and LLM-generated UI: the draft is rsx, interpreted against a generated registry; its logic is pure Rust compiled in the browser | APPROVED 2026-12-01, after the ports. It is a product addition on top of the library, recorded as a… | L (inferred), in four steps after the… | tooling |
 
 <!-- END GENERATED -->
