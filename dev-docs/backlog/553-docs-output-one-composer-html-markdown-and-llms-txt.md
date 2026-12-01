@@ -1,7 +1,7 @@
 ---
 id: 553
 title: "Docs output: one component list renders the navigation and llms.txt; one composer renders each page as HTML and Markdown; no uncompiled example"
-status: "APPROVED 2026-12-01. It does not wait for the ports: it helps every reader of the docs now. The…"
+status: "APPROVED 2026-12-01. It comes before the ports (the owner's rule of 2026-11-07: a row needed…"
 size: "S (inferred)."
 area: docs
 updated: 2026-12-01
@@ -36,7 +36,7 @@ possibly unify them?", then "very well, make sure all is documented properly."
 
 ## Status / trigger
 
-APPROVED 2026-12-01. It does not wait for the ports: it helps every reader of the docs now. The component list
+APPROVED 2026-12-01. It comes before the ports (the owner's rule of 2026-11-07: a row needed whether or not the port happens comes first), and it helps every reader of the docs now. The component list
 comes from row 542's item table once that table carries it. Until then it comes from the list the site already
 builds its navigation from, and the change of source is one line.
 
@@ -51,6 +51,6 @@ S (inferred).
   - `llms.txt` names exactly the pages in the navigation (a gate compares the two).
   - A `docs.md` with an inline Rust block that is not a compiled variant makes the new gate red (negative control).
 - **Residue.** The prose can still be wrong; it can no longer drift from the API or the examples.
-- **Related.** Row [552](./552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md)'s size budget
+- **Related.** Row [554](./554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md)'s size budget
   measures the prelude's part of this output. Row [551](./551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md)
   uses it as the reference for users and LLMs.

@@ -39,7 +39,7 @@ ports"). The batch of 2026-12-01 follows (PR #207, then the batch PR):
 row 545 (the Lightbox opens in place at any item, the owner's bug report of 2026-11-30) and row 546 (the fly-in on
 View Transitions, the construction the owner approved on 2026-11-30, which replaces row 535's FLIP for the Lightbox,
 the photo wall and the dialog demo). Next in the order: row 547 (the justified photo wall shows the closed tile's
-placeholder, a defect found by row 546's spec), then the ports; row 544 waits for the owner's approval. The same session evaluated a functional core and a graph as the single source of truth
+placeholder, a defect found by row 546's spec), then the rows needed whether or not the ports happen (553, 552, and row 542's remaining steps; step 1 below), then the ports with row 554 alongside; row 544 waits for the owner's approval. The same session evaluated a functional core and a graph as the single source of truth
 ([`research/functional-core-and-graph-ssot-2026-11-19.md`](./research/functional-core-and-graph-ssot-2026-11-19.md)); its
 steps 1 and 2 are row 542 (approved), and its step 3 (the code graph explorer reads the item table) is approved too, to be
 built after the table passes its proof (owner 2026-11-19: "ok"). On 2026-11-20 the owner held the batch ("Not yet") for an evaluation of the Vine
@@ -89,17 +89,20 @@ row says otherwise, so a step runs as parallel lanes (one verifier per batch, `l
    Rows **519**, **521**, **522** and **525** landed in batch 6 (PR #191), row **448** (`otpFilter`) in batch 7 (PR
    #194) and row **449** (the page executor's popover kind; its modal kind moved to row 456) in batch 8 (PR #196), so
    **every phase 0 row has landed, three of them in part** (step 7 below says what each leaves and where it went).
-   **Next lanes, waiting for the owner's go** (owner 2026-11-14: "finish phase 0, then wait and report"): row
-   **528** (`HoverSurface`: Tooltip and HoverCard as one surface, about 5 h, the first of
-   [row 519](./backlog/done/519-anchored-panel-recipe-one-hook.md)'s "Further candidates"), with row **523** (an edge
-   and floating close mid-entry) in the same lane, then row **517** (the chart tooltip on the real `Tooltip`, approved
-   2026-11-14). The owner set the rest of the order on 2026-11-19 (option A, "A"): the same batch also takes row **529**
-   (the CLI deletes outside the components root; first of the new rows, because it is a destructive bug reachable from one
-   typed argument), row **530** (the transactional install, which changes the same functions as 529), row **542**'s first
-   lane (the item table and its first gate, the long-function count, with the owner's approval of 2026-11-19), row **532**
-   (output budgets) and row **533**'s kernel items (kernel lints and assertions); their file sets are disjoint from the
-   lanes above, so they run in parallel. These lanes still wait for the owner's go. After them, step 8's ports in yield
-   order.
+   **The lanes the owner ordered on 2026-11-14 and 2026-11-19 landed in the batch of 2026-11-27** (PR #203): rows
+   **528**, **517** and **530** are done; row **529** is built and waits for the owner's call on the user's own roots;
+   row **532** is built and waits for the owner's call on the optional demo-source step; row **533**'s kernel items 1-4
+   are built and item 5 waits for the owner's ratchet grant; row **542**'s first lane is built; row **523** is partly
+   built, and its remainder waits until after the ports (owner 2026-11-29). **Before the ports now** (the rule above,
+   applied 2026-12-01, owner: "approved"):
+   - row **547** first: a shipped defect;
+   - row **553**, the docs output;
+   - row **552**: components copy no platform-owned state, declared accessibility semantics, rule types, the colour
+     contract;
+   - row **542**'s step 2 remainder and step 4 (one scanner);
+   - row **544**'s verdict before row 455, if the owner approves it.
+
+   Then step 8's ports in yield order, with row **554** (the prelude) as a lane alongside.
 2. Done, merged in PR #170 (2026-11-11): the deploy blockers of PR #168 (rows 468, 501); row **436**'s overlay and
    class groups (F1, F2, F4, F5, F6, F8, F9, F10, F11, F12), each reproduced red first (CHANGELOG.md has the
    user-visible ones: F1, F10, F11); **499** (safe triangle; CHANGELOG.md too); **152** slices 4-5; **371**'s
@@ -150,7 +153,7 @@ ports), its working form is [`js-interop.md`](./js-interop.md), and every item h
    `onbeforeinput` on Dioxus 0.8 (row **525**).
 8. The Lightbox's version 1 came before any port in this step (owner 2026-11-28): row **543**'s version 1 is on main
    (the batch of 2026-11-29), and its fly-in runs on View Transitions (row **546**, the batch of 2026-12-01); the fly-in for the rest of the dialog family and every Lightbox feature beyond
-   version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports; swipe-to-dismiss and every other swipe build on row **548** (the public gesture primitive, an axis with snap points, approved 2026-12-01), built with row 455. Row **549** (the public view-transition primitive, approved 2026-12-01) generalises row 546's flight next to it. An existing animation moves onto either only after the owner approves an A/B of it. Row **551** (drafting user- and LLM-generated UI: a draft is an ordinary Dioxus crate on the library's prelude, compiled by the real `rustc` in the browser, loaded lazily) comes after row **552** (the prelude: one model changed only by `update`, platform-owned state never copied, declared accessibility semantics, rule types, the colour contract), both after the ports; row **553** (docs output: HTML, Markdown and `llms.txt` from one composer) does not wait. All three follow the principle of one owner per fact ([`research/drafting-ui-one-owner-per-fact-2026-12-01.md`](./research/drafting-ui-one-owner-per-fact-2026-12-01.md)) and repeat the Dioxus check when they open (main is at 0.8.0-alpha.4 on 2026-12-01, row **525**). Row 456's rewrite of
+   version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports; swipe-to-dismiss and every other swipe build on row **548** (the public gesture primitive, an axis with snap points, approved 2026-12-01), built with row 455. Row **549** (the public view-transition primitive, approved 2026-12-01) generalises row 546's flight next to it. An existing animation moves onto either only after the owner approves an A/B of it. The drafting design (one owner per fact, [`research/drafting-ui-one-owner-per-fact-2026-12-01.md`](./research/drafting-ui-one-owner-per-fact-2026-12-01.md)) is placed by the rule of 2026-11-07: rows **553** (docs output) and **552** (components copy no platform-owned state, declared semantics, rule types, the colour contract) come before the ports (step 1); row **554** (the prelude: one model changed only by `update`, its message log, the test harness, the size budget) runs alongside them; row **551** (drafting user- and LLM-generated UI: a draft is an ordinary Dioxus crate on the prelude, compiled by the real `rustc` in the browser, loaded lazily, with structure edits on Dioxus's own playground path) comes after them. Each repeats the Dioxus check when it opens (main is at 0.8.0-alpha.4 on 2026-12-01, row **525**). Row 456's rewrite of
    `use_animated_open` keeps row 546's flight working. Then row **544** (evaluate React Aria's scroll-driven sheet for the Drawer and the
    other swipe and drag components, owner 2026-11-28; it starts only with the owner's approval, as it is expensive),
    whose verdict is due before row 455 ports the Drawer's gestures

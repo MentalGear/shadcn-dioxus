@@ -46,7 +46,7 @@ proposing one is closed as out of scope (row 337 is the first).
 
 <!-- BEGIN GENERATED: scripts/backlog-index.sh rewrites everything up to END; edit the row files, not this block -->
 
-## Open rows (96)
+## Open rows (97)
 
 | # | Item | Status / trigger | Size | Area |
 |---|---|---|---|---|
@@ -144,7 +144,8 @@ proposing one is closed as out of scope (row 337 is the first).
 | [549](backlog/549-public-view-transition-primitive.md) | Public view-transition primitive: use_view_transition, one arbiter per document, the flight its first client | APPROVED 2026-12-01, after the ports, next to row 548 (the public gesture primitive). An existing… | M (inferred): the arbiter, the name… | primitives |
 | [550](backlog/550-every-gate-reuses-its-pass-when-the-files-it-read-are-unchanged.md) | Every gate reuses its pass when the files it really read are unchanged, recorded by tracing the run, not declared | APPROVED 2026-12-01, measure first. Not started. Its neighbours are row 320 (the cargo gates'… | M (inferred). | tooling |
 | [551](backlog/551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md) | Drafting user- and LLM-generated UI: a draft is an ordinary Dioxus crate on the prelude, compiled by the real rustc in the browser, loaded lazily | APPROVED 2026-12-01. It is a product addition on top of the library, recorded as a scope decision… | L (inferred). | tooling |
-| [552](backlog/552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md) | The prelude: one model changed only by update, platform-owned state never copied, declared accessibility semantics, rules as types, the colour contract | APPROVED 2026-12-01, after the ports, before row 551. Row 553 (the docs output) does not wait for… | L (inferred). | primitives |
-| [553](backlog/553-docs-output-one-composer-html-markdown-and-llms-txt.md) | Docs output: one component list renders the navigation and llms.txt; one composer renders each page as HTML and Markdown; no uncompiled example | APPROVED 2026-12-01. It does not wait for the ports: it helps every reader of the docs now. The… | S (inferred). | docs |
+| [552](backlog/552-components-copy-no-platform-state-declared-semantics-rule-types-colour-contract.md) | Components copy no platform-owned state; accessibility semantics are declared data checked against the browser; rules as types; the colour contract | APPROVED 2026-12-01, before the ports. This applies the owner's rule of 2026-11-07, recorded in… | M-L (inferred). | primitives |
+| [553](backlog/553-docs-output-one-composer-html-markdown-and-llms-txt.md) | Docs output: one component list renders the navigation and llms.txt; one composer renders each page as HTML and Markdown; no uncompiled example | APPROVED 2026-12-01. It comes before the ports (the owner's rule of 2026-11-07: a row needed… | S (inferred). | docs |
+| [554](backlog/554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md) | The prelude: one model changed only by update, its message log, a headless test harness, fully documented within a size budget | APPROVED 2026-12-01, split from row 552. It is a new module with its own files and touches no code… | L (inferred). | primitives |
 
 <!-- END GENERATED -->

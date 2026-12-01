@@ -18,7 +18,8 @@ whose slides swipe up to add the photo to an album and down to delete it. Rows
 [549](./549-public-view-transition-primitive.md) (the view-transition primitive) supply the swipe and the re-layout.
 
 **Drafting is not a mode of the library.** It is the library's ordinary authoring loop hosted in the browser:
-- the prelude (row [552](./552-the-prelude-one-model-declared-semantics-rule-types-colour-contract.md));
+- the prelude (row [554](./554-the-prelude-one-model-changed-only-by-update-and-its-message-log.md)), on components that copy no platform-owned state and declare their semantics
+  (row [552](./552-components-copy-no-platform-state-declared-semantics-rule-types-colour-contract.md));
 - the docs (row [553](./553-docs-output-one-composer-html-markdown-and-llms-txt.md));
 - the test harness;
 - check, then test, then render.
@@ -31,8 +32,10 @@ owner, the party that cannot be wrong about it.
    prop reaches it through row 552's `#[deprecated]` aliases, which `rustfix` migrates.
 2. **The real `rustc` runs in the browser, loaded lazily.**
    - **What needs no toolchain:** viewing a draft needs only its compiled `.wasm`. Editing its structure (text, static
-     attributes, element structure) goes through Dioxus's own hot reload, as in `dx serve`: the `rsx` is diffed and
-     templates are sent to the running draft, whose receiver, `dioxus-devtools`, is already in our lockfile.
+     attributes, element structure) takes the path Dioxus's own playground takes (Detail): the editor runs
+     `dioxus_rsx_hotreload::diff_rsx` in the browser and posts the resulting `HotReloadMsg` as JSON into the draft's
+     iframe, where `dioxus-web`'s built-in `playground` listener applies it through `dioxus_devtools::apply_changes`.
+     No receiver of our own exists. An edit `diff_rsx` cannot apply (it returns `None`) recompiles.
    - **What downloads, and when:** the toolchain downloads on the first edit that changes logic. That is about 7 MB of
      `rustc` compiled to WebAssembly (Weblings-style), plus 36 MB of metadata to check and 52 MB of libraries to
      build, gzipped (measured below), cached once.
@@ -56,12 +59,12 @@ owner, the party that cannot be wrong about it.
 5. **The feedback pipeline.** Stages run cheapest first and only the first failing one reports, errors before
    warnings.
    1. A check, without building.
-   2. The draft's message-sequence tests, headless, through row 552's test harness.
+   2. The draft's message-sequence tests, headless, through row 554's test harness.
    3. A render at phone and laptop widths, with overflow reported.
 
    `rustfix` applies `rustc`'s suggestions.
 6. **Across a code edit, the user notices nothing they own.**
-   - The host replays the message log through the new `update` (row 552), so the model survives fields that change
+   - The host replays the message log through the new `update` (row 554), so the model survives fields that change
      shape.
    - It refocuses the element with the same declared identity (role and `Label`) and restores each identified scroll
      container's position. The platform owns focus and scroll; the host only re-applies them.
@@ -91,13 +94,13 @@ The owner's words (2026-12-01), in order:
 ## Status / trigger
 
 APPROVED 2026-12-01. It is a product addition on top of the library, recorded as a scope decision in
-[`decisions.md`](../decisions.md). It comes after the ports and after row 552; row 553 does not wait.
+[`decisions.md`](../decisions.md). It comes after the ports and after rows 552 and 554; row 553 comes before the ports.
 
 **When the row opens, before any work, in this order:**
 
 1. **The Dioxus check.** Repeat the check of 2026-12-01 (below) against the then-current Dioxus: its release notes or
    changelog, its roadmap, its main branch and its open work. Write the findings into this row with sources and
-   dates, and change the plan where they reach it. Rows 552 and 553 do the same when they open. Look for:
+   dates, and change the plan where they reach it. Rows 552, 553 and 554 do the same when they open. Look for:
    - hot reload and hot-patching (subsecond) in the browser;
    - the split of `dioxus-core-macro` into libraries;
    - changes to procedural macros or wasm-bindgen's post-link step;
@@ -132,10 +135,34 @@ L (inferred).
   - **`rsx!` expands to a const builder API that can be used directly, with trait-based elements and
     `define_elements!`** (alpha.2, #5554). To evaluate when the row opens, as inference: the builder could carry
     structure edits as data without the macro, and row 552's declared semantics could render through typed elements.
-  - **Hot reload is driven by the `dx` CLI.** The diffing crate (`dioxus-rsx-hotreload`, pure `syn` and `quote`) and
-    the receiver (`dioxus-devtools`, optional in `dioxus-web` from alpha.4, #6028) are separate crates, but no
-    in-browser path or official playground exists. This row's host runs the diffing itself in the browser and feeds
-    the draft's receiver; spike 3 measures it.
+  - **Hot reload in `dx serve` is driven by the `dx` CLI,** but the diffing crate (`dioxus-rsx-hotreload`, pure `syn`
+    and `quote`) and the receiver (`dioxus-devtools`, optional in `dioxus-web` from alpha.4, #6028) are separate
+    crates, and an in-browser path exists: Dioxus's own playground (below).
+  - **Dioxus's playground does in-browser structure edits** (read 2026-12-01 in `DioxusLabs/docsite`,
+    https://github.com/DioxusLabs/docsite/tree/main/packages/playground; the old `DioxusLabs/playground` repository is
+    archived and points there).
+    - Its browser component (`dioxus-playground`) depends on `dioxus-rsx-hotreload`, `dioxus-devtools`,
+      `dioxus-autofmt` and `dioxus-rsx-rosetta`. Its `src/hotreload.rs` calls `diff_rsx` in the page and posts the
+      JSON `HotReloadMsg` to the preview iframe (`iframeElem.contentWindow.postMessage(hrMsgJson, "*")`). An edit it
+      cannot apply falls back to a full rebuild (`NeedsRebuild`).
+    - `dioxus-web` 0.7.9 has the matching listener: `playground()` in `src/devtools.rs` takes each window `message`
+      event, parses it as a `HotReloadMsg`, and the run loop applies it with `dioxus_devtools::apply_changes`.
+    - Verified locally: `dioxus-rsx-hotreload` 0.7.9 builds for `wasm32-unknown-unknown` on the workspace's
+      toolchain (a scratch probe, not committed). Its API is `diff_rsx(new: &syn::File, old: &syn::File) ->
+      Option<Vec<ChangedRsx>>`, with `None` meaning a rebuild, and `HotReloadResult::new`. `apply_changes(dom, msg)`
+      is public on every target; only the WebSocket `connect` is native-only.
+    - The playground compiles on a server: an axum service runs `dx build --platform web` per snippet and serves the
+      `.wasm` and `.js` from a temporary URL. No size or latency figure is stated, and the live playground could not be
+      reached from this session.
+    - **What this row takes from it:**
+      - its structure-edit path, as item 2 says;
+      - `dioxus-autofmt`, to format a draft's `rsx`;
+      - `dioxus-rsx-rosetta`, to turn pasted HTML into `rsx`;
+      - its server build, as spike 1's fallback.
+    - **To watch:**
+      - the listener checks no message origin, which is harmless inside the sandbox;
+      - it is compiled only into debug builds with the `devtools` feature, which edit mode uses;
+      - a message's `for_build_id` must match the draft's build, so the host sets it.
   - **Subsecond hot-patching runs on wasm only under `dx`** (alpha.2, #5843), so this row does not rely on it.
   - **No official LLM tooling:** `dioxuslabs.com/llms.txt` is not found, and only a community MCP server exists. Row
     553's `llms.txt` is ours.
@@ -181,9 +208,9 @@ L (inferred).
   - **Reads that cannot be followed are errors:** name resolution in `rustc`.
   - **Handlers without page access:** the capability policy.
   - **Version stamps:** the draft's `Cargo.toml` and row 552's deprecations.
-  - **A drift check against hand-built overlays:** row 552's prelude offers no hand-built measuring or focus.
+  - **A drift check against hand-built overlays:** row 554's prelude offers no hand-built measuring or focus.
   - **A help command:** `rustc --explain`, and a lookup over the prelude's reference (row 553).
-  - **A language reference for LLMs:** row 553's output, within row 552's size budget.
+  - **A language reference for LLMs:** row 553's output, within row 554's size budget.
   - **Typed URLs, required labels, contrast:** row 552's `Href`, `Label` and colour contract.
   - **The thread's objection that models lack training data for a new language:** it does not apply, because a draft
     is `rsx` and Rust.
@@ -198,7 +225,7 @@ L (inferred).
   - **Slint's royalty-free licence forbids apps that expose "the Software's APIs"** (https://slint.dev/terms-and-conditions).
   - **What was taken from it, each at its root:**
     - accessibility identity for tests and agents became row 552's declared semantics;
-    - its purity rules became the single model changed only by `update`;
+    - its purity rules became row 554's single model changed only by `update`;
     - its state across reloads became the message log;
     - its small footprint became this row's lazy toolchain;
     - its Markdown docs and `llms.txt` became row 553.
@@ -214,12 +241,14 @@ L (inferred).
   every fallback.
   1. **The browser toolchain builds and links a small Dioxus web app on the prelude.** That needs a matching `rustc`
      version, a linker for a multi-MB output, and wasm-bindgen's post-link step in the browser.
-     - Fallback: the interpreter construction of 2026-12-01 (`FromDraft` conversions, the `model!` macro, a parity gate
-       against the compiled `variants/`), as a separate engine.
+     - Fallback: a build server in the manner of Dioxus's playground (`dx build --platform web` per draft, the output
+       served from a temporary URL). It reimplements nothing, but it needs hosting that GitHub Pages cannot give, so
+       choosing it is the owner's call when the row opens. The interpreter construction of 2026-12-01 is no longer a
+       fallback: it reimplements Rust's rules for prop values.
   2. **Dioxus's macros run inside the browser `rustc` through the macro bridge,** statically linked.
      - Fallback: pre-expansion with the same libraries and a span map.
-  3. **Dioxus's hot-reload diffing runs in the browser.** Measure the share of edits it applies and the time per code
-     edit.
+  3. **The playground's structure-edit path in our sandboxed iframe.** The path itself is shown by Dioxus's
+     playground. Measure the share of edits it applies and the time per code edit.
      - Fallback: every edit recompiles, with the message log replayed.
   4. **The real download,** rebuilt with the browser toolchain.
   5. **Process isolation of a sandboxed iframe per engine,** for the heartbeat.
