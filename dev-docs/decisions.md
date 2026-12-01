@@ -43,12 +43,19 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   [508](./backlog/508-decision-kernel-proof.md), [509](./backlog/509-rust-decision-contract.md);
   [`js-interop.md`](./js-interop.md), "Named behaviours").
 - A drafting mechanism for user- and LLM-generated UI is in scope as a product addition on top of the library (owner
-  2026-12-01: "I was thinking about adding it as a drafting mechanism for user or llm generated UI", then "Very well,
-  file all properly"): the draft is `rsx` interpreted against a registry generated from the components, its logic is
-  pure Rust over a typed model compiled in the browser, and a kept draft is ordinary code. Compiling the whole app in
-  the browser was evaluated and rejected (procedural macros, the size of the libraries). Row
-  [551](./backlog/551-drafting-user-and-llm-generated-ui-rsx-interpreted-logic-compiled.md), after the ports; on opening it
-  checks the upcoming Dioxus release against its plan first.
+  2026-12-01: "I was thinking about adding it as a drafting mechanism for user or llm generated UI"; the construction
+  approved the same day: "I approve, make sure all is properly documented"). A draft is an ordinary Dioxus crate. In
+  edit mode the real `rustc`, compiled to WebAssembly, checks and compiles it against the `draft_prelude` facade, with
+  Dioxus's macros running inside that `rustc` through its procedural-macro bridge. Structure edits take Dioxus's own
+  hot-reload path, the draft runs in a sandboxed iframe, and a kept draft is the file itself. Rejected on the way, by
+  taking each version apart: a JSON tree, an `rsx` interpreter with a reflected registry, `FromDraft` conversions
+  with a `model!` macro, and pre-expanding `rsx!` with a span map. Rule types, the colour contract and the facade are
+  the library half. Rows [552](./backlog/552-draftable-library-rule-types-colour-contract-and-the-draft-prelude.md)
+  and [551](./backlog/551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md), after the ports. Row 551
+  opens with a check of the upcoming Dioxus release, and its spikes are chosen only then.
+- Contrast is the stylesheet's responsibility (owner 2026-12-01): colours are theme tokens in background and foreground
+  pairs, a custom background derives its foreground in CSS (`contrast-color()`, or relative colour syntax), and text
+  over an image takes a scrim token (row 552).
 
 ## Dependencies and supply chain
 

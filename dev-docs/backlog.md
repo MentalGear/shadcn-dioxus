@@ -46,7 +46,7 @@ proposing one is closed as out of scope (row 337 is the first).
 
 <!-- BEGIN GENERATED: scripts/backlog-index.sh rewrites everything up to END; edit the row files, not this block -->
 
-## Open rows (94)
+## Open rows (95)
 
 | # | Item | Status / trigger | Size | Area |
 |---|---|---|---|---|
@@ -143,6 +143,7 @@ proposing one is closed as out of scope (row 337 is the first).
 | [548](backlog/548-public-gesture-primitive-an-axis-with-snap-points.md) | Public gesture primitive: an axis with snap points (swipe to classify, swipe to dismiss, detents, pages) | APPROVED 2026-12-01. Built after the ports, together with row 455 (3.GS, which builds the… | L (inferred): the snap model, the… | primitives |
 | [549](backlog/549-public-view-transition-primitive.md) | Public view-transition primitive: use_view_transition, one arbiter per document, the flight its first client | APPROVED 2026-12-01, after the ports, next to row 548 (the public gesture primitive). An existing… | M (inferred): the arbiter, the name… | primitives |
 | [550](backlog/550-every-gate-reuses-its-pass-when-the-files-it-read-are-unchanged.md) | Every gate reuses its pass when the files it really read are unchanged, recorded by tracing the run, not declared | APPROVED 2026-12-01, measure first. Not started. Its neighbours are row 320 (the cargo gates'… | M (inferred). | tooling |
-| [551](backlog/551-drafting-user-and-llm-generated-ui-rsx-interpreted-logic-compiled.md) | Drafting user- and LLM-generated UI: the draft is rsx, interpreted against a generated registry; its logic is pure Rust compiled in the browser | APPROVED 2026-12-01, after the ports. It is a product addition on top of the library, recorded as a… | L (inferred), in four steps after the… | tooling |
+| [551](backlog/551-drafting-user-and-llm-generated-ui-compiled-in-the-browser.md) | Drafting user- and LLM-generated UI: a draft is an ordinary Dioxus crate, compiled by the real rustc in the browser in edit mode | APPROVED 2026-12-01. It is a product addition on top of the library, recorded as a scope decision… | L (inferred). | tooling |
+| [552](backlog/552-draftable-library-rule-types-colour-contract-and-the-draft-prelude.md) | The draftable library: rules as prop types (Href, Label), the colour contract with derived contrast, and the draft_prelude facade | APPROVED 2026-12-01 with row 551, whose construction the owner approved that day ("I approve, make… | M (inferred). | primitives |
 
 <!-- END GENERATED -->
