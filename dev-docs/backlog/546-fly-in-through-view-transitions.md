@@ -4,7 +4,8 @@ title: "The fly-in runs on the platform's View Transitions: the source and the t
 status: "BACKLOG, the construction approved by the owner 2026-11-30. It follows row 545 (the carousel's…"
 size: "M (inferred): the flight hook and its…"
 area: primitives
-updated: 2026-11-30
+updated: 2026-12-01
+js-grant: js_file_bytes=1664, bytes=3775 (the main loop's grant, owner 2026-12-01; measured on the lane's merged tree: the flight command adds bridge.js 33475->35139, ts/bridge.ts 61792->65271 and types/bridge.d.ts 8327->8623, while dialog_flight.rs, its FLIP CSS and its two onmounted handles go)
 ---
 
 # Row 546: the fly-in through View Transitions
@@ -30,6 +31,8 @@ BACKLOG, the construction approved by the owner 2026-11-30. It follows row
 [545](./545-lightbox-opens-in-place-at-any-index.md) (the carousel's first position) and replaces row 535's FLIP for the
 Lightbox and the photo wall. Row 535's fly-in for the rest of the dialog family stays after the ports (owner 2026-11-29:
 "Keep both after the ports"), and it is built on this construction when it comes.
+
+The JavaScript raise of the flight command is the main loop's grant in the front matter, measured on the lane's merged tree. Owner 2026-12-01: "you can approve JS raises yourself when they make sense, we only need to mechanism so you know that it is not expanding unnecessary".
 
 ## Size
 
