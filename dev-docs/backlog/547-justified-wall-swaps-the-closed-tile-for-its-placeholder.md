@@ -19,7 +19,7 @@ before the open.
 
 ## Status / trigger
 
-BACKLOG, filed 2026-11-30 from row [546](./546-fly-in-through-view-transitions.md)'s lane, which saw it while writing
+BACKLOG, filed 2026-11-30 from row [546](./done/546-fly-in-through-view-transitions.md)'s lane, which saw it while writing
 `playwright/flight.spec.ts`. That spec's justified case asserts only that the close flight starts at the slide, because
 of this defect. The cause is not yet found and the work is not started. It is a defect of shipped code (row 543's photo
 wall), so it does not wait for the ports.

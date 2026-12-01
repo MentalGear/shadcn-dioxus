@@ -27,7 +27,7 @@ BUILT 2026-11-29 (version 1), in the batch of 2026-11-29. Approved by the owner 
 version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports, each as its own row when
 the owner asks for it.
 
-The fly-in moved to [row 546](./546-fly-in-through-view-transitions.md) on 2026-11-30: `Lightbox { flight }` takes a
+The fly-in moved to [row 546](./done/546-fly-in-through-view-transitions.md) on 2026-11-30: `Lightbox { flight }` takes a
 `use_flight()` handle (`flight.source(index)` on each thumbnail) instead of `fly_in`, each slide is a `FlightTarget`
 whose `ready` is the carousel's `use_carousel_positioned()` (row 545), and the photo wall passes its handle the same
 way. The `fly_in`, `LightboxSource` and `DialogMedia` named below are the version-1 record.

@@ -226,5 +226,5 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   cross-fades their own pixels above the top layer, a close mid-entry reverses the flight's animations, and an engine
   without the API gets the plain fade. The pointer is captured for the flight's duration, which is not a UX issue (owner:
   "the pointer being briefly unavailable after a user-interaction and during a transition is really not a UX issue").
-  Row [546](./backlog/546-fly-in-through-view-transitions.md) builds it after row
+  Row [546](./backlog/done/546-fly-in-through-view-transitions.md) builds it after row
   [545](./backlog/done/545-lightbox-opens-in-place-at-any-index.md).

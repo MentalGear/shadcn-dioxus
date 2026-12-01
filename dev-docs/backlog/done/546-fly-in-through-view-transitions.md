@@ -12,7 +12,7 @@ js-grant: js_file_bytes=1664, bytes=3775 (the main loop's grant, owner 2026-12-0
 
 ## Item
 
-The fly-in of [row 535](./535-lightbox-fly-in-from-the-clicked-item.md) (the clicked item grows into the dialog and
+The fly-in of [row 535](../535-lightbox-fly-in-from-the-clicked-item.md) (the clicked item grows into the dialog and
 shrinks back) runs on same-document View Transitions instead of a FLIP of the real media. The clicked element and the
 dialog's target carry the same `view-transition-name` for the flight. The browser captures the source, flies a ghost above
 everything (the modal `<dialog>` included), morphs its box and cross-fades it into the live target, then removes it. The
@@ -52,12 +52,12 @@ a tile scrolled out of the window, a removed thumbnail, reduced motion and a del
 
 **Open elsewhere.** The justified layout's close starts its flight from the slide, but the justified wall replaces the
 tile's photo with its placeholder image once the dialog closes, also on the plain close, so the flight's live end element
-leaves mid-flight; the spec asserts the start only, and row [547](./547-justified-wall-swaps-the-closed-tile-for-its-placeholder.md)
+leaves mid-flight; the spec asserts the start only, and row [547](../547-justified-wall-swaps-the-closed-tile-for-its-placeholder.md)
 holds the defect. Firefox 144+ and Safari 18+ are not run (only Chromium is installed in the containers): it is one of the
 owner's browser checks in `STATUS.md`. The rest of the dialog family is row 535's, after the ports.
 
 It follows row
-[545](./done/545-lightbox-opens-in-place-at-any-index.md) (the carousel's first position) and replaces row 535's FLIP for the
+[545](./545-lightbox-opens-in-place-at-any-index.md) (the carousel's first position) and replaces row 535's FLIP for the
 Lightbox and the photo wall. Row 535's fly-in for the rest of the dialog family stays after the ports (owner 2026-11-29:
 "Keep both after the ports"), and it is built on this construction when it comes.
 
