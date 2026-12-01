@@ -46,7 +46,7 @@ proposing one is closed as out of scope (row 337 is the first).
 
 <!-- BEGIN GENERATED: scripts/backlog-index.sh rewrites everything up to END; edit the row files, not this block -->
 
-## Open rows (92)
+## Open rows (93)
 
 | # | Item | Status / trigger | Size | Area |
 |---|---|---|---|---|
@@ -142,5 +142,6 @@ proposing one is closed as out of scope (row 337 is the first).
 | [547](backlog/547-justified-wall-swaps-the-closed-tile-for-its-placeholder.md) | Photo wall, justified layout: the tile a Lightbox closes onto keeps its photo, never its placeholder | BACKLOG, filed 2026-11-30 from row 546's lane, which saw it while writing… | S (inferred): the justified wall's… | components |
 | [548](backlog/548-public-gesture-primitive-an-axis-with-snap-points.md) | Public gesture primitive: an axis with snap points (swipe to classify, swipe to dismiss, detents, pages) | APPROVED 2026-12-01. Built after the ports, together with row 455 (3.GS, which builds the… | L (inferred): the snap model, the… | primitives |
 | [549](backlog/549-public-view-transition-primitive.md) | Public view-transition primitive: use_view_transition, one arbiter per document, the flight its first client | APPROVED 2026-12-01, after the ports, next to row 548 (the public gesture primitive). An existing… | M (inferred): the arbiter, the name… | primitives |
+| [550](backlog/550-every-gate-reuses-its-pass-when-the-files-it-read-are-unchanged.md) | Every gate reuses its pass when the files it really read are unchanged, recorded by tracing the run, not declared | APPROVED 2026-12-01, measure first. Not started. Its neighbours are row 320 (the cargo gates'… | M (inferred). | tooling |
 
 <!-- END GENERATED -->
