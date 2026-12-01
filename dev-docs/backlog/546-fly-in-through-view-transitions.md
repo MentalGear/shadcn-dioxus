@@ -1,7 +1,7 @@
 ---
 id: 546
 title: "The fly-in runs on the platform's View Transitions: the source and the target share a name, the browser flies and cross-fades them"
-status: "BUILT 2026-11-30 on lane flight-view-transitions, not merged yet; the construction approved by the…"
+status: "LANDED in the batch of 2026-12-01, built on lane flight-view-transitions; the construction approved…"
 size: "M (inferred): the flight hook and its…"
 area: primitives
 updated: 2026-12-01
@@ -27,7 +27,7 @@ really not a UX issue", and "record it".
 
 ## Status / trigger
 
-BUILT 2026-11-30 on lane `flight-view-transitions`, not merged yet; the construction approved by the owner 2026-11-30.
+LANDED in the batch of 2026-12-01, built on lane `flight-view-transitions`; the construction approved by the owner 2026-11-30.
 
 **Built.** `primitives/src/flight.rs` (`dioxus_primitives::flight`, re-exported from `dialog`): `use_flight()`,
 `Flight::source(item)` (a `data-dx-flight-source` attribute), `Flight::at(item)` for the new `DialogRootProps::flight`
@@ -50,13 +50,14 @@ another slide, and names exactly one element while it flies and none outside; a 
 thumbnail with no painted frame of the dialog after it; a close after paging flies to the item shown (Lightbox demo, grid);
 a tile scrolled out of the window, a removed thumbnail, reduced motion and a deleted `startViewTransition` give no flight.
 
-**Open.** The justified layout's close starts its flight from the slide, but the justified wall replaces the tile's photo
-with its placeholder image once the dialog closes, also on the plain close, so the flight's live end element leaves
-mid-flight; the spec asserts the start only. Firefox 144+ and Safari 18+ are not run (only Chromium is installed in the
-lane container). The rest of the dialog family is row 535's, after the ports.
+**Open elsewhere.** The justified layout's close starts its flight from the slide, but the justified wall replaces the
+tile's photo with its placeholder image once the dialog closes, also on the plain close, so the flight's live end element
+leaves mid-flight; the spec asserts the start only, and row [547](./547-justified-wall-swaps-the-closed-tile-for-its-placeholder.md)
+holds the defect. Firefox 144+ and Safari 18+ are not run (only Chromium is installed in the containers): it is one of the
+owner's browser checks in `STATUS.md`. The rest of the dialog family is row 535's, after the ports.
 
 It follows row
-[545](./545-lightbox-opens-in-place-at-any-index.md) (the carousel's first position) and replaces row 535's FLIP for the
+[545](./done/545-lightbox-opens-in-place-at-any-index.md) (the carousel's first position) and replaces row 535's FLIP for the
 Lightbox and the photo wall. Row 535's fly-in for the rest of the dialog family stays after the ports (owner 2026-11-29:
 "Keep both after the ports"), and it is built on this construction when it comes.
 
