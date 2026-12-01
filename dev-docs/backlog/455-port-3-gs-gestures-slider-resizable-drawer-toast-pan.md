@@ -6,7 +6,7 @@ size: "L"
 area: primitives
 js-grant: js_file_bytes=3530 (193 lines at 18.3 bundle bytes per source line, relocated lines, root doc section 5.4; the main loop's grant row at the merge base is the number the gate reads)
 adds: [pan]
-updated: 2026-11-12
+updated: 2026-12-01
 ---
 
 # Row 455: Port 3.GS: gestures and toast (L21, L28-L30, O1, O3, O5 with the pan behaviour, V17)
@@ -32,3 +32,4 @@ L
 - **Proof:** The witness per `pan` effect (capture, click suppression); drawer, slider, resizable, toast specs on a release build; the touch specs.
 - **Hours (inferred):** 17 (unchanged by round 7: the gesture epoch replaces the port; 16 after round 5, 13 before it); removes about 246 lines, relocates 193 (15 per hour).
 - **Decision contract (row 509):** each behaviour this row adds has its `decide` in Rust and a TypeScript adapter only ([row 509](./509-rust-decision-contract.md)). The `js-grant` above is a ceiling inferred before that rule; the row re-measures it when it opens.
+- **The public gesture primitive (row [548](./548-public-gesture-primitive-an-axis-with-snap-points.md), approved 2026-12-01):** the recogniser this row builds is the base of `use_gesture`, an axis with snap points, built with this row; Toast and the Drawer move onto it.

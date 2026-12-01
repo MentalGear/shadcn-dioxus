@@ -5,8 +5,9 @@ the page as stale and check `git log` and the flag files named here.** What each
 backlog row files, not here: this page says only what is deployed, what runs, what is next and what waits for the owner.
 
 Last updated: **2026-12-01**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
-Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-11-29 (PR #205, deployed by PR #206 from `f12278ae`; row 543's Lightbox version 1;
-release suite 4245 passed, 0 failed, 0 flaky, 19 skipped on the batch tree, the `@timing` cases deactivated per row 494). Check
+Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-12-01 (PR #207, deployed by PR #208 from `6e1372a`; row 545's
+Lightbox opening in place and row 546's fly-in on View Transitions; release suite 4249 passed, 0 failed, 0 flaky, 19 skipped on the batch tree,
+the `@timing` cases deactivated per row 494). Check
 `git log origin/main -1` for the exact tip rather than trusting a SHA frozen here.
 
 Session `session_01MsL6RCeq7QSe81nNBiuKP1` owned merges and deploys through PR #173 and is archived; session
@@ -149,7 +150,7 @@ ports), its working form is [`js-interop.md`](./js-interop.md), and every item h
    `onbeforeinput` on Dioxus 0.8 (row **525**).
 8. The Lightbox's version 1 came before any port in this step (owner 2026-11-28): row **543**'s version 1 is on main
    (the batch of 2026-11-29), and its fly-in runs on View Transitions (row **546**, the batch of 2026-12-01); the fly-in for the rest of the dialog family and every Lightbox feature beyond
-   version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports. Row 456's rewrite of
+   version 1 (zoom, a thumbnail strip, video, deep links, swipe-to-dismiss) come after the ports; swipe-to-dismiss and every other swipe build on row **548** (the public gesture primitive, an axis with snap points, approved 2026-12-01), built with row 455. Row 456's rewrite of
    `use_animated_open` keeps row 546's flight working. Then row **544** (evaluate React Aria's scroll-driven sheet for the Drawer and the
    other swipe and drag components, owner 2026-11-28; it starts only with the owner's approval, as it is expensive),
    whose verdict is due before row 455 ports the Drawer's gestures

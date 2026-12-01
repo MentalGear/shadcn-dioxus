@@ -4,7 +4,7 @@ title: "Evaluate the scroll-driven sheet (React Aria, \"Scrolling is All You Nee
 status: "BACKLOG, not started. Starts only with the owner's approval (owner 2026-11-28: \"require my approval…"
 size: "S-M (estimate): reading the article and…"
 area: overlays
-updated: 2026-11-28
+updated: 2026-12-01
 ---
 
 # Row 544: Evaluate the scroll-driven sheet for the Drawer and other components
@@ -65,3 +65,4 @@ measured against the current Drawer on the existing drawer specs (S-M), and a ve
   that differs; a swipe and a snap on a touch-emulated release build; the bytes removed.
 - **Output:** a research note under `dev-docs/research/` with the verdict per component, and a row for each adoption it
   recommends, placed before the port row that would otherwise port that component's drag code.
+- **Its verdict picks an engine, not an API:** row [548](./548-public-gesture-primitive-an-axis-with-snap-points.md) (the public gesture primitive, approved 2026-12-01) models every swipe as an axis with snap points under one API, with a kernel engine and a scroll engine; this row says which engine each use takes.
