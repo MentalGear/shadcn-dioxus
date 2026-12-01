@@ -229,6 +229,8 @@ fn SlideCounter() -> Element {
 
 Style the active dot from the `data-active` attribute in your stylesheet, not with an inline `style` string that changes with `api.selected`. Dioxus's web renderer (0.7.9) drops any `var()`-valued shorthand such as `border-radius: var(--r)` or `background: var(--c)` from an inline `style` the first time that string is re-set, so the dots would turn square and lose their colour after the first click.
 
+`use_carousel_positioned()` returns a `ReadSignal<bool>`: `false` until the carousel's scroller rests at the selected slide after its first positioning, `true` from then on. Use it to hold something until the slide is in view, as the Lightbox does before its flight lands. The `Carousel` root carries the same state as `data-positioned`. Like `use_carousel()`, it panics outside a `Carousel`.
+
 ## Events
 
 `on_value_change` on `Carousel` receives the new 0-based index each time the selected slide settles on a different one. It fires for every source: Previous/Next, the arrow keys, `scroll_to`, an indicator, autoplay, and the user's own drag, wheel or touch scroll. Pair it with `value` (and optionally `default_value`) to control the selection yourself.

@@ -121,7 +121,9 @@ the line here is the pointer, so when a row's text and this line disagree, the r
   next session with a clean machine and the time to let a rerun finish. 2026-11-11.
 - JavaScript size raises are the main loop's to record (owner 2026-11-14: "you can handle js raises from now on
   yourself"): the `js-grant` columns of a row and the raise notes of the volume, behaviour and kernel budgets are set
-  from the measured growth at merge and reported after the fact with the numbers. Allow-table rows (a new qualified
+  from the measured growth at merge and reported after the fact with the numbers. Restated 2026-12-01 ("you can approve
+  JS raises yourself when they make sense, we only need to mechanism so you know that it is not expanding unnecessary"):
+  the grant row at the merge base, the ratchet's raise note and the report are that mechanism. Allow-table rows (a new qualified
   call in the preview, a hot event, a legacy script) stay the owner's.
 - Chart tooltips hide on scroll where their position cannot follow the page (owner 2026-11-14: "hide on scroll"), row
   [517](./backlog/done/517-chart-tooltip-on-the-tooltip-layer.md).

@@ -53,7 +53,7 @@ measured against the current Drawer on the existing drawer specs (S-M), and a ve
   - Any other component the evaluation finds (search for pointer and touch drag handlers in `primitives/src/`).
 - **Questions the evaluation answers with evidence:** browser support of each CSS feature the method needs (scroll-driven
   animations and `view-timeline`, `timeline-scope`, `animation-composition`, `scroll-margin` snapping, `dvh`) in Chromium,
-  WebKit and Firefox with sources and dates, and what the Drawer does where one is missing; the desktop webview (row 153)
+  WebKit and Firefox with sources and dates, and what the Drawer does where one is missing; the desktop webview (row [23](./023-preview-s-desktop-feature-lacks-dioxus.md))
   and the Blitz `native` arm; the dialog family's focus, `aria-modal`, Escape and scroll-lock behaviour (row 459) on a
   scroll-container overlay; the entry and exit motions of rows 516 and 523 and a close in the middle of the entry;
   `prefers-reduced-motion`; the on-screen keyboard (`keyboard_inset.rs`); what of the Drawer's Rust and JavaScript it
@@ -66,3 +66,10 @@ measured against the current Drawer on the existing drawer specs (S-M), and a ve
 - **Output:** a research note under `dev-docs/research/` with the verdict per component, and a row for each adoption it
   recommends, placed before the port row that would otherwise port that component's drag code.
 - **Its verdict picks an engine, not an API:** row [548](./548-public-gesture-primitive-an-axis-with-snap-points.md) (the public gesture primitive, approved 2026-12-01) models every swipe as an axis with snap points under one API, with a kernel engine and a scroll engine; this row says which engine each use takes.
+- **The hypothesis to test (2026-12-01, inferred, not measured):** native scroll snapping carries the drag on touch, its
+  momentum and rubber band, the snap choice, the detents and pages, and a scroll-driven backdrop fade, with no per-frame
+  JavaScript. Code is still needed for three things: reporting the committed snap to Rust (one listener when the scroll
+  ends), returning a classification card to rest (one scroll call), and a mouse drag on desktop (a scroll container
+  does not drag with a mouse). It does not fit the Slider or Resizable, which map a position to a value, nor a tuned
+  resistance curve. Expected verdict: the scroll engine for the sheet family and the Carousel, the kernel engine for
+  classification. Measure each claim; the support of each feature per engine needs a source and a date.

@@ -1,7 +1,7 @@
 ---
 id: 545
 title: "Lightbox: an open at any item shows that item in place on its first frame, with its fly-in, never a slide from the first item"
-status: "LANDED in the batch of 2026-12-01 BACKLOG, filed 2026-11-30 from the owner's report; reproduced on…"
+status: "LANDED in the batch of 2026-12-01 (PR #207). Filed 2026-11-30 from the owner's report, reproduced…"
 size: "S to M (inferred): one positioning path…"
 area: components
 updated: 2026-12-01
@@ -22,12 +22,12 @@ carousel and the Lightbox, not to one demo: it holds for the photo wall, the Lig
 
 ## Status / trigger
 
-LANDED in the batch of 2026-12-01 BACKLOG, filed 2026-11-30 from the owner's report; reproduced on the live preview, cause found (Detail). The carousel half landed in the batch of 2026-12-01: `use_carousel_positioned()` is
+LANDED in the batch of 2026-12-01 (PR #207). Filed 2026-11-30 from the owner's report, reproduced on the live preview, cause found (Detail). The carousel half: `use_carousel_positioned()` is
 false until the scroller rests at the selected slide and true after, on both content paths; a windowed carousel starts
 its window at the slide asked for, and that slide is the scroller's initial scroll target (`scroll-initial-target`,
 Chromium; elsewhere the instant alignment stays one frame later and `use_carousel_positioned` is the hold). The
 per-frame spec `playwright/open-in-place-carousel.spec.ts` fails on main `dccc6a68` (photo wall) and passes on the
-fix. The Lightbox half (the fly-in measured only once the target is positioned) is row 546. It fixes a defect in row 543's version 1, so it does not wait for the ports. It is the next Lightbox work in the
+fix. The Lightbox half (the fly-in measured only once the target is positioned) landed with row 546 (PR #208). It fixed a defect in row 543's version 1, so it did not wait for the ports. It is the next Lightbox work in the
 order, before row 544.
 
 ## Size

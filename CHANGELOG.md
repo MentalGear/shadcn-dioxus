@@ -23,6 +23,10 @@ below are collected under "Unreleased" and move under a version heading at the f
   `ready` (at most 300 ms); a close during the entry plays the flight back; a later close flies to the source of the item
   shown then. No View Transitions, reduced motion, an item that is not on screen and the native arm keep the dialog's own
   fade. While a flight runs (about 300 ms) the page takes no pointer input.
+- **`use_carousel_positioned()` says when a carousel's scroller rests at the selected slide.** It reads `false` until the
+  carousel's first positioning has run and `true` from then on, on `CarouselContent` and `CarouselVirtualContent` alike;
+  the root carries the same state as `data-positioned`. A modal that holds its entry until the slide is in view (the
+  Lightbox's flight) reads it as its target's readiness.
 
 ### Changed
 
@@ -82,6 +86,10 @@ below are collected under "Unreleased" and move under a version heading at the f
 
 ### Fixed
 
+- A Lightbox opened at any item shows that item on its first frame and flies it in from its own thumbnail; the carousel
+  no longer slides there from the first item. A windowed `CarouselVirtualContent` starts its window at the slide asked
+  for, and that slide is the scroller's initial scroll target (`scroll-initial-target` in Chromium; another engine aligns
+  it one frame later, behind the flight's hold).
 - A paste into Input OTP keeps every accepted character of the code (one with separators, one longer than the field, one
   over a selected slot) and no longer depends on the browser's `maxlength` trim; the paste is decided by the same Rust
   rule as a keystroke.
