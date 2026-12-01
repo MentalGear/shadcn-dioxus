@@ -39,6 +39,13 @@ Lightbox over the photo wall whose slides swipe up to add the photo to an album 
   - `rustc` resolves names only from `draft_prelude` and `std`. On `wasm32-unknown-unknown`, `std` has no file system
     and no network.
   - `#![forbid(unsafe_code)]` rules out raw WebAssembly imports.
+  - A draft that never returns, such as an endless loop, is caught by a heartbeat from the editor, which replaces the
+    unresponsive iframe and reports it as a diagnostic. That holds only where the browser runs the sandboxed iframe
+    in its own process; confirm per engine when the row opens (Residue).
+- **Versions.** A draft is a crate, so its own `Cargo.toml` records the library version. A renamed prop reaches it
+  through row 552's `#[deprecated]` aliases, which `rustfix` migrates.
+- **The reference for users and LLMs is the library's own documentation.** That is each component's `docs.md` and its
+  `variants/` (already compiled by the build), and the rustdoc of `draft_prelude`. There is no separate catalogue.
 
 The owner's words (2026-12-01), in order:
 
@@ -107,6 +114,20 @@ L (inferred).
     makes unnecessary.
   - **An LLM evaluation of two modes** was dropped once there was one mode. Its proof purpose is taken by the fix
     corpus below.
+- **Lessons from Declare** (2026-12-01). The sources: the article, a declarative UI language for humans and AIs
+  (https://davidtemkin.github.io/declarelang/), and its Hacker News thread
+  (https://news.ycombinator.com/item?id=50622854), read in full and through summaries of about 60 of 98 comments. The
+  article's evaluations are single runs. Each lesson was taken apart to its root, and this is where each ended:
+  - **Diagnostics with a code, a span and a fix:** `rustc`'s own errors and suggestions, applied by `rustfix`.
+  - **A verification ladder:** `rustc` is the one static check, and the fix corpus is the proof.
+  - **Reads that cannot be followed are errors, never silent fallbacks:** name resolution in `rustc`.
+  - **Handlers without page access:** the `draft_prelude` facade and the sandboxed iframe.
+  - **Version stamps:** the draft's `Cargo.toml` and row 552's deprecations.
+  - **A language reference for LLMs:** the library's own docs and compiled `variants/`.
+  - **Typed URLs and required labels:** row 552's `Href` and `Label`.
+  - **Contrast:** row 552's colour contract.
+  - **The thread's objection that models have no training data for a new language:** it does not apply, because a draft
+    is `rsx` and Rust.
 - **Candidate spikes, chosen when the row opens.** Each has a fallback, and the draft's format is the same `rsx` crate
   under every fallback.
   1. **The browser toolchain builds and links a small Dioxus web app against `draft_prelude`.** That needs a matching
@@ -131,5 +152,7 @@ L (inferred).
   - The compiler-version lock between the browser `rustc` and the `draft_prelude` build.
   - A maintained patch to the browser `rustc`'s macro loader, until `rustc` loads WebAssembly macros itself.
   - A draft's app state is lost on a code edit unless the model is serialised across the reload.
+  - An endless loop in a draft can freeze the editor where the browser does not give the sandboxed iframe its own
+    process.
   - How long the in-browser `rustc` projects stay maintained. Weblings had 13 commits and none after July 2026 when
     checked on 2026-12-01; the toolchain is a swappable backend.
