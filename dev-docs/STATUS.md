@@ -39,7 +39,7 @@ ports"). The batch of 2026-12-01 follows (PR #207, then the batch PR):
 row 545 (the Lightbox opens in place at any item, the owner's bug report of 2026-11-30) and row 546 (the fly-in on
 View Transitions, the construction the owner approved on 2026-11-30, which replaces row 535's FLIP for the Lightbox,
 the photo wall and the dialog demo). Next in the order: row 547 (the justified photo wall shows the closed tile's
-placeholder, a defect found by row 546's spec), then the rows needed whether or not the ports happen (553, 552, and row 542's remaining steps; step 1 below), then the ports with rows 554 and 556 (component breadth against current UI frameworks, owner 2026-12-02) alongside; row 544 waits for the owner's approval, and so does row 555 (the adaptive `Layout` of `View`s, whose design and evaluation programme are in [`research/adaptive-layout-2026-12-02/`](./research/adaptive-layout-2026-12-02/README.md); its place in the order is not yet set). The same session evaluated a functional core and a graph as the single source of truth
+placeholder, a defect found by row 546's spec), then the rows needed whether or not the ports happen (553, 552, and row 542's remaining steps; step 1 below), then the ports with row 554 alongside and row 556 (component breadth against current UI frameworks) picked up around them when relevant (owner 2026-12-02); row 544 waits for the owner's approval, and so does row 555 (the adaptive `Layout` of `View`s, whose design and evaluation programme are in [`research/adaptive-layout-2026-12-02/`](./research/adaptive-layout-2026-12-02/README.md); its place in the order is not yet set). The same session evaluated a functional core and a graph as the single source of truth
 ([`research/functional-core-and-graph-ssot-2026-11-19.md`](./research/functional-core-and-graph-ssot-2026-11-19.md)); its
 steps 1 and 2 are row 542 (approved), and its step 3 (the code graph explorer reads the item table) is approved too, to be
 built after the table passes its proof (owner 2026-11-19: "ok"). On 2026-11-20 the owner held the batch ("Not yet") for an evaluation of the Vine
@@ -102,7 +102,7 @@ row says otherwise, so a step runs as parallel lanes (one verifier per batch, `l
    - row **542**'s step 2 remainder and step 4 (one scanner);
    - row **544**'s verdict before row 455, if the owner approves it.
 
-   Then step 8's ports in yield order, with row **554** (the prelude) and row **556** (component breadth) as lanes alongside.
+   Then step 8's ports in yield order, with row **554** (the prelude) as a lane alongside, and row **556** (component breadth) picked up around them when relevant.
 2. Done, merged in PR #170 (2026-11-11): the deploy blockers of PR #168 (rows 468, 501); row **436**'s overlay and
    class groups (F1, F2, F4, F5, F6, F8, F9, F10, F11, F12), each reproduced red first (CHANGELOG.md has the
    user-visible ones: F1, F10, F11); **499** (safe triangle; CHANGELOG.md too); **152** slices 4-5; **371**'s

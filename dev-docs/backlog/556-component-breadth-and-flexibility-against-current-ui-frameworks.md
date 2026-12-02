@@ -1,7 +1,7 @@
 ---
 id: 556
 title: "Component breadth and flexibility: evaluate against current UI frameworks, then file the gaps (Image first)"
-status: "FILED 2026-12-02 at the owner's word. It runs around the ports (owner 2026-12-02), as a lane…"
+status: "FILED 2026-12-02 at the owner's word. It is picked up around the ports, when it becomes relevant…"
 size: "M (inferred): two research lanes (the…"
 area: components
 updated: 2026-12-02
@@ -55,7 +55,9 @@ started with previously".
 
 ## Status / trigger
 
-FILED 2026-12-02 at the owner's word. It runs around the ports (owner 2026-12-02), as a lane alongside them.
+FILED 2026-12-02 at the owner's word. It is picked up around the ports, when it becomes relevant (owner 2026-12-02:
+"I meant when relevant"): as a lane alongside them, at the point where the ports reach the components it evaluates or
+leave a lane free.
 
 - The evaluation itself is research and touches no code the ports own.
 - The gap rows it files take their place in the order when they are filed.
