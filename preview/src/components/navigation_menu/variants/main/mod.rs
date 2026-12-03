@@ -2,7 +2,7 @@ use super::super::component::*;
 use dioxus::prelude::*;
 
 /// A root-absolute site path with the app base path (`dx --base-path`, e.g.
-/// `/shadcn-dioxus` on Pages) in front. `NavigationMenuLink` renders a
+/// `/supra-ui` on Pages) in front. `NavigationMenuLink` renders a
 /// plain `<a>`, not a router `Link`, so it does not get the prefix for free
 /// and a bare `"/docs"` would 404 when the site is served below a sub-path.
 fn site_href(path: &str) -> String {
@@ -44,7 +44,7 @@ pub fn Demo() -> Element {
                                 NavigationMenuLink {
                                     href: site_href("/"),
                                     class: "dx-navigation-menu-featured",
-                                    // Deliberately not "shadcn-dioxus" --
+                                    // Deliberately not "supra-ui" --
                                     // the site's own persistent chrome
                                     // (`main.rs`'s navbar brand link) already
                                     // renders an `<a>` with that exact

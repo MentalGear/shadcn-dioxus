@@ -1,6 +1,6 @@
 #![allow(
     unexpected_cfgs,
-    reason = "dx_repo_lints is set only by the shadcn-dioxus repo's own clippy runs (`--cfg dx_repo_lints`, scripts/run-gates.sh)"
+    reason = "dx_repo_lints is set only by the supra-ui repo's own clippy runs (`--cfg dx_repo_lints`, scripts/run-gates.sh)"
 )]
 use crate::components::button::{Button, ButtonSize, ButtonVariant};
 use dioxus::prelude::*;

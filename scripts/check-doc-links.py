@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every relative markdown link in dev-docs/**/*.md, CLAUDE.md and README.md must resolve to an existing path.
+"""Every relative markdown link in dev-docs/**/*.md, AGENTS.md and README.md must resolve to an existing path.
 
 Called by scripts/check-backlog-index.sh (pure filesystem, no network). Ignores fenced code blocks, inline code
 spans, http(s)/mailto links and pure #anchors; a `#fragment` is stripped, the file must exist. Exit 1 on a miss.
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = sorted((ROOT / "dev-docs").rglob("*.md")) + [ROOT / "CLAUDE.md", ROOT / "README.md"]
+FILES = sorted((ROOT / "dev-docs").rglob("*.md")) + [ROOT / "AGENTS.md", ROOT / "README.md"]
 LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 REFDEF = re.compile(r"(?m)^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?\s*$")
 

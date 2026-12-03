@@ -113,7 +113,7 @@ test("images are off by default and load only after the opt-in; a script source 
   await expect(prose(root).locator("img")).toHaveCount(0);
   const alts = prose(root).locator('[data-blocked="image"]');
   await expect(alts).toHaveCount(2);
-  await expect(alts.first()).toHaveText("the shadcn-dioxus logo");
+  await expect(alts.first()).toHaveText("the supra-ui logo");
   expect(requested.filter((u) => u.includes("favicon"))).toEqual([]);
 
   await box.check();
@@ -121,7 +121,7 @@ test("images are off by default and load only after the opt-in; a script source 
   await expect(img).toHaveCount(1);
   await expect(img).toHaveAttribute("referrerpolicy", "no-referrer");
   await expect(img).toHaveAttribute("loading", "lazy");
-  await expect(img).toHaveAttribute("alt", "the shadcn-dioxus logo");
+  await expect(img).toHaveAttribute("alt", "the supra-ui logo");
   // The script-source image stays text even with images on.
   await expect(prose(root).locator('[data-blocked="image"]')).toHaveText("a script image");
 

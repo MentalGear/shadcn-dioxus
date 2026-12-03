@@ -191,7 +191,7 @@ pub fn update(
             let component = registry.find(name)?;
             if !installed(&components_root, name) {
                 bail!(
-                    "Component '{name}' is not installed in {} (`shadcn-dioxus add {name}` installs it)",
+                    "Component '{name}' is not installed in {} (`supra-ui add {name}` installs it)",
                     components_root.display()
                 );
             }
@@ -507,7 +507,7 @@ mod tests {
         let project = project(&app);
         run_add(&project, &reg, &cache, &["button"]);
         assert_eq!(read(&app.join("src/components/button/style.css")), "v1");
-        assert!(app.join("src/components/.shadcn-dioxus.json").is_file());
+        assert!(app.join("src/components/.supra-ui.json").is_file());
 
         registry(&reg, "v2", "theme v2");
         std::fs::write(reg.join("calendar/component.rs"), "// calendar v2\n").unwrap();
@@ -571,7 +571,7 @@ mod tests {
         let project = project(&app);
         run_add(&project, &reg, &cache, &["button"]);
         // As if `dx components add` had installed it: no lock file.
-        std::fs::remove_file(app.join("src/components/.shadcn-dioxus.json")).unwrap();
+        std::fs::remove_file(app.join("src/components/.supra-ui.json")).unwrap();
         registry(&reg, "v2", "theme v2");
         assert!(run_update(&project, &reg, &cache, &["button"], false).is_err());
         assert_eq!(read(&app.join("src/components/button/style.css")), "v1");

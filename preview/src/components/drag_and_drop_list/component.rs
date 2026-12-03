@@ -10,7 +10,7 @@ use dioxus_primitives::merge_attributes;
 
 // dev-docs/backlog.md row 32: see checkbox/component.rs's
 // header comment for the full delivery-mechanism rationale (asset!() +
-// document::Link, embedded in the wrapper so a `shadcn-dioxus add
+// document::Link, embedded in the wrapper so a `supra-ui add
 // drag_and_drop_list`-copied component needs no extra wiring).
 //
 // Every class here lives under the full `dx-drag-and-drop-list-` namespace

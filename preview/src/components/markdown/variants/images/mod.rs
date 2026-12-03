@@ -8,7 +8,7 @@ pub fn Demo() -> Element {
     let mut allow = use_signal(|| false);
     let logo: Asset = asset!("/assets/favicon.svg");
     let source = format!(
-        "A same-origin image: ![the shadcn-dioxus logo]({logo})\n\nA script source is never an image: ![a script image](javascript:alert(1))"
+        "A same-origin image: ![the supra-ui logo]({logo})\n\nA script source is never an image: ![a script image](javascript:alert(1))"
     );
     rsx! {
         div { style: "display: flex; width: 100%; max-width: 36rem; flex-direction: column; gap: var(--dx-space-3);",

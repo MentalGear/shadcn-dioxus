@@ -17,7 +17,7 @@ A host page can choose the mount element by setting `window.__dxCarouselLabMount
 
 ## Build
 
-Use an absolute, isolated target dir (see the repo's CLAUDE.md):
+Use an absolute, isolated target dir (see the repo's AGENTS.md):
 
 ```bash
 cd labs/carousel-lab

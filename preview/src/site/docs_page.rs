@@ -50,11 +50,11 @@ pub(crate) fn docs_section_slug(title: &str) -> String {
 #[component]
 pub(crate) fn Docs(dark_mode: Option<bool>) -> Element {
     let cli_install = cli_install_command();
-    let cli_new = "shadcn-dioxus new myapp";
-    let cli_init = "shadcn-dioxus init";
-    let cli_list = "shadcn-dioxus list";
+    let cli_new = "supra-ui new myapp";
+    let cli_init = "supra-ui init";
+    let cli_list = "supra-ui list";
     let cli_add_button = cli_add_command("button");
-    let cli_update = "shadcn-dioxus update";
+    let cli_update = "supra-ui update";
     let list_command = dx_list_command();
     let add_button = dx_add_command("button");
     let registry_toml = format!("[components.registry]\ngit = \"{REGISTRY_GIT_URL}\"");
@@ -76,7 +76,7 @@ pub(crate) fn Docs(dark_mode: Option<bool>) -> Element {
                         "{SITE_NAME} is not yet on crates.io. Components ship from this Git repository, which is a registry: each styled component is a folder (its Rust source, its stylesheet and a manifest) that gets copied into your source tree, next to the unstyled "
                         code { "dioxus-primitives" }
                         " library from the same repository. The installer is the "
-                        code { "shadcn-dioxus" }
+                        code { "supra-ui" }
                         " command-line tool. Install it once:"
                     }
                     div { class: "dx-docs-command",
@@ -94,7 +94,7 @@ pub(crate) fn Docs(dark_mode: Option<bool>) -> Element {
                     }
                     p {
                         "Each "
-                        code { "shadcn-dioxus add" }
+                        code { "supra-ui add" }
                         " copies the component's Rust source and stylesheet into your project, installs the components it depends on, and adds the crates it needs (including "
                         code { "dioxus-primitives" }
                         ") to your "
@@ -195,7 +195,7 @@ pub(crate) fn Docs(dark_mode: Option<bool>) -> Element {
                         " never overwrites a file you edited: a component with an edited file is left unchanged and listed, and the command exits non-zero. Pass "
                         code { "--force" }
                         " to replace it anyway. "
-                        code { "shadcn-dioxus remove <name>" }
+                        code { "supra-ui remove <name>" }
                         " uninstalls a component."
                     }
                     h3 { id: "without-the-cli", "Without the CLI" }

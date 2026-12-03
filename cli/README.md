@@ -1,31 +1,31 @@
-# shadcn-dioxus (CLI)
+# supra-ui (CLI)
 
-The installer for the [shadcn-dioxus](https://github.com/MentalGear/shadcn-dioxus) component registry. It copies a
+The installer for the [supra-ui](https://github.com/MentalGear/supra-ui) component registry. It copies a
 component's source and stylesheet into your Dioxus app, adds the crates it needs to `Cargo.toml`, and installs
 the components it depends on, **from this registry**.
 
-This is the CLI reference. For the install walkthrough (CLI first, then the `dx` alternatives and the warning about plain `dx components add`) see the repository's [README](../README.md#getting-started) or the site's [Docs](https://mentalgear.github.io/shadcn-dioxus/docs/); for what each component animates and how, see [`dev-docs/motion.md`](../dev-docs/motion.md).
+This is the CLI reference. For the install walkthrough (CLI first, then the `dx` alternatives and the warning about plain `dx components add`) see the repository's [README](../README.md#getting-started) or the site's [Docs](https://mentalgear.github.io/supra-ui/docs/); for what each component animates and how, see [`dev-docs/motion.md`](../dev-docs/motion.md).
 
 ```sh
-cargo install --git https://github.com/MentalGear/shadcn-dioxus shadcn-dioxus --locked
+cargo install --git https://github.com/MentalGear/supra-ui supra-ui --locked
 ```
 
 ```sh
-shadcn-dioxus new myapp              # a new app from the registry's starter template (no dx needed)
-shadcn-dioxus init                   # once per existing app: Dioxus.toml registry, src/components, mod components;, theme
-shadcn-dioxus list                   # every component in the registry
-shadcn-dioxus add button date_picker # also installs calendar and popover, which date_picker needs
-shadcn-dioxus remove button
-shadcn-dioxus update                 # bring installed components up to the registry's latest, keeping your edits
-shadcn-dioxus clean                  # delete the cached clones
+supra-ui new myapp              # a new app from the registry's starter template (no dx needed)
+supra-ui init                   # once per existing app: Dioxus.toml registry, src/components, mod components;, theme
+supra-ui list                   # every component in the registry
+supra-ui add button date_picker # also installs calendar and popover, which date_picker needs
+supra-ui remove button
+supra-ui update                 # bring installed components up to the registry's latest, keeping your edits
+supra-ui clean                  # delete the cached clones
 ```
 
 ## `new`
 
-`shadcn-dioxus new <name> [--path <dir>] [--git <url>] [--rev <rev>] [--vcs git|none]` creates `<name>` from
-`templates/starter` of the registry and prints the next steps (`cd <name>`, `shadcn-dioxus add button`,
+`supra-ui new <name> [--path <dir>] [--git <url>] [--rev <rev>] [--vcs git|none]` creates `<name>` from
+`templates/starter` of the registry and prints the next steps (`cd <name>`, `supra-ui add button`,
 `dx serve`). It produces the same project as
-`dx new <name> --template https://github.com/MentalGear/shadcn-dioxus --subtemplate templates/starter`, without
+`dx new <name> --template https://github.com/MentalGear/supra-ui --subtemplate templates/starter`, without
 dx or cargo-generate:
 
 - `<name>` is a directory (a path works: the last component is the project name). The package name is
@@ -44,14 +44,14 @@ dx or cargo-generate:
 
 ## `update`
 
-`shadcn-dioxus update [components...] [--force] [--skip-cargo-add]` refreshes the registry (a cached git clone
+`supra-ui update [components...] [--force] [--skip-cargo-add]` refreshes the registry (a cached git clone
 is fetched; a pinned `--rev` branch follows the branch, a tag or commit stays put; `--path` is read as it is)
 and then updates what is already installed. Without names it covers every installed component the registry
 still has; with names, those plus the components they depend on. Outside a Dioxus project and without names it
 only refreshes the cached clone.
 
 What it overwrites and what it keeps. `add` and `update` record a hash of every file they write in
-`src/components/.shadcn-dioxus.json` (components) and, by file name, of the global assets such as the theme.
+`src/components/.supra-ui.json` (components) and, by file name, of the global assets such as the theme.
 That record is what separates "the registry changed this file" from "you edited it":
 
 | File state | Result |
@@ -74,7 +74,7 @@ That record is what separates "the registry changed this file" from "you edited 
   `add --force`); it removes files you added inside those directories.
 - `cargo add` runs for the crate dependencies of components that changed or were installed; `--skip-cargo-add`
   turns that off. Your own edits to `Cargo.toml` are not touched otherwise.
-- `.shadcn-dioxus.json` is safe to commit; delete it and `update` falls back to the "installed without this
+- `.supra-ui.json` is safe to commit; delete it and `update` falls back to the "installed without this
   tool" row.
 
 `init` is idempotent and prints what it changed (`created`, `updated`, `unchanged`, `left alone`). It writes
@@ -86,8 +86,8 @@ registry too.
 ## Which registry
 
 First match wins: `--path <dir>` (a local checkout); `--git <url>` / `--rev <rev>`; the app's `Dioxus.toml`
-`[components.registry]` (`path`, or `git` + `rev`); the default, `https://github.com/MentalGear/shadcn-dioxus`.
-Clones are cached under `$SHADCN_DIOXUS_HOME/registries` (default: the platform cache directory).
+`[components.registry]` (`path`, or `git` + `rev`); the default, `https://github.com/MentalGear/supra-ui`.
+Clones are cached under `$SUPRA_UI_HOME/registries` (default: the platform cache directory).
 
 ## Other options
 
@@ -123,6 +123,6 @@ accepts is one `dx components add` accepts.
 
 ## Developing
 
-`cargo test -p shadcn-dioxus`. The default registry URL lives in `src/registry.rs`
+`cargo test -p supra-ui`. The default registry URL lives in `src/registry.rs`
 (`DEFAULT_REGISTRY_GIT_URL`); `scripts/check-registry-url.sh` fails if it differs from `REGISTRY_GIT_URL` in
 `preview/src/main.rs`.

@@ -10,9 +10,9 @@ use dioxus_primitives::merge_attributes;
 // way `site/head.rs`'s `GlobalHead` delivers its sheets: an
 // `asset!()`-bundled path linked via `document::Link`. Unlike that
 // call site this one lives *inside* the themed wrapper itself so a
-// `shadcn-dioxus add checkbox`-copied component keeps working with zero
+// `supra-ui add checkbox`-copied component keeps working with zero
 // extra wiring in the consumer's own app -- `asset!()` resolves this path
-// from the crate root (manganis-macro's `resolve_path`), and `shadcn-dioxus add`
+// from the crate root (manganis-macro's `resolve_path`), and `supra-ui add`
 // preserves this file's `src/components/checkbox/` location verbatim in
 // the consumer project (dioxus-cli's `components_root` defaults to
 // `<crate>/src/components`), so the path keeps resolving post-copy.

@@ -45,8 +45,8 @@ mod docs_samples {
 /// `document::Title` suffix (`charts_gallery`) and the Open Graph `og:site_name`. The static shell's
 /// `<title>` in `index.html` is the one place Rust cannot reach; `site_name_tests` pins it to this.
 /// The crates keep their own names (`dioxus-primitives`), and so does the Git repository, which is
-/// also the GitHub Pages path (`--base-path shadcn-dioxus`): this is the SITE's name only.
-pub(crate) const SITE_NAME: &str = "shadcn-dioxus";
+/// also the GitHub Pages path (`--base-path supra-ui`): this is the SITE's name only.
+pub(crate) const SITE_NAME: &str = "supra-ui";
 
 /// This repository as a `dx components` registry: the root `component.json` plus every
 /// `preview/src/components/<name>/component.json`. A bare `dx components add <name>` reads dx's
@@ -55,7 +55,7 @@ pub(crate) const SITE_NAME: &str = "shadcn-dioxus";
 /// `componentDependencies` entries and the `dioxus-primitives` cargo dependency) because dx resolves
 /// a bare-name dependency in the default registry, never in the one the user named, and it keys its
 /// clone cache on the exact URL text; `scripts/check-registry-url.sh` fails when the two drift.
-pub(crate) const REGISTRY_GIT_URL: &str = "https://github.com/MentalGear/shadcn-dioxus";
+pub(crate) const REGISTRY_GIT_URL: &str = "https://github.com/MentalGear/supra-ui";
 
 /// The command that lists the registry's components.
 fn dx_list_command() -> String {
@@ -74,19 +74,19 @@ fn dx_new_command() -> String {
     format!("dx new myapp --template {REGISTRY_GIT_URL} --subtemplate templates/starter")
 }
 
-/// The command that installs the `shadcn-dioxus` installer CLI (`cli/`), the primary way to use this
+/// The command that installs the `supra-ui` installer CLI (`cli/`), the primary way to use this
 /// registry: it reads this registry by default, so none of the commands below needs a `--git` flag.
 /// `scripts/check-registry-url.sh` pins the same string in `cli/README.md` and the CLI's
 /// `DEFAULT_REGISTRY_GIT_URL`.
 fn cli_install_command() -> String {
-    format!("cargo install --git {REGISTRY_GIT_URL} shadcn-dioxus --locked")
+    format!("cargo install --git {REGISTRY_GIT_URL} supra-ui --locked")
 }
 
 /// The CLI command that installs `name` (a component directory name), its component dependencies and
 /// its crates. The command on every component page's Installation section; `dx_add_command` is the same
 /// install through dx, documented once on the Docs page.
 fn cli_add_command(name: &str) -> String {
-    format!("shadcn-dioxus add {name}")
+    format!("supra-ui add {name}")
 }
 
 /// The one-sentence description behind `<meta name="description">`, `og:description` and
@@ -395,31 +395,28 @@ mod docs_tests {
     #[test]
     fn root_absolute_hrefs_gain_the_base_path() {
         let html = r##"<a href="/component/chart/">Chart</a> <a href="https://x.dev/">x</a> <a href="#a">a</a>"##;
-        let prefixed = super::prefix_root_absolute_hrefs(html, "/shadcn-dioxus");
+        let prefixed = super::prefix_root_absolute_hrefs(html, "/supra-ui");
         assert_eq!(
             prefixed,
-            r##"<a href="/shadcn-dioxus/component/chart/">Chart</a> <a href="https://x.dev/">x</a> <a href="#a">a</a>"##
+            r##"<a href="/supra-ui/component/chart/">Chart</a> <a href="https://x.dev/">x</a> <a href="#a">a</a>"##
         );
         assert_eq!(super::prefix_root_absolute_hrefs(html, ""), html);
         assert_eq!(super::prefix_root_absolute_hrefs(html, "/"), html);
         // Idempotent: already-prefixed hrefs are left alone.
         assert_eq!(
-            super::prefix_root_absolute_hrefs(&prefixed, "/shadcn-dioxus"),
+            super::prefix_root_absolute_hrefs(&prefixed, "/supra-ui"),
             prefixed
         );
         // Protocol-relative links are not root-absolute paths.
         let proto = r#"<a href="//cdn.example.com/x">x</a> <a href="/docs">d</a>"#;
         assert_eq!(
-            super::prefix_root_absolute_hrefs(proto, "/shadcn-dioxus"),
-            r#"<a href="//cdn.example.com/x">x</a> <a href="/shadcn-dioxus/docs">d</a>"#
+            super::prefix_root_absolute_hrefs(proto, "/supra-ui"),
+            r#"<a href="//cdn.example.com/x">x</a> <a href="/supra-ui/docs">d</a>"#
         );
         // A sibling path that merely starts with the prefix text still gets it.
         assert_eq!(
-            super::prefix_root_absolute_hrefs(
-                r#"<a href="/shadcn-dioxus-x/">x</a>"#,
-                "/shadcn-dioxus"
-            ),
-            r#"<a href="/shadcn-dioxus/shadcn-dioxus-x/">x</a>"#
+            super::prefix_root_absolute_hrefs(r#"<a href="/supra-ui-x/">x</a>"#, "/supra-ui"),
+            r#"<a href="/supra-ui/supra-ui-x/">x</a>"#
         );
     }
 

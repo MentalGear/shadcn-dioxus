@@ -22,7 +22,7 @@ pub(crate) const TEMPLATE_H2_HEADINGS: [&str; 8] = [
     crate::controlled_scan::SECTION_HEADING,
 ];
 
-/// Prefixes the app base path (`dx --base-path`, e.g. `/shadcn-dioxus`)
+/// Prefixes the app base path (`dx --base-path`, e.g. `/supra-ui`)
 /// onto root-absolute `href="/..."` links in the build-time rendered
 /// `docs.md` HTML. `build.rs` bakes that HTML before the base path is
 /// known, and a root-absolute href otherwise escapes the base path when

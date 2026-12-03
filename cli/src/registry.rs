@@ -27,17 +27,17 @@ use std::{
 /// This is the same string as `REGISTRY_GIT_URL` in `preview/src/main.rs` (the docs and copy buttons)
 /// and as every `git` in the `component.json` files and the starter template;
 /// `scripts/check-registry-url.sh` fails when this constant drifts from it.
-pub const DEFAULT_REGISTRY_GIT_URL: &str = "https://github.com/MentalGear/shadcn-dioxus";
+pub const DEFAULT_REGISTRY_GIT_URL: &str = "https://github.com/MentalGear/supra-ui";
 
 /// The `name` of this registry's root `component.json`. A registry with this name that refers to
 /// [`DEFAULT_REGISTRY_GIT_URL`] is referring to itself (see `add::dependency_source`).
-pub const REGISTRY_NAME: &str = "shadcn-dioxus";
+pub const REGISTRY_NAME: &str = "supra-ui";
 
 /// Registry options shared by every subcommand that reads a registry.
 #[derive(Clone, Debug, Default, Args)]
 pub struct RegistryArgs {
     /// Git URL of the component registry (default: the project's `Dioxus.toml` `[components.registry]`,
-    /// else <https://github.com/MentalGear/shadcn-dioxus>)
+    /// else <https://github.com/MentalGear/supra-ui>)
     #[arg(long)]
     pub git: Option<String>,
 
@@ -113,16 +113,16 @@ pub fn resolve_source(
     }
 }
 
-/// The directory registries are cloned into: `$SHADCN_DIOXUS_HOME/registries`, else the platform cache
+/// The directory registries are cloned into: `$SUPRA_UI_HOME/registries`, else the platform cache
 /// directory.
 pub fn default_cache_root() -> PathBuf {
-    if let Some(home) = std::env::var_os("SHADCN_DIOXUS_HOME") {
+    if let Some(home) = std::env::var_os("SUPRA_UI_HOME") {
         return PathBuf::from(home).join("registries");
     }
     platform_cache_dir()
         .or_else(home_dir)
         .unwrap_or_else(std::env::temp_dir)
-        .join("shadcn-dioxus")
+        .join("supra-ui")
         .join("registries")
 }
 
@@ -521,33 +521,25 @@ mod tests {
     #[test]
     fn cache_path_is_stable_and_keyed_on_url_and_rev() {
         let root = Path::new("/c");
-        let a = cache_path(root, "https://github.com/MentalGear/shadcn-dioxus", None);
+        let a = cache_path(root, "https://github.com/MentalGear/supra-ui", None);
         assert_eq!(
             a,
-            cache_path(root, "https://github.com/MentalGear/shadcn-dioxus", None)
+            cache_path(root, "https://github.com/MentalGear/supra-ui", None)
         );
         assert_ne!(
             a,
-            cache_path(
-                root,
-                "https://github.com/MentalGear/shadcn-dioxus",
-                Some("v1")
-            )
+            cache_path(root, "https://github.com/MentalGear/supra-ui", Some("v1"))
         );
         assert_ne!(
             a,
-            cache_path(
-                root,
-                "https://github.com/MentalGear/shadcn-dioxus.git",
-                None
-            )
+            cache_path(root, "https://github.com/MentalGear/supra-ui.git", None)
         );
         assert!(a
             .file_name()
             .unwrap()
             .to_str()
             .unwrap()
-            .starts_with("shadcn-dioxus-"));
+            .starts_with("supra-ui-"));
         // Pinned so an upgrade never silently orphans every user's cache.
         assert_eq!(fnv1a(b"abc"), 0xe71fa2190541574b);
     }

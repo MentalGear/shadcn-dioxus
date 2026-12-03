@@ -163,7 +163,7 @@ MessageScrollerViewport { fade: ScrollFade::Top,
 ```
 
 - The fade is a CSS scroll-driven mask on the viewport (see the `dx-scroll-fade` utility in the ScrollArea docs), so it follows the viewport's scroll offset: it is unaffected by `content-visibility` rows and by prepended history, and a transcript that fits has no fade. A browser without scroll-driven animations gets a static edge fade.
-- It needs `dx-effects.css` linked once at the app root next to the theme; `message_scroller`'s `component.json` lists it in `globalAssets`, so `shadcn-dioxus add message_scroller` copies it. It cannot live in this component's `style.css`: the file also holds the `@property` registrations and keyframes every scroller shares, and a second copy would be a second set of declarations to keep in step.
+- It needs `dx-effects.css` linked once at the app root next to the theme; `message_scroller`'s `component.json` lists it in `globalAssets`, so `supra-ui add message_scroller` copies it. It cannot live in this component's `style.css`: the file also holds the `@property` registrations and keyframes every scroller shares, and a second copy would be a second set of declarations to keep in step.
 - The mask also dissolves the viewport's own border and background, so keep those on a wrapper (the demos do) and let the viewport be the inner element.
 - Examples: the `fade` variant (history above fades; the buttons switch edge and prepend earlier messages).
 

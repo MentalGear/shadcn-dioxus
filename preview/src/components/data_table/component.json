@@ -6,18 +6,18 @@
   "cargoDependencies": [
     {
       "name": "dioxus-primitives",
-      "git": "https://github.com/MentalGear/shadcn-dioxus"
+      "git": "https://github.com/MentalGear/supra-ui"
     }
   ],
   "componentDependencies": [
-    { "name": "button", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "checkbox", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "dropdown_menu", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "icons", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "input", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "select", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "table", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "virtual_grid", "git": "https://github.com/MentalGear/shadcn-dioxus" }
+    { "name": "button", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "checkbox", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "dropdown_menu", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "icons", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "input", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "select", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "table", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "virtual_grid", "git": "https://github.com/MentalGear/supra-ui" }
   ],
   "globalAssets": ["../../../assets/dx-components-theme.css"]
 }

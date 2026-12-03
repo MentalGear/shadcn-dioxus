@@ -100,7 +100,7 @@ pub enum Route {
 }
 
 impl Route {
-    /// The document title of this route: `<page> – shadcn-dioxus`, the bare site name for the home page.
+    /// The document title of this route: `<page> – supra-ui`, the bare site name for the home page.
     /// `AppLayout` is the only caller, so every route's title is decided here and nowhere else.
     pub fn page_title(&self) -> String {
         let page = match self {

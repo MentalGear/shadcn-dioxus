@@ -12,7 +12,7 @@ import { BASE_URL } from "./base-url";
 // from a path comparison identical on the server and in the browser.
 // Run against the SSG lane (the prerendered HTML is half of the claim).
 
-const BRAND = "shadcn-dioxus"; // SITE_NAME: the brand link is the `/` link of the navbar and the footer
+const BRAND = "supra-ui"; // SITE_NAME: the brand link is the `/` link of the navbar and the footer
 const PAGES: { path: string; nav: string[]; footer: string[]; sidebar: string[] | null; tab?: string }[] = [
   { path: "/", nav: [BRAND], footer: [BRAND, "components"], sidebar: ["home"] },
   { path: "/docs", nav: ["docs"], footer: ["docs"], sidebar: ["overview"] },

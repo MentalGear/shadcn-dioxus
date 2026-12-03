@@ -241,10 +241,10 @@ release_suite() {
 
 cd "$repo_root/preview"
 
-# Honor CARGO_TARGET_DIR (CLAUDE.md: every lane builds into an isolated, ABSOLUTE
+# Honor CARGO_TARGET_DIR (AGENTS.md: every lane builds into an isolated, ABSOLUTE
 # target dir; backlog rows 98/100/122). When it is unset the deploy builds in the WARM DEPLOY TREE,
 # `${LANE_TGT:-/home/user/tgt}/release` (backlog row 324): the one release tree that is allowed to hold a
-# `--base-path shadcn-dioxus` build, kept warm by every deploy, so a deploy rebuilds only the two workspace crates
+# `--base-path supra-ui` build, kept warm by every deploy, so a deploy rebuilds only the two workspace crates
 # (~14 min) instead of the 700-crate dependency tree (~22-50 min). Without a /home/user/tgt it falls back to the
 # workspace's own `target/`. The no-base-path validation tree (`release-template`, see
 # scripts/lane-target.sh) is refused here: a base-path build would taint it for good (row 100).
@@ -282,7 +282,7 @@ public_dir="$target_dir/dx/preview/release/web/public"
 # `ssg error:` lines, every requested route present/fresh/complete, every CATALOG component
 # requested) and exits non-zero otherwise, so with `set -e` a deploy can never go on to
 # refresh /docs from a build dx itself called a success while it dropped pages.
-"$repo_root/scripts/build-ssg.sh" release --base-path shadcn-dioxus
+"$repo_root/scripts/build-ssg.sh" release --base-path supra-ui
 
 # `dx build --ssg` has a race, independent of any source change, where its SSG render pass fires
 # all routes' requests at the freshly-started fullstack server concurrently, and some of those

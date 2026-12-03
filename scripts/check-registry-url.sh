@@ -32,9 +32,9 @@
 #     `dx components add <name>` reads this registry) and the `dioxus-primitives` `git` in its
 #     Cargo.toml.liquid.
 #
-#   - the installer CLI (`cli/`, package `shadcn-dioxus`) cannot reach preview's constant, so it keeps its own
+#   - the installer CLI (`cli/`, package `supra-ui`) cannot reach preview's constant, so it keeps its own
 #     `pub const DEFAULT_REGISTRY_GIT_URL: &str = "...";` in cli/src/registry.rs: it must equal REGISTRY_GIT_URL
-#     (it is the registry `shadcn-dioxus add` reads when nothing else is named), and cli/README.md's
+#     (it is the registry `supra-ui add` reads when nothing else is named), and cli/README.md's
 #     `cargo install --git` command must use the same string and `--locked` (the CLI is built against its tested `Cargo.lock`).
 #
 # Usage: scripts/check-registry-url.sh
@@ -122,8 +122,8 @@ elif [ "$cli_url" != "$url" ]; then
   echo "check-registry-url: cli/src/registry.rs DEFAULT_REGISTRY_GIT_URL is $cli_url, want $url" >&2
   fail=1
 fi
-if ! grep -q -- "cargo install --git $url shadcn-dioxus --locked" cli/README.md; then
-  echo "check-registry-url: cli/README.md has no \`cargo install --git $url shadcn-dioxus\` command" >&2
+if ! grep -q -- "cargo install --git $url supra-ui --locked" cli/README.md; then
+  echo "check-registry-url: cli/README.md has no \`cargo install --git $url supra-ui\` command" >&2
   fail=1
 fi
 

@@ -26,11 +26,11 @@
 # only warns when the slots are busy.
 #
 # The template must be base-path-free (row 100: a tree that ever held a
-# `--base-path shadcn-dioxus` build keeps emitting prefixed URLs even after
+# `--base-path supra-ui` build keeps emitting prefixed URLs even after
 # `rm -rf public`). Two checks, because neither alone is enough:
 #   1. marker `<template>/.base-path-build`, written by scripts/deploy-preview.sh --
 #      instant, and catches a tree whose `public/` was already wiped;
-#   2. grep of the template's dx `public/` HTML for quoted `/shadcn-dioxus/` (or `/dioxus-components/`) URLs --
+#   2. grep of the template's dx `public/` HTML for quoted `/supra-ui/` (or `/dioxus-components/`) URLs --
 #      authoritative on the actual output, catches templates made by hand.
 # Defaults: root $LANE_TARGET_ROOT or /home/user/tgt, template $LANE_TARGET_TEMPLATE or <root>/template.
 #
@@ -39,8 +39,8 @@
 # `.base-path-build`, and the check above (rightly) refuses it for a validation build. So there
 # are two, chosen by base path, and neither is ever built with the other's setting:
 #   <root>/release-template   NO base path -- validation builds (`create <name> --release`), sentinel `.no-base-path-only`
-#   <root>/release            base path `shadcn-dioxus` -- the deploy (scripts/deploy-preview.sh builds in it by default;
-#                             `create <name> --release --base-path shadcn-dioxus` copies it)
+#   <root>/release            base path `supra-ui` -- the deploy (scripts/deploy-preview.sh builds in it by default;
+#                             `create <name> --release --base-path supra-ui` copies it)
 # `warm-release [--base-path P]` is the REFRESH STEP: an in-place, queued (class lane) `build-ssg.sh release` of THIS
 # worktree into the matching tree: the whole cold build the first time (measured: 1,309 s), and afterwards a
 # build in which only the workspace crates recompile (measured: 864 s; `preview`, 410 s server + 267 s client, and
@@ -97,7 +97,7 @@ contaminated() { # $1 = tree; prints why and returns 0 if it holds a base-path b
   local d
   for d in "$1"/dx/*/*/web/public; do
     [ -d "$d" ] || continue
-    grep -rqE --include='*.html' "[\"'(]/(shadcn-dioxus|dioxus-components)/" "$d" && { echo "base-path URLs in $d"; return 0; }
+    grep -rqE --include='*.html' "[\"'(]/(supra-ui|dioxus-components)/" "$d" && { echo "base-path URLs in $d"; return 0; }
   done
   return 1
 }

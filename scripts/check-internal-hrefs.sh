@@ -3,7 +3,7 @@
 # check-internal-hrefs.sh
 #
 # Internal links on the docs site must not escape the deploy base path (the Pages build is served below
-# `/shadcn-dioxus/`): no root-absolute string literal as an `href:` in `preview/src/**/*.rs` (build it from the router
+# `/supra-ui/`): no root-absolute string literal as an `href:` in `preview/src/**/*.rs` (build it from the router
 # prefix or use a `Link { to: Route::... }`), no legacy `/component/?name=<x>` link in `preview/src` (the canonical
 # route is `/component/<x>/`), and no router `Link { .. }` in `preview/src` without a `// link-ok: <reason>` marker,
 # or ever with `aria_current` (the router's own `aria-current` differs between server and browser, so navigation links

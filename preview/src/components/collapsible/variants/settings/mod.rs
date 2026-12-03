@@ -15,7 +15,7 @@ pub fn Demo() -> Element {
                 FieldGroup {
                     Field {
                         FieldLabel { html_for: "collapsible-settings-name", "Project name" }
-                        Input { id: "collapsible-settings-name", value: "shadcn-dioxus" }
+                        Input { id: "collapsible-settings-name", value: "supra-ui" }
                     }
                 }
                 CollapsibleTrigger {

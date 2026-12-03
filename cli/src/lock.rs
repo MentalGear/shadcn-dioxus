@@ -2,7 +2,7 @@
 //!
 //! New code, not part of dx. `update` must tell "the registry changed this file" from "you edited this
 //! file". Without a baseline both look the same (the file differs from the registry), so `add` and
-//! `update` record the hash of every file as they wrote it in `<components dir>/.shadcn-dioxus.json`
+//! `update` record the hash of every file as they wrote it in `<components dir>/.supra-ui.json`
 //! (components) and, for global assets such as the theme, by file name. A file whose current hash equals
 //! the recorded one is untouched by you and may be replaced; any other difference is a local edit and is
 //! never overwritten without `--force`. Components installed without this tool (`dx components add`) or
@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The file name inside the components directory.
-pub const LOCK_FILE: &str = ".shadcn-dioxus.json";
+pub const LOCK_FILE: &str = ".supra-ui.json";
 
 pub fn hash_bytes(bytes: &[u8]) -> String {
     format!("{:016x}", crate::registry::fnv1a(bytes))

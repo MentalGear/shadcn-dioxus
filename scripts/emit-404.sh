@@ -10,7 +10,7 @@
 # and with an empty `<div id="main">` the interpreter's hydrate pass throws), so the
 # fallback has to be a real prerendered page. We take `demos/index.html`: it has the
 # app's header + footer shell and, like the not-found routes, no docs sidebar. Every URL
-# in it is base-path-absolute (`/shadcn-dioxus/assets/...`), so the page works at any
+# in it is base-path-absolute (`/supra-ui/assets/...`), so the page works at any
 # depth. The browser location is not the page's own route, so the router renders the
 # route for the URL actually requested (a component/chart not-found page, or the
 # router's own no-match output) and the hydration pass takes over the shell's header

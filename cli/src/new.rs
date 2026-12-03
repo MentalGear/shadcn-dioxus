@@ -228,7 +228,7 @@ impl Variables {
 /// `{% tag %}` is an error: the template is then using more of liquid than this renderer implements.
 pub fn render(text: &str, vars: &Variables) -> Result<String> {
     if text.contains("{%") {
-        bail!("it uses a liquid `{{% tag %}}`, which `shadcn-dioxus new` does not implement (use `dx new`)");
+        bail!("it uses a liquid `{{% tag %}}`, which `supra-ui new` does not implement (use `dx new`)");
     }
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -241,7 +241,7 @@ pub fn render(text: &str, vars: &Variables) -> Result<String> {
         let name = after[..end].trim();
         let value = vars.get(name).with_context(|| {
             format!(
-                "it uses the placeholder `{{{{{name}}}}}`, which `shadcn-dioxus new` does not know \
+                "it uses the placeholder `{{{{{name}}}}}`, which `supra-ui new` does not know \
                  (known: project-name, crate_name, authors, username, os-arch)"
             )
         })?;
@@ -271,7 +271,7 @@ fn read_excludes(template: &Path) -> Result<Vec<String>> {
     for table in ["hooks", "placeholders", "conditional"] {
         if doc.contains_key(table) {
             bail!(
-                "{} has a [{table}] table, which `shadcn-dioxus new` does not implement (use `dx new`)",
+                "{} has a [{table}] table, which `supra-ui new` does not implement (use `dx new`)",
                 path.display()
             );
         }
@@ -287,7 +287,7 @@ fn read_excludes(template: &Path) -> Result<Vec<String>> {
                     excludes.extend(array.iter().filter_map(|v| v.as_str()).map(str::to_owned));
                 }
                 "include" | "ignore" => bail!(
-                    "{} sets `{key}`, which `shadcn-dioxus new` does not implement (use `dx new`)",
+                    "{} sets `{key}`, which `supra-ui new` does not implement (use `dx new`)",
                     path.display()
                 ),
                 _ => {}
@@ -557,7 +557,7 @@ pub fn run(registries: &mut Registries, options: &NewOptions<'_>) -> Result<Path
     println!();
     println!("Next steps:");
     println!("  cd {}", options.target.display());
-    println!("  shadcn-dioxus add button");
+    println!("  supra-ui add button");
     println!("  dx serve");
     Ok(target)
 }

@@ -139,7 +139,7 @@ const SHIMMER_VARS: &[[&str; 2]] = &[
 
 const INSTALL_ADD: &str =
     "# the smallest component that lists dx-effects.css in its globalAssets\n\
-shadcn-dioxus add scroll_area\n\
+supra-ui add scroll_area\n\
 # or, with the Dioxus CLI\n\
 dx components add scroll_area";
 

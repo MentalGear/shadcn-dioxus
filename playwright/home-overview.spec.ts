@@ -7,7 +7,7 @@
  *        the theme's `--dx-border` in both modes, full height of the header/content row and not the footer, on the
  *        content column's LEADING edge (so it flips for RTL). Stacked (a narrow gallery or a phone) there is no
  *        column to divide and no rule.
- *   300  the hero title "shadcn-dioxus" is bold like the navbar brand, the subtitle stays light.
+ *   300  the hero title "supra-ui" is bold like the navbar brand, the subtitle stays light.
  *
  *   PLAYWRIGHT_BASE_URL=http://127.0.0.1:8090 npx playwright test --config=ssg.local.config.ts home-overview.spec.ts
  */
@@ -134,7 +134,7 @@ test.describe("component card divider (row 298)", () => {
 
 test.describe("hero title (row 300)", () => {
   for (const width of [1280, 390]) {
-    test(`"shadcn-dioxus" is bold like the navbar brand, the subtitle stays light (${width} px)`, async ({ page }) => {
+    test(`"supra-ui" is bold like the navbar brand, the subtitle stays light (${width} px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await gotoHydrated(page, `${BASE}/`);
       const weight = (sel: string) => page.locator(sel).first().evaluate((n) => getComputedStyle(n).fontWeight);

@@ -1,17 +1,17 @@
 [package]
-name = "shadcn-dioxus"
+name = "supra-ui"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.88.0"
-description = "Installer for the shadcn-dioxus component registry: add, list, remove and init, forked from `dx components`."
+description = "Installer for the supra-ui component registry: add, list, remove and init, forked from `dx components`."
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/MentalGear/shadcn-dioxus"
+repository = "https://github.com/MentalGear/supra-ui"
 readme = "README.md"
-# Not published to crates.io: `cargo install --git https://github.com/MentalGear/shadcn-dioxus shadcn-dioxus --locked`.
+# Not published to crates.io: `cargo install --git https://github.com/MentalGear/supra-ui supra-ui --locked`.
 publish = false
 
 [[bin]]
-name = "shadcn-dioxus"
+name = "supra-ui"
 path = "src/main.rs"
 
 [dependencies]

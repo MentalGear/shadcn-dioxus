@@ -11,7 +11,7 @@
 #   - ids are unique and match the zero-padded file name prefix; no row exists in both open and done;
 #   - `status` and `size` equal what is derived from the sections (scripts/backlog-index.sh syncs them);
 #   - the committed dev-docs/backlog.md and dev-docs/backlog-done.md equal the ones generated from the row files;
-#   - every relative link in dev-docs/**/*.md and the root CLAUDE.md/README.md resolves to a file (pure
+#   - every relative link in dev-docs/**/*.md and the root AGENTS.md/README.md resolves to a file (pure
 #     filesystem checks, no network).
 #
 # It also runs scripts/backlog-close.py --check: no closed row may be named by the owner `row` column of a scripts/*.tsv table

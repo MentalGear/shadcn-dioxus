@@ -35,8 +35,8 @@ echo "components total: $(ls preview/src/components/*/component.json | wc -l)"
 if [ $net = 1 ]; then
   echo; echo "## crates.io (network)"
   for e in $CRATES; do c=${e%@*}
-    curl -sS -m 30 -A shadcn-dioxus-research "https://crates.io/api/v1/crates/$c" | python3 -I -c 'import sys,json;d=json.load(sys.stdin);c=d["crate"];print(c["name"],c["max_version"],c["updated_at"][:10],"dl",c["downloads"])'
-    curl -sS -m 30 -A shadcn-dioxus-research "https://crates.io/api/v1/crates/$c/owners" | python3 -I -c 'import sys,json;print("  owners:",[(u["login"],u["kind"]) for u in json.load(sys.stdin)["users"]])'
+    curl -sS -m 30 -A supra-ui-research "https://crates.io/api/v1/crates/$c" | python3 -I -c 'import sys,json;d=json.load(sys.stdin);c=d["crate"];print(c["name"],c["max_version"],c["updated_at"][:10],"dl",c["downloads"])'
+    curl -sS -m 30 -A supra-ui-research "https://crates.io/api/v1/crates/$c/owners" | python3 -I -c 'import sys,json;print("  owners:",[(u["login"],u["kind"]) for u in json.load(sys.stdin)["users"]])'
     sleep 0.5
   done
 fi

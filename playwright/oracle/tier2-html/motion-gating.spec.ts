@@ -376,7 +376,7 @@ test.describe("motion gating", () => {
     await expect.poll(inventory).toEqual(["contentvisibilityautostatechange", "visibilitychange"]);
 
     // Unmount without a reload: swap the route through the SPA router.
-    // The link's href carries the deployment's base path (`/shadcn-dioxus/...` on the Pages build).
+    // The link's href carries the deployment's base path (`/supra-ui/...` on the Pages build).
     const basePath = new URL(BASE_URL).pathname.replace(/\/$/, "");
     await page.evaluate((prefix) => {
       const link = [...document.querySelectorAll("a")].find((a) => {

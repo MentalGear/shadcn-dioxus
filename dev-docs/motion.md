@@ -1,6 +1,6 @@
 # Motion
 
-How animation works in shadcn-dioxus: the tokens that set its speed, what happens for users who ask for less motion, why a page full of live demos stays cheap, and how to add your own animated component without re-inventing any of it. The same content is on the site's [`/docs`](https://mentalgear.github.io/shadcn-dioxus/docs/#motion) page, under "Motion"; the per-component table below is the same data in both places (a unit test in `preview/src/main.rs`, `motion_table_matches_motion_md`, fails if they drift).
+How animation works in supra-ui: the tokens that set its speed, what happens for users who ask for less motion, why a page full of live demos stays cheap, and how to add your own animated component without re-inventing any of it. The same content is on the site's [`/docs`](https://mentalgear.github.io/supra-ui/docs/#motion) page, under "Motion"; the per-component table below is the same data in both places (a unit test in `preview/src/main.rs`, `motion_table_matches_motion_md`, fails if they drift).
 
 Short version:
 

@@ -1,4 +1,4 @@
-# The code graph explorer's project config for shadcn-dioxus (row 486). The tool is MentalGear/code-analyser, run
+# The code graph explorer's project config for supra-ui (row 486). The tool is MentalGear/code-analyser, run
 # through scripts/codegraph.sh; its README documents every name below. What is specific to this repo lives here:
 # the comment tokenizer the gates share, the build lock, the TS roots, the component mapping, the themed component
 # nodes, the pairing of a themed component with its primitive and the Playwright spec edges.
@@ -14,7 +14,7 @@ KEY_INPUTS = ["preview/src/components/*/component.json", "preview/src/components
 UPSTREAM = r"Base UI|Radix|radix-ui|Sonner|shadcn|React|react-[a-z-]+|MUI|Floating UI|Headless|Recharts|Vaul|cmdk|[Ee]mbla"
 TS_ROOTS = ["primitives/src/ts", "playwright", "primitives/ts-test"]
 PAGE = {
-    "title": "shadcn-dioxus",
+    "title": "supra-ui",
     "crates": ["preview", "primitives", "dioxus-attributes", "cli", "test-harness", "playwright"],
     "pick_crates": ["preview", "primitives"],
     "suffix": {"preview": "pv", "primitives": "pr"},

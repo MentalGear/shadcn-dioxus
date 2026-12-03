@@ -77,7 +77,7 @@ From cheapest to most certain:
    a fully recompiled, non-incremental artifact, the closest thing to ground truth here and worth a few minutes whenever a
    dev-server result has already cost you one confusing answer. `deploy-preview.sh` runs its own hydration-bootstrap check
    against a separate, documented `dx build --ssg` cache-warm race. To serve a build at its real base path, symlink the
-   `public` directory under that prefix in a scratch directory (`ln -sfn <public> <scratch>/shadcn-dioxus`) and run
+   `public` directory under that prefix in a scratch directory (`ln -sfn <public> <scratch>/supra-ui`) and run
    `python3 -m http.server` from `<scratch>`.
 
 ## Summary

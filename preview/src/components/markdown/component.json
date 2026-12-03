@@ -6,7 +6,7 @@
   "cargoDependencies": [
     {
       "name": "dioxus-primitives",
-      "git": "https://github.com/MentalGear/shadcn-dioxus"
+      "git": "https://github.com/MentalGear/supra-ui"
     },
     {
       "name": "pulldown-cmark",

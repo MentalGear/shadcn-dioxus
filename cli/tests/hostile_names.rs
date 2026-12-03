@@ -1,4 +1,4 @@
-//! The built `shadcn-dioxus` binary run against hostile component names in a temporary directory:
+//! The built `supra-ui` binary run against hostile component names in a temporary directory:
 //! each case is an error that deletes and writes nothing outside the project's components root.
 
 use std::path::{Path, PathBuf};
@@ -27,7 +27,7 @@ fn project(tmp: &Path) -> PathBuf {
 }
 
 fn run(app: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_shadcn-dioxus"))
+    Command::new(env!("CARGO_BIN_EXE_supra-ui"))
         .args(args)
         .current_dir(app)
         .env("HOME", app.join("no-home"))
@@ -142,7 +142,7 @@ fn a_lock_file_with_a_path_key_is_refused() {
     let app = project(tmp.path());
     let reg = empty_registry(tmp.path());
     write(
-        &app.join("src/components/.shadcn-dioxus.json"),
+        &app.join("src/components/.supra-ui.json"),
         r#"{"components":{"../../victim":{}},"assets":{}}"#,
     );
     let out = run(&app, &["remove", "--path", reg.to_str().unwrap(), "x"]);

@@ -17,8 +17,8 @@ const PAGES = [
 for (const [label, path] of PAGES) {
   test(`${label} is titled with the site name and links its icons`, async ({ page, request }) => {
     await gotoHydrated(page, `${BASE_URL}${path}`);
-    // The charts routes set `<Kind> Charts – shadcn-dioxus`; every other page keeps the shell's title.
-    await expect(page).toHaveTitle(/shadcn-dioxus/);
+    // The charts routes set `<Kind> Charts – supra-ui`; every other page keeps the shell's title.
+    await expect(page).toHaveTitle(/supra-ui/);
     await expect(page).not.toHaveTitle(/dioxus \| /);
 
     const icons = await page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]').evaluateAll(
@@ -34,7 +34,7 @@ for (const [label, path] of PAGES) {
     const body = await (await request.get(svg.href)).text();
     expect(body, "the SVG follows the colour scheme itself").toContain("prefers-color-scheme");
 
-    await expect(page.locator('head meta[property="og:site_name"]')).toHaveAttribute("content", "shadcn-dioxus");
+    await expect(page.locator('head meta[property="og:site_name"]')).toHaveAttribute("content", "supra-ui");
     await expect(page.locator('head meta[name="description"]')).toHaveAttribute("content", /\S{10}/);
     await expect(page.locator('head meta[property="og:image"]')).toHaveAttribute("content", /^https:\/\/.+\.png$/);
   });
@@ -42,5 +42,5 @@ for (const [label, path] of PAGES) {
 
 test("the header brand reads the site name", async ({ page }) => {
   await gotoHydrated(page, `${BASE_URL}/`);
-  await expect(page.locator(".dx-navbar-brand")).toHaveText("shadcn-dioxus");
+  await expect(page.locator(".dx-navbar-brand")).toHaveText("supra-ui");
 });

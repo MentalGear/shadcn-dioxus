@@ -1,26 +1,26 @@
 # {{project-name}}
 
-A Dioxus app set up for the shadcn-dioxus component registry
-(https://github.com/MentalGear/shadcn-dioxus; see `[components.registry]` in `Dioxus.toml`).
+A Dioxus app set up for the supra-ui component registry
+(https://github.com/MentalGear/supra-ui; see `[components.registry]` in `Dioxus.toml`).
 
 ## Add components with the CLI
 
-Install the `shadcn-dioxus` command-line tool once:
+Install the `supra-ui` command-line tool once:
 
 ```
-cargo install --git https://github.com/MentalGear/shadcn-dioxus shadcn-dioxus --locked
+cargo install --git https://github.com/MentalGear/supra-ui supra-ui --locked
 ```
 
 Then, from this directory:
 
 ```
-shadcn-dioxus list              # everything available
-shadcn-dioxus add button        # copies src/components/button, its dependencies and the shared theme
-shadcn-dioxus update            # bring installed components up to the registry's latest (never overwrites files you edited)
+supra-ui list              # everything available
+supra-ui add button        # copies src/components/button, its dependencies and the shared theme
+supra-ui update            # bring installed components up to the registry's latest (never overwrites files you edited)
 dx serve                        # run the app (web by default)
 ```
 
-`shadcn-dioxus remove <name>` uninstalls a component. The full reference is in the registry's
+`supra-ui remove <name>` uninstalls a component. The full reference is in the registry's
 `cli/README.md`.
 
 ## Alternative: `dx components`

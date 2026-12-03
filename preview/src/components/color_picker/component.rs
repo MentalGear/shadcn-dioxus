@@ -15,7 +15,7 @@ use crate::components::input::Input;
 
 // dev-docs/backlog.md row 32: see checkbox/component.rs's
 // header comment for the full delivery-mechanism rationale (asset!() +
-// document::Link, embedded in the wrapper so a `shadcn-dioxus add
+// document::Link, embedded in the wrapper so a `supra-ui add
 // color_picker`-copied component needs no extra wiring).
 //
 // Every class in this sheet carries the full `dx-color-picker-` namespace (e.g.

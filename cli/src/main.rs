@@ -1,4 +1,4 @@
-//! `shadcn-dioxus`: the installer for the shadcn-dioxus component registry.
+//! `supra-ui`: the installer for the supra-ui component registry.
 //!
 //! A fork of the `dx components` subcommand of dioxus-cli 0.7.9 (<https://github.com/DioxusLabs/dioxus>,
 //! `MIT OR Apache-2.0`, (c) the Dioxus authors), reduced to what a single registry needs and changed
@@ -24,9 +24,9 @@ use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(
-    name = "shadcn-dioxus",
+    name = "supra-ui",
     version,
-    about = "Add shadcn-dioxus components to a Dioxus app"
+    about = "Add supra-ui components to a Dioxus app"
 )]
 struct Cli {
     #[command(subcommand)]

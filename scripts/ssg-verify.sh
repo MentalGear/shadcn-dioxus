@@ -177,8 +177,8 @@ EOF
   reset; sed -i 's|^1.1s  INFO Rendering /docs? for SSG|&\n1.1s  INFO Rendering /docs? for SSG|' "$log"; expect "duplicate Rendering line counts once" 0
   reset
   # base path: dx may log routes with the base prefix; files are not nested under it
-  sed -i 's|Rendering /docs?|Rendering /shadcn-dioxus/docs?|' "$log"
-  verify "$pub" "$log" "$marker" "$cat" "shadcn-dioxus" >/dev/null 2>"$tmp/err" && echo "  ok   base-path-prefixed route resolves" || { echo "  FAIL base-path-prefixed route"; ok=0; }
+  sed -i 's|Rendering /docs?|Rendering /supra-ui/docs?|' "$log"
+  verify "$pub" "$log" "$marker" "$cat" "supra-ui" >/dev/null 2>"$tmp/err" && echo "  ok   base-path-prefixed route resolves" || { echo "  FAIL base-path-prefixed route"; ok=0; }
   reset; SSG_VERIFY_REASON_FILE="$tmp/reason" ; export SSG_VERIFY_REASON_FILE
   rm "$pub/docs/index.html"; verify "$pub" "$log" "$marker" "$cat" "" >/dev/null 2>&1
   if [ -s "$tmp/reason" ]; then echo "  ok   reason file written: $(cat "$tmp/reason")"; else echo "  FAIL reason file empty"; ok=0; fi

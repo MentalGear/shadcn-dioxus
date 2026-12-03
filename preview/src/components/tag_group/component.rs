@@ -9,7 +9,7 @@ use dioxus_primitives::tag_group::{
 // dev-docs/backlog.md row 32: see checkbox/component.rs's
 // header comment for the full delivery-mechanism rationale (asset!() +
 // document::Link, embedded in every exported entry point of this file so a
-// `shadcn-dioxus add tag_group`-copied component needs no extra wiring).
+// `supra-ui add tag_group`-copied component needs no extra wiring).
 //
 // Every class lives under the full `dx-tag-group-` namespace
 // (`dx-tag-group-tag`, `dx-tag-group-list`, `dx-tag-group-remove-button`), in

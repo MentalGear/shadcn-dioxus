@@ -83,7 +83,7 @@ Session tooling (paths below default to `LANE_TGT=/home/user/tgt`):
   throwaway `file://` git registry (rewriting `REGISTRY_GIT_URL` in the copy, otherwise component dependencies and the
   `dioxus-primitives` crate would come from github.com's main, not this tree), renders `templates/starter` as the
   user's app with its `dioxus-primitives` line stripped (the install must add every crate itself), runs `dx components
-  add <every member> --git file://...` (or `--cli <shadcn-dioxus binary>`; `--only a,b` for a subset, `--target
+  add <every member> --git file://...` (or `--cli <supra-ui binary>`; `--only a,b` for a subset, `--target
   wasm32-unknown-unknown` for the shipped target), then `cargo check` with `CARGO_INCREMENTAL=0` and a scratch absolute
   `CARGO_TARGET_DIR`, and deletes everything on exit (needs ~6 GB free; `--keep` to inspect). Green is
   `registry-install-smoke: OK -- N/N components installed`; `check-installed-paths.sh` is its fast static
@@ -202,7 +202,7 @@ main loop's bookkeeping). So:
 ## Gate procedure (owner decision 2026-10-18; why: `dev-docs/backlog.md` row 221)
 What each gate checks is [`gates.md`](./gates.md), generated from `scripts/run-gates.sh` and the `scripts/check-*.sh` headers.
 **A new gate: write its header, register it in `run-gates.sh`, run `scripts/gates-doc.py --write`** (a stale page is a red
-gate); no other doc is edited, so a gate never causes a merge conflict in `CLAUDE.md` or here.
+gate); no other doc is edited, so a gate never causes a merge conflict in `AGENTS.md` or here.
 One exclusive build lock serialises every compile, a full `run-gates.sh` holds it for 15-21 min, and a round of ten
 lanes that each ran it (plus reruns after a red) queued about four hours of lock time. Four rules:
 1. **Lanes run the fast gates; the full gates run once per merge batch.** A lane's compile is proven by its own
@@ -369,7 +369,7 @@ report, this lane or round, "used to", "before the fix") goes into the row's `##
 
 ## Web requests
 Never send the user's email, name or any account identifier to an external service (User-Agent, headers, query
-strings, payloads). Use a generic User-Agent such as `shadcn-dioxus-research`.
+strings, payloads). Use a generic User-Agent such as `supra-ui-research`.
 
 ## Report (<= 40 lines)
 What changed (files), the root cause or construction and which class it removes, the commands run with their results

@@ -5,7 +5,7 @@
 #   CARGO_TARGET_DIR=/abs/isolated/dir scripts/build-ssg.sh [debug|release] [--base-path P] [--no-css-bundle]
 #
 # Default profile: debug (the cheap one; deploy-preview.sh passes `release --base-path
-# shadcn-dioxus`). On success prints, as its last three lines,
+# supra-ui`). On success prints, as its last three lines,
 #   build-ssg: OK -- N routes
 #   PUBLIC_DIR=<$CARGO_TARGET_DIR/dx/preview/<profile>/web/public>
 #   STALE_HTML=0
@@ -46,7 +46,7 @@
 #     failure fails the build.
 #  0. Sources are touched before the build (BUILD_SSG_TOUCH=always|auto|never, default auto): see "Mtime discipline" below.
 #  5. Output matches the requested base path: with `--base-path P` the root page must reference
-#     `/P/...`; without it NO page may reference `/shadcn-dioxus/...` or the pre-rename `/dioxus-components/...` (same pattern as
+#     `/P/...`; without it NO page may reference `/supra-ui/...` or the pre-rename `/dioxus-components/...` (same pattern as
 #     scripts/lane-target.sh's contamination grep).
 #  4b. Every page's <head> carries ONE render-blocking bundle of every component stylesheet
 #     (scripts/ssg-css-bundle.mjs, run between guards 4 and 5 so guard 5 checks the final output). The
@@ -126,7 +126,7 @@ if [ -z "$base_path" ] && [ -e "$marker_file" ]; then
   fail "$target_dir carries $marker_file: use a fresh tree" \
     "error: $target_dir carries $marker_file ($(head -n1 "$marker_file"))." \
     "       A no-base-path build in a tree that ever held a --base-path build emits" \
-    "       base-path (/shadcn-dioxus/) URLs everywhere, and wiping public/ does not fix it" \
+    "       base-path (/supra-ui/) URLs everywhere, and wiping public/ does not fix it" \
     "       (dev-docs/backlog.md row 100). Use a fresh tree: eval \"\$(scripts/lane-target.sh create <name>)\"."
 fi
 
@@ -301,8 +301,8 @@ if [ -n "$base_path" ]; then
       "error: the output would 404 on its host (stale cached artifacts in $target_dir?)."
   fi
 else
-  if hit="$(grep -rlE --include='*.html' "[\"'(]/(shadcn-dioxus|dioxus-components)/" "$public_dir" | sed -n '1,3p')" && [ -n "$hit" ]; then
-    echo "error: no --base-path requested but the output references /shadcn-dioxus/ (or legacy /dioxus-components/) URLs (row 100):" >&2
+  if hit="$(grep -rlE --include='*.html' "[\"'(]/(supra-ui|dioxus-components)/" "$public_dir" | sed -n '1,3p')" && [ -n "$hit" ]; then
+    echo "error: no --base-path requested but the output references /supra-ui/ (or legacy /dioxus-components/) URLs (row 100):" >&2
     printf '  - %s\n' $hit >&2
     echo "       This tree carries base-path build artifacts; use a fresh one (scripts/lane-target.sh create)." >&2
     fail "no --base-path requested but the output references base-path URLs (row 100)"

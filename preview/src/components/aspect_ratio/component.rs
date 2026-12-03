@@ -10,7 +10,7 @@ use dioxus_primitives::{dioxus_attributes::attributes, merge_attributes};
 // (`dioxus_primitives::aspect_ratio::AspectRatio(props)`): `style.css`
 // (`.dx-aspect-ratio-container`/`.dx-aspect-ratio-image`) would otherwise be
 // reachable only through the demo-only `variants/main/mod.rs`, which
-// `shadcn-dioxus add aspect_ratio` never copies (`component.json`'s
+// `supra-ui add aspect_ratio` never copies (`component.json`'s
 // `exclude` drops `variants`) -- so a real consumer would get the CSS file on
 // disk with nothing in the shipped code that ever loads or references it.
 // It works the same way `../separator/component.rs` does for a primitive

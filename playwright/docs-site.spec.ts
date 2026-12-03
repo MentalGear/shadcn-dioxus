@@ -13,19 +13,19 @@ import { gotoHydrated } from "./hydration";
 test.describe("document title follows the route (row 336)", () => {
   test("client-side navigation between two component pages replaces the title", async ({ page }) => {
     await gotoHydrated(page, `${BASE_URL}/component/button/`);
-    await expect(page).toHaveTitle("Button – shadcn-dioxus");
+    await expect(page).toHaveTitle("Button – supra-ui");
     await page.locator('a[data-sidebar="menu-button"][href*="/component/badge/"]:visible').click();
     await expect(page.locator(".dx-component-page-header h1")).toHaveText(/badge/i);
-    await expect(page).toHaveTitle("Badge – shadcn-dioxus");
+    await expect(page).toHaveTitle("Badge – supra-ui");
   });
 
   test("every kind of page has its own title on load, and the SSG markup already carries it", async ({ page }) => {
     const cases: [string, string][] = [
-      ["/", "shadcn-dioxus"],
-      ["/docs", "Docs – shadcn-dioxus"],
-      ["/demos", "Demos – shadcn-dioxus"],
-      ["/charts/line/", "Line Charts – shadcn-dioxus"],
-      ["/component/date_picker/", "Date Picker – shadcn-dioxus"],
+      ["/", "supra-ui"],
+      ["/docs", "Docs – supra-ui"],
+      ["/demos", "Demos – supra-ui"],
+      ["/charts/line/", "Line Charts – supra-ui"],
+      ["/component/date_picker/", "Date Picker – supra-ui"],
     ];
     for (const [path, title] of cases) {
       await gotoHydrated(page, `${BASE_URL}${path}`);
@@ -36,9 +36,9 @@ test.describe("document title follows the route (row 336)", () => {
   test("navigating from a component page to Docs, Demos and Charts changes the title each time", async ({ page }) => {
     await gotoHydrated(page, `${BASE_URL}/component/button/`);
     for (const [name, title] of [
-      ["Docs", "Docs – shadcn-dioxus"],
-      ["Demos", "Demos – shadcn-dioxus"],
-      ["Charts", "Area Charts – shadcn-dioxus"],
+      ["Docs", "Docs – supra-ui"],
+      ["Demos", "Demos – supra-ui"],
+      ["Charts", "Area Charts – supra-ui"],
     ] as const) {
       await page.locator("nav.dx-preview-navbar").getByRole("link", { name, exact: true }).first().click();
       await expect(page, name).toHaveTitle(title);

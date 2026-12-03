@@ -1,7 +1,7 @@
 # dev-docs: the map
 
 Everything here is for the people and agents who work on this repository. Start with **[`STATUS.md`](./STATUS.md)** (where we
-are right now), then the rules (`../CLAUDE.md`, [`lane-rules.md`](./lane-rules.md)), then pick a row from the
+are right now), then the rules (`../AGENTS.md`, [`lane-rules.md`](./lane-rules.md)), then pick a row from the
 [open backlog](./backlog.md). A living doc keeps only its current rules and recipes; dated landing logs, incident stories and
 finished research live in [`archive/`](./archive/) and in git (`git log -- <path>`). Code comments cite docs by heading, row number
 or phase number, so those headings and ids stay where they are.
@@ -23,7 +23,7 @@ or phase number, so those headings and ids stay where they are.
 
 | Path | What it is |
 |---|---|
-| `../CLAUDE.md` | Project instructions: delegation, the commit convention, the one gate entry point. |
+| `../AGENTS.md` | Project instructions: delegation, the commit convention, the one gate entry point. |
 | [`gates.md`](./gates.md) | Every gate, generated from the header of each `scripts/check-*.sh`; run them all with `scripts/run-gates.sh`. |
 | [`lane-rules.md`](./lane-rules.md) | The brief every delegated lane gets: worktree, the global build lock, the fast loop, the gate procedure, build environment. |
 | [`dev-loop.md`](./dev-loop.md) | The measured fast dev loop: edit, wait, inspect, one spec, suite. |

@@ -6,8 +6,8 @@ the line here is the pointer, so when a row's text and this line disagree, the r
 
 ## Scope and product
 
-- The library keeps to primitives and shadcn element parity, the chat kit included; a Markdown or rich-text editor, or
-  any item that needs its own state management, is out of scope and closed as such. 2026-10-21 ([`backlog.md`](./backlog.md), row [337](./backlog/done/337-text-editor-component-rich-text-markdown-composer.md)).
+- The library stays consistent with shadcn and builds on top of it: where shadcn has a pattern the names, props and defaults follow it, and the library adds what applications need beyond shadcn's set, the chat kit included. Pure shadcn parity is no longer the aim (owner 2026-12-03). A Markdown or rich-text editor, or
+  any item that needs its own state management, stays out of scope and closed as such. 2026-10-21 ([`backlog.md`](./backlog.md), row [337](./backlog/done/337-text-editor-component-rich-text-markdown-composer.md)).
 - Where shadcn has a pattern, follow shadcn: ToggleGroup gets `spacing` (default 2), Popover is non-modal by default.
   2026-10-10, 2026-10-13 (rows [155](./backlog/done/155-shadcn-parity-wave-group-1-the-invalid-ring.md), [169](./backlog/done/169-open-owner-question-should-popover-be-non-modal.md)).
 - `VirtualList` and `VirtualGrid` stay two components (list and grid ARIA semantics differ) on one shared engine;

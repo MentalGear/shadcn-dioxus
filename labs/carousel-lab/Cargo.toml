@@ -7,7 +7,7 @@ description = "Standalone, router-free web build of the real virtual Carousel, f
 
 # Deliberately DETACHED from the repository's workspace: this is its own
 # workspace root, so `cargo clippy --workspace` / `cargo test --workspace`
-# (the CLAUDE.md gates) never see it, and it never pulls the router in.
+# (the AGENTS.md gates) never see it, and it never pulls the router in.
 [workspace]
 
 [dependencies]

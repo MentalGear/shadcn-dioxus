@@ -2,7 +2,7 @@
 
 Status: written 2026-10-23 (owner ask, same day). Self-contained on purpose: a project that wants to lift this approach
 should be able to read this file alone, then copy the files named in [Adopt this in your project](#adopt-this-in-your-project).
-The repo's own interlinked docs ([`../README.md`](../README.md), [`../../CLAUDE.md`](../../CLAUDE.md),
+The repo's own interlinked docs ([`../README.md`](../README.md), [`../../AGENTS.md`](../../AGENTS.md),
 [`../../SECURITY.md`](../../SECURITY.md)) point here; nothing here depends on them.
 
 Every statement below is true of the repository as of the date above, or is marked **planned** or **unverified**. The controls
@@ -23,7 +23,7 @@ Owner decision, 2026-10-23:
 
 - **SECURITY** covers everything that builds or touches the project: the whole workspace `Cargo.lock` (the docs site, desktop
   and native features included), the detached crates' locks, build scripts, dev tooling (the two pnpm folders, `dx`, `bun`), the
-  `shadcn-dioxus` CLI, the registry manifests (`component.json`) and the starter template.
+  `supra-ui` CLI, the registry manifests (`component.json`) and the starter template.
 - **PERFORMANCE** budgets (crate count, compile time, wasm bytes) are measured on the closure **users compile**
   (`dioxus-primitives` per feature on `wasm32-unknown-unknown` plus each component's `cargoDependencies`), not on the workspace
   lock. Measured 2026-10-23: the workspace lock has 972 packages (414 external crates, 73 with a `build.rs`, 42 proc-macros)
@@ -66,7 +66,7 @@ Stated so nobody assumes otherwise.
 - **Toolchain and tool binaries.** `rustc`/`cargo`, `dx` (downloaded by `scripts/session-setup.sh` as the GitHub release binary of a pinned version, with no checksum
   verification there), `bun`, `node`, `pnpm` and the browsers are trusted as installed.
 - **The CLI as a distributed binary.** The repository publishes no release artifact and no signature; users build
-  `shadcn-dioxus` from source with `cargo install --git ... --locked`.
+  `supra-ui` from source with `cargo install --git ... --locked`.
 - **Runtime security of a user's app** beyond the one component that parses untrusted text (C04).
 - **crates.io, npm or GitHub infrastructure compromise.**
 - **Availability and secrets management.** Nothing here handles secrets; the repository holds none that a gate could check.
@@ -90,7 +90,7 @@ requires every `enforced`/`manual` path to exist and every `planned` script to s
 | C07 | Generated JS is committed with a manifest of sha256 sums (source `.ts` and output `.js`); edit of either side without a rebuild is red; with the recorded `bun` version the gate also rebuilds and compares bytes. `dioxus-primitives` has no `build.rs` and no bundler crate runs in a user's build | T5 T2: drift between source and shipped artifact; a build-time code runner in every consumer's build | `scripts/check-js-bundle.sh`, `scripts/build-js-bundle.sh` | `primitives/src/js/bundle.manifest` | run-gates | enforced | Copy both scripts; set the two directories at the top and record your bundler version |
 | C08 | Every spelling of the registry URL is the one constant: bare-name `componentDependencies` are rejected (dx resolves them in its default registry), `dioxus-primitives` entries carry the registry `git`, README, CLI and starter template agree | T7: an install silently reading upstream's registry or crate | `scripts/check-registry-url.sh` | `preview/src/main.rs`, `cli/src/registry.rs`, `templates/starter/Cargo.toml.liquid`, `templates/starter/Dioxus.toml` | run-gates | enforced | Only if you publish a `dx components` registry; edit the constant's location |
 | C09 | No JS dependency may run an install script: `onlyBuiltDependencies: []` (pnpm 10 runs no dependency lifecycle scripts unless listed) | T2: a malicious `postinstall` | none (pnpm itself) | `playwright/pnpm-workspace.yaml`, `preview/pnpm-workspace.yaml`, `scripts/ts-tools/pnpm-workspace.yaml` | pnpm | enforced | Copy the line into your `pnpm-workspace.yaml`; pnpm 10 or newer |
-| C10 | Node dependencies install from the committed lock only: `pnpm install --frozen-lockfile`, never `add`/`update`/plain `install`; the session bootstrap does exactly that | T1 T3: a lock-rewriting install pulling a different build | `scripts/session-setup.sh` | `playwright/pnpm-lock.yaml`, `preview/pnpm-lock.yaml` | session-start | enforced | Copy the rule and the setup function; the rule is in `CLAUDE.md`, and no gate detects a lock-rewriting install made by hand |
+| C10 | Node dependencies install from the committed lock only: `pnpm install --frozen-lockfile`, never `add`/`update`/plain `install`; the session bootstrap does exactly that | T1 T3: a lock-rewriting install pulling a different build | `scripts/session-setup.sh` | `playwright/pnpm-lock.yaml`, `preview/pnpm-lock.yaml` | session-start | enforced | Copy the rule and the setup function; the rule is in `AGENTS.md`, and no gate detects a lock-rewriting install made by hand |
 | C11 | A throwaway `file://` registry copy of the tree, a starter app with no crates but `dioxus`, `dx components add` of every component, then `cargo check` | T8 T7: what users compile differs from what we tested; a manifest that omits a crate | `scripts/registry-install-smoke.sh` | `templates/starter/Cargo.toml.liquid` | manual | manual | Copy if you ship an installable registry; run before merging any manifest change; needs about 6 GB |
 | C12 | Release pin: `scripts/stamp-release-rev.sh <sha>` writes one `rev` into every `dioxus-primitives` entry and the starter, refuses a commit whose primitives differ from the tree, `--check` reports disagreement | T11 T7: registry sources and primitives crate resolving to different commits | `scripts/stamp-release-rev.sh` | `preview/src/components/*/component.json`, `templates/starter/Dioxus.toml` | manual (release step) | manual | Copy if you publish git-sourced crates; adjust the stamped file list |
 | C13 | The docs site loads no remote image, font or stylesheet: every image is bundled or inline, every font is self-hosted | T9: third-party content or a request to a third party; a remote CSS `@import` | `scripts/check-demo-remote-assets.sh` | `preview/index.html` | run-gates | enforced | Copy; edit the roots and the reasoned allowlist. It flags images, fonts, stylesheets, not scripts (`preview/index.html` holds two inline scripts and no external `src`; no gate states that) |
@@ -232,13 +232,13 @@ reads every repository-specific path from one CONFIG block at its top.
   extracted repo they would become the **reference implementations** the table points at, copied into a `reference/` folder
   or linked by commit, which is a later decision;
 - `scripts/check-supply-chain-doc.sh`, the three-line wrapper that `scripts/run-gates.sh` lists, and the gate-list entry;
-- the root `SECURITY.md` (each project keeps its own), the links from `CLAUDE.md`, `README.md`, `dev-docs/README.md` and
+- the root `SECURITY.md` (each project keeps its own), the links from `AGENTS.md`, `README.md`, `dev-docs/README.md` and
   backlog row 371, and `dev-docs/research/dependency-*.md` which this playbook cites.
 
 **What to change after a split**: in the gate's CONFIG block set `SCD_GATE_LIST=""` (or the new repo's gate list), point
 `SCD_SECURITY` at the new repo's policy, and list the new repo's own scripts in `SUPPLY_CHAIN_SCRIPTS`; the table's
 script and config paths are repository-relative, so they are rewritten to the reference copies. Relative links in this
-README that leave the directory (`../../SECURITY.md`, `../backlog/`, `../research/`, `../../CLAUDE.md`, `../README.md`) will
+README that leave the directory (`../../SECURITY.md`, `../backlog/`, `../research/`, `../../AGENTS.md`, `../README.md`) will
 not resolve in the extracted repo and must be turned into absolute links to this repository or into plain text; they are
 this repository's interlinking (the docs-map and backlog links), deliberately kept while the playbook lives here.
 

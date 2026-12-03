@@ -201,7 +201,7 @@ pub fn ensure_components_module(components_dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// The staging area of one `add`: `<components root>/.shadcn-dioxus-staging`. It lives under the
+/// The staging area of one `add`: `<components root>/.supra-ui-staging`. It lives under the
 /// components root, so a rename into place stays on one filesystem (a rename across filesystems is a
 /// copy and is not atomic, which `std::env::temp_dir` may be). Dropping it, on every exit path, deletes
 /// the staging directory (the staged copies and the replaced old directories) and removes the
@@ -212,7 +212,7 @@ struct Staging {
     created: Vec<PathBuf>,
 }
 
-const STAGING_DIR: &str = ".shadcn-dioxus-staging";
+const STAGING_DIR: &str = ".supra-ui-staging";
 
 impl Staging {
     fn create(root: &Path) -> Result<Self> {
@@ -493,7 +493,7 @@ fn print_module_notes(created_module: bool, components_root: &Path) {
             "Created new components module at {}.",
             components_root.display()
         );
-        println!("To finish setting up components, run `shadcn-dioxus init` (it declares `mod components;` and links the theme), or by hand:");
+        println!("To finish setting up components, run `supra-ui init` (it declares `mod components;` and links the theme), or by hand:");
         println!("- add `mod components;` to your `main.rs`");
         println!(
             "- link `asset!(\"/assets/dx-components-theme.css\")` as a stylesheet in your app"
@@ -1097,7 +1097,7 @@ mod tests {
         .unwrap_err();
         assert!(format!("{err:#}").contains("dangling"), "{err:#}");
         assert_eq!(snapshot(&app), before);
-        assert!(!app.join("src/components/.shadcn-dioxus-staging").exists());
+        assert!(!app.join("src/components/.supra-ui-staging").exists());
     }
 
     #[cfg(unix)]

@@ -5,7 +5,7 @@ the page as stale and check `git log` and the flag files named here.** What each
 backlog row files, not here: this page says only what is deployed, what runs, what is next and what waits for the owner.
 
 Last updated: **2026-12-02**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
-Preview site: https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-12-01 (PR #207, deployed by PR #208 from `6e1372a`; row 545's
+Preview site: https://mentalgear.github.io/supra-ui/ serves the batch of 2026-12-01 (PR #207, deployed by PR #208 from `6e1372a`; row 545's
 Lightbox opening in place and row 546's fly-in on View Transitions; release suite 4249 passed, 0 failed, 0 flaky, 19 skipped on the batch tree,
 the `@timing` cases deactivated per row 494). Check
 `git log origin/main -1` for the exact tip rather than trusting a SHA frozen here.
@@ -15,7 +15,7 @@ Session `session_01MsL6RCeq7QSe81nNBiuKP1` owned merges and deploys through PR #
 stopped there at the owner's word ("finish phase 0, then wait and report"). A new
 session reads this page, then takes the first open row of "Next" below; while "Next" says its lanes wait for the
 owner's go, the session reports what it found and waits for that go instead of starting them. Each row file under [`backlog/`](./backlog/)
-says what to build, which files, its proof and its size. The rules are [`../CLAUDE.md`](../CLAUDE.md) and
+says what to build, which files, its proof and its size. The rules are [`../AGENTS.md`](../AGENTS.md) and
 [`lane-rules.md`](./lane-rules.md); the owner's decisions are [`decisions.md`](./decisions.md).
 
 Session `session_01MsL6RDL4Y2Pxs9N6sNdZF1` (2026-11-19) ran the repository evaluation (the code-analyser tool, the
@@ -230,7 +230,7 @@ ports), its working form is [`js-interop.md`](./js-interop.md), and every item h
 
 [`decisions.md`](./decisions.md) lists the current owner decisions with their dates and rows;
 [`lane-rules.md`](./lane-rules.md) is the lane brief (gate procedure, build lock, merge queue); the repo-wide rules are in
-[`../CLAUDE.md`](../CLAUDE.md).
+[`../AGENTS.md`](../AGENTS.md).
 
 ## Keeping this page current
 

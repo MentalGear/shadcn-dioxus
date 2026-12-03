@@ -13,7 +13,7 @@
  * This spec reads the REAL pages for every CATALOG row, so a component added tomorrow is covered the day it
  * is added:
  *
- *  1. exactly ONE Installation section per page, holding exactly one install command (`shadcn-dioxus add
+ *  1. exactly ONE Installation section per page, holding exactly one install command (`supra-ui add
  *     <name>`), and no `dx components add` outside the Code tab (the dx alternative lives once, on /docs);
  *  2. every item is closed on load, "Manual installation files" included (it stays
  *     closed even after its parent Installation is opened, row 236), and every section's `h3` wraps its
@@ -77,7 +77,7 @@ test("every component page has one closed Installation section with one CLI comm
         dxInProse: /dx components add/.test(visible),
       };
     });
-    const expected = `shadcn-dioxus add ${name}`;
+    const expected = `supra-ui add ${name}`;
     if (facts.h2Installation !== 1) problems.push(`${name}: ${facts.h2Installation} Installation headings`);
     if (facts.installationOpen !== false) problems.push(`${name}: Installation is not closed (${facts.installationOpen})`);
     if (facts.commands !== 1) problems.push(`${name}: ${facts.commands} install commands in Installation`);

@@ -56,7 +56,7 @@ usage limit is resumed by message with its context, which beat a fresh agent.
 2. Before handback: merge the session branch into the lane branch and run `scripts/run-gates.sh --fast`; gates that
    landed after the agent branched otherwise go red only on merge (row 221).
 3. Never send the user's email, name or any account identifier to an external service; a generic User-Agent such as
-   `shadcn-dioxus-research` (a research agent once put the account email in a crates.io header, row 221).
+   `supra-ui-research` (a research agent once put the account email in a crates.io header, row 221).
 4. Every cargo or dx command through the build lock (`scripts/lane-cargo.sh`, `scripts/lane-ssg.sh`).
 5. Waiting on the lock or a queued build is not a reason to hand back: block on it, in the foreground.
 6. Push the branch after every commit; nothing lives only in the container (row 250).

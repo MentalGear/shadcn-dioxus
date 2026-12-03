@@ -49,7 +49,7 @@
 #
 # Why a gate: a per-incident sweep sees only the sites a demo page exercises (dev-docs/backlog.md
 # rows 85/93); the gate covers every site. This is the fix-by-construction
-# CLAUDE.md's "stop patching instances" principle calls for.
+# AGENTS.md's "stop patching instances" principle calls for.
 #
 # THE RATCHET, NOT A WALL (read this before touching the baseline file):
 # `scripts/check-attr-spread-collision.baseline.tsv` (this check) and

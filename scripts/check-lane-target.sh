@@ -34,25 +34,25 @@ mk() { # tree name, marker text (optional), sentinel (optional "s")
 }
 mk template
 mk release-template "" s
-mk release "dx build ... --base-path shadcn-dioxus (2026-10-20T09:34:45Z)"
+mk release "dx build ... --base-path supra-ui (2026-10-20T09:34:45Z)"
 t() { scripts/lane-target.sh "$@" --root "$R"; }
 
 out="$(t create a --release 2>/dev/null)"; rc=$?
 if [ $rc = 0 ] && [ "$(cat "$R/a/wasm-release/id" 2>/dev/null)" = release-template ] && [[ "$out" == *"export CARGO_TARGET_DIR=$R/a"* ]]; then ok "no base path -> release-template"; else bad "no base path -> release-template (rc=$rc)"; fi
 [ ! -e "$R/a/dx/preview/release/web/public" ] && [ ! -e "$R/a/.base-path-build" ] && ok "the copy has no stale public/ and no base-path marker" || bad "the copy has no stale public/ and no marker"
 
-out="$(t create b --release --base-path shadcn-dioxus 2>/dev/null)"; rc=$?
+out="$(t create b --release --base-path supra-ui 2>/dev/null)"; rc=$?
 if [ $rc = 0 ] && [ "$(cat "$R/b/wasm-release/id" 2>/dev/null)" = release ] && [ -e "$R/b/.base-path-build" ]; then ok "base path -> release (marker kept)"; else bad "base path -> release (rc=$rc)"; fi
 
 if t create c --release --base-path other >/dev/null 2>&1; then bad "a different base path must be refused"; else ok "a base path the deploy tree does not record is refused"; fi
 if t create d --release --template "$R/template" >/dev/null 2>&1; then bad "--release with --template must be a usage error"; else ok "--release with --template is refused"; fi
-if t create e --base-path shadcn-dioxus >/dev/null 2>&1; then bad "--base-path without --release must be refused"; else ok "--base-path without --release is refused"; fi
+if t create e --base-path supra-ui >/dev/null 2>&1; then bad "--base-path without --release must be refused"; else ok "--base-path without --release is refused"; fi
 
-echo "dx build ... --base-path shadcn-dioxus (x)" > "$R/release-template/.base-path-build"
+echo "dx build ... --base-path supra-ui (x)" > "$R/release-template/.base-path-build"
 if t create f --release >/dev/null 2>&1; then bad "a tainted no-base-path tree must be refused"; else ok "a no-base-path tree with .base-path-build is refused"; fi
 rm "$R/release-template/.base-path-build"
 cp "$R/release-template/.no-base-path-only" "$R/release/.no-base-path-only"
-if t create g --release --base-path shadcn-dioxus >/dev/null 2>&1; then bad "the sentinel tree must not be copied for a base-path build"; else ok "the sentinel tree is refused for a base-path copy"; fi
+if t create g --release --base-path supra-ui >/dev/null 2>&1; then bad "the sentinel tree must not be copied for a base-path build"; else ok "the sentinel tree is refused for a base-path copy"; fi
 rm "$R/release/.no-base-path-only"
 
 # prune: everything old, only the lane copies may go

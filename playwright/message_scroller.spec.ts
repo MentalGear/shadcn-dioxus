@@ -16,7 +16,7 @@
  * No assertion here is a millisecond threshold. The one timing assertion, marked release-only
  * ("scrolling a 2,000-row transcript costs the main thread less chunked than per row"), compares two
  * same-run measurements as a ratio (`frame-cost.ts`, row 402) and is skipped unless the build under
- * test is a known release build (CLAUDE.md: timing specs only on release; `PW_BUILD_PROFILE=release`
+ * test is a known release build (AGENTS.md: timing specs only on release; `PW_BUILD_PROFILE=release`
  * or `SSG_SITE_DIR` names it). The bounds everywhere else are pixel distances and row counts. Pixel bounds absorb one frame of
  * lag between a row growing and the controller's rAF-coalesced follow.
  */

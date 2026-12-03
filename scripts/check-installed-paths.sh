@@ -42,7 +42,7 @@
 #     `dioxus_ssr`, ... anything but std/core/alloc and `dioxus`, which the app owns) is named by a
 #     `cargoDependencies` entry of the component itself or of one in its `componentDependencies` closure. Both
 #     installers run `cargo add` for the whole closure (dx: `run`, "collect all required rust dependencies";
-#     `shadcn-dioxus`: `add.rs`, `to_install`), and nothing else puts the crate in the user's Cargo.toml: an
+#     `supra-ui`: `add.rs`, `to_install`), and nothing else puts the crate in the user's Cargo.toml: an
 #     app that was not made from `templates/starter` has no `dioxus-primitives`, and a component with no
 #     `cargoDependencies` fails there
 #     with E0433 while the starter template, the preview and the smoke script all pre-declare it.

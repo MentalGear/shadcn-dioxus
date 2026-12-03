@@ -24,7 +24,7 @@ own findings, not rewritten to describe the fix. Full landing account: `dev-docs
 ---
 
 `scripts/check-attr-spread-collision.sh` now runs as a pre-commit gate (joining the
-seven guards `CLAUDE.md` lists). It does not fix anything -- this lane's brief was
+seven guards `AGENTS.md` lists). It does not fix anything -- this lane's brief was
 detection only -- so everything below is debt the gate now prevents from *growing*, not
 debt it has paid down. The two baseline files it ratchets against are the actual list:
 
@@ -204,7 +204,7 @@ after any `dioxus-html` version bump.
 
 ## What to do with this
 
-Per `CLAUDE.md`'s own construction guidance, this is a class, not 792 unrelated
+Per `AGENTS.md`'s own construction guidance, this is a class, not 792 unrelated
 instances: the fixable bucket (448 + the `component-attributes-forward` 105 = 553) wants
 either a typed field (best when the name is a stable, meaningful identity like `id`) or
 the `merge_attributes`/`attributes!` construction `combobox`/`label` already use (best

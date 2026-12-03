@@ -7,7 +7,7 @@ use dioxus_primitives::state_attrs;
 // dev-docs/backlog.md row 32: see checkbox/component.rs's
 // header comment for the full delivery-mechanism rationale (asset!() +
 // document::Link, embedded in every exported entry point of this file so a
-// `shadcn-dioxus add pagination`-copied component needs no extra wiring).
+// `supra-ui add pagination`-copied component needs no extra wiring).
 //
 // Its screen-reader-only helper is `dx-pagination-sr-only`, not a bare
 // `dx-sr-only` that `sidebar/style.css` would also define byte-identically

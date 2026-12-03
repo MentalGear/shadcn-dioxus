@@ -20,7 +20,7 @@
 #      The app then has NO `dioxus-primitives` (nor any crate but `dioxus`), as after `init` on an existing app: the
 #      install must add every crate a component uses, which catches a `component.json` missing `cargoDependencies`;
 #   3. `dx components add <every member of the root component.json> --git file://<repo>` inside it
-#      (dioxus-cli 0.7.9), or with `--cli BIN` (the `shadcn-dioxus` binary built from `cli/`)
+#      (dioxus-cli 0.7.9), or with `--cli BIN` (the `supra-ui` binary built from `cli/`)
 #      `BIN add <names> --path <repo>`;
 #   4. checks every component directory and its `pub mod` line landed, then
 #      `cargo check` with CARGO_INCREMENTAL=0 and an absolute scratch CARGO_TARGET_DIR (never the repo's).
@@ -28,7 +28,7 @@
 #   (the registry repo is named `dx-smoke-registry-<run id>`, so a concurrent run's entries never match).
 #
 # Usage: scripts/registry-install-smoke.sh [--cli BIN] [--only a,b,c] [--target TRIPLE] [--keep]
-#   --cli BIN        install with this `shadcn-dioxus` binary instead of `dx components`
+#   --cli BIN        install with this `supra-ui` binary instead of `dx components`
 #   --only a,b,c     install just these components (default: all of them)
 #   --target TRIPLE  cargo check --target TRIPLE (default: the host; the template's default `web` feature
 #                    compiles there too; wasm32-unknown-unknown also works and is the shipped target). With a
@@ -119,7 +119,7 @@ fi
 count="$(printf '%s\n' "$names" | grep -c .)"
 
 # 2. The user's app: templates/starter, rendered the way `dx new` (cargo-generate) would. The hand rendering below
-# is the reference; with --cli the app comes from `shadcn-dioxus new` instead and must equal it (the `authors`
+# is the reference; with --cli the app comes from `supra-ui new` instead and must equal it (the `authors`
 # line aside, which depends on whose git config runs the script), so the CLI's renderer is checked against the
 # template on every run.
 render_ref() {
@@ -133,16 +133,16 @@ render_ref() {
 app="$work/app"
 if [ -n "$cli" ]; then
   # The cache of registries (for `add` below too) stays inside $work.
-  export SHADCN_DIOXUS_HOME="$work/shadcn-dioxus-home"
+  export SUPRA_UI_HOME="$work/supra-ui-home"
   if ! (cd "$work" && "$cli" new app --path "$reg" --vcs none) >"$work/new.log" 2>&1; then
-    echo "registry-install-smoke: RED -- \`shadcn-dioxus new\` failed:" >&2
+    echo "registry-install-smoke: RED -- \`supra-ui new\` failed:" >&2
     tail -20 "$work/new.log" >&2
     exit 1
   fi
   render_ref "$work/app-ref" app
   sed -i -e "s|$url|$reg_url|g" "$app/Cargo.toml" "$app/Dioxus.toml" "$app/README.md" "$app/src/main.rs"
   if ! diff -r -I '^authors = ' "$work/app-ref" "$app" >"$work/new.diff"; then
-    echo "registry-install-smoke: RED -- \`shadcn-dioxus new\` does not render templates/starter like cargo-generate would:" >&2
+    echo "registry-install-smoke: RED -- \`supra-ui new\` does not render templates/starter like cargo-generate would:" >&2
     head -30 "$work/new.diff" >&2
     exit 1
   fi
@@ -152,7 +152,7 @@ fi
 # The template pre-declares `dioxus-primitives`, and a smoke app that did too would let every component whose `component.json` lacks `cargoDependencies` compile
 # here and fail with E0433 in an app made any other way.
 # The app under test therefore starts with NO crate but `dioxus`: the install itself must
-# add every other crate a component uses. (`dx new` / `shadcn-dioxus new` is not the only way in: `init` on an
+# add every other crate a component uses. (`dx new` / `supra-ui new` is not the only way in: `init` on an
 # existing app, or a bare `cargo new`, gets no primitives.)
 python3 -I - "$app/Cargo.toml" <<'PY' || { echo "registry-install-smoke: could not strip dioxus-primitives from the app's Cargo.toml" >&2; exit 2; }
 import re, sys
@@ -250,4 +250,4 @@ if grep -q 'dioxus-primitives feature "native"' "$tree_log"; then
 fi
 lap "feature tree checked"
 
-echo "registry-install-smoke: OK -- $installed/$count components installed with $([ -n "$cli" ] && echo "shadcn-dioxus" || echo "dx $(dx --version | awk '{print $2}')") and the app compiles (cargo check${target:+ --target $target}, ${warnings} warning lines), $((SECONDS - start))s."
+echo "registry-install-smoke: OK -- $installed/$count components installed with $([ -n "$cli" ] && echo "supra-ui" || echo "dx $(dx --version | awk '{print $2}')") and the app compiles (cargo check${target:+ --target $target}, ${warnings} warning lines), $((SECONDS - start))s."

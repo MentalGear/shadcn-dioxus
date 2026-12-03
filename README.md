@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>shadcn-dioxus</h1>
+  <h1>supra-ui</h1>
   <p><strong>Accessible, customizable components for Dioxus.</strong></p>
 </div>
 
@@ -25,46 +25,46 @@
 
 <br/>
 
-shadcn-dioxus is a shadcn style component library for Dioxus built on top of the unstyled [Dioxus primitives](https://crates.io/crates/dioxus-primitives) library. The unstyled primitives serve as the foundation for building accessible and customizable UI components in Dioxus applications. The styled versions serve as a starting point to develop your own design system.
+supra-ui is a shadcn style component library for Dioxus built on top of the unstyled [Dioxus primitives](https://crates.io/crates/dioxus-primitives) library. The unstyled primitives serve as the foundation for building accessible and customizable UI components in Dioxus applications. The styled versions serve as a starting point to develop your own design system.
 
-**Live preview:** browse the component gallery at [mentalgear.github.io/shadcn-dioxus](https://mentalgear.github.io/shadcn-dioxus/) — individual component pages live at `https://mentalgear.github.io/shadcn-dioxus/component/<name>/`.
+**Live preview:** browse the component gallery at [mentalgear.github.io/supra-ui](https://mentalgear.github.io/supra-ui/) — individual component pages live at `https://mentalgear.github.io/supra-ui/component/<name>/`.
 
 > **Roadmap: the remaining JavaScript moves into Rust.** The components work today. A few browser behaviours (popover placement, scroll lock, focus on open, the carousel and the message scroller) still run as small JavaScript snippets inside the Rust code. They are being moved into Rust, with typed TypeScript only where the browser leaves no other way. Each port keeps the components' props and behaviour, and is measured against the code it replaces, so an app that uses the components does not change; a component you add again after a port gets the new version. The plan is [`dev-docs/js-interop.md`](./dev-docs/js-interop.md), tracked as [backlog row 434](./dev-docs/backlog/434-javascript-in-typescript-modules-not-rust-strings.md) and rows 444-467 (approved 2026-10-26) of the [backlog](./dev-docs/backlog.md).
 
 ## Getting started
 
-First, explore the [component gallery](https://mentalgear.github.io/shadcn-dioxus/) to find the components you want to use.
+First, explore the [component gallery](https://mentalgear.github.io/supra-ui/) to find the components you want to use.
 
-Install the `shadcn-dioxus` command-line tool once. It copies a component's source and stylesheet into your app, adds the crates it needs to `Cargo.toml`, installs the components it depends on, and reads **this** registry by default, so no command below needs a `--git` flag:
+Install the `supra-ui` command-line tool once. It copies a component's source and stylesheet into your app, adds the crates it needs to `Cargo.toml`, installs the components it depends on, and reads **this** registry by default, so no command below needs a `--git` flag:
 
 ```sh
-cargo install --git https://github.com/MentalGear/shadcn-dioxus shadcn-dioxus --locked
+cargo install --git https://github.com/MentalGear/supra-ui supra-ui --locked
 ```
 
 ```sh
-shadcn-dioxus new myapp      # new project, from the starter template (no dx needed)
-shadcn-dioxus init           # existing project (writes the registry into Dioxus.toml)
-shadcn-dioxus add button
-shadcn-dioxus update         # never overwrites files you edited (--force does)
+supra-ui new myapp      # new project, from the starter template (no dx needed)
+supra-ui init           # existing project (writes the registry into Dioxus.toml)
+supra-ui add button
+supra-ui update         # never overwrites files you edited (--force does)
 ```
 
-`shadcn-dioxus list` shows everything available and `shadcn-dioxus remove <name>` uninstalls a component. The full reference (what `update` keeps and replaces, which registry is read, `--path`/`--git`/`--rev`) is in [`cli/README.md`](./cli/README.md).
+`supra-ui list` shows everything available and `supra-ui remove <name>` uninstalls a component. The full reference (what `update` keeps and replaces, which registry is read, `--path`/`--git`/`--rev`) is in [`cli/README.md`](./cli/README.md).
 
 ### New project
 
 ```sh
-shadcn-dioxus new myapp
+supra-ui new myapp
 cd myapp
-shadcn-dioxus add button
+supra-ui add button
 ```
 
 The starter declares `mod components;` in `src/main.rs`, depends on `dioxus-primitives` from this repository and names this registry in its `Dioxus.toml`. After your first add, link the shared theme once in `App` with `document::Link { rel: "stylesheet", href: asset!("/assets/dx-components-theme.css") }`.
 
 ### Existing project
 
-Run `shadcn-dioxus init` once from the project root. It writes `[components.registry]` into `Dioxus.toml` (keeping your comments), creates `src/components`, declares `mod components;` in `src/main.rs`, copies the shared theme to `assets/dx-components-theme.css` and links it from `App`. It is safe to run again. Then `shadcn-dioxus add button`.
+Run `supra-ui init` once from the project root. It writes `[components.registry]` into `Dioxus.toml` (keeping your comments), creates `src/components`, declares `mod components;` in `src/main.rs`, copies the shared theme to `assets/dx-components-theme.css` and links it from `App`. It is safe to run again. Then `supra-ui add button`.
 
-`shadcn-dioxus update` brings installed components up to the registry's latest. It records a hash of every file it writes, so a component with a file you edited is left unchanged and listed (the command exits non-zero); `--force` replaces it anyway.
+`supra-ui update` brings installed components up to the registry's latest. It records a hash of every file it writes, so a component with a file you edited is left unchanged and listed (the command exits non-zero); `--force` replaces it anyway.
 
 ### Without the CLI
 
@@ -76,10 +76,10 @@ cargo install dioxus-cli
 
 Any one of these works:
 
-- **A new project from the starter template** (the same project `shadcn-dioxus new` makes):
+- **A new project from the starter template** (the same project `supra-ui new` makes):
 
   ```
-  dx new myapp --template https://github.com/MentalGear/shadcn-dioxus --subtemplate templates/starter
+  dx new myapp --template https://github.com/MentalGear/supra-ui --subtemplate templates/starter
   cd myapp
   dx components add button
   ```
@@ -90,20 +90,20 @@ Any one of these works:
 
   ```toml
   [components.registry]
-  git = "https://github.com/MentalGear/shadcn-dioxus"
+  git = "https://github.com/MentalGear/supra-ui"
   ```
 
 - **Pass the registry on every command:**
 
   ```
-  dx components add button --git https://github.com/MentalGear/shadcn-dioxus
+  dx components add button --git https://github.com/MentalGear/supra-ui
   ```
 
-  `dx components list --git https://github.com/MentalGear/shadcn-dioxus` shows everything available. Keep the URL exactly as written, since the components that depend on each other (and on `dioxus-primitives`) name it too.
+  `dx components list --git https://github.com/MentalGear/supra-ui` shows everything available. Keep the URL exactly as written, since the components that depend on each other (and on `dioxus-primitives`) name it too.
 
 **Warning:** plain `dx components add <name>` without one of those setups reads dx's default registry (upstream `DioxusLabs/components`) and installs *upstream's* version of the component, not this one. The `--git` flag or the `Dioxus.toml` setting is what points it here.
 
-Either way the first add creates a `components` folder in your project (if it doesn't already exist), adds the component files to it, adds the `dioxus-primitives` dependency to your `Cargo.toml`, and copies the shared theme to `assets/dx-components-theme.css`. With `dx`, declare the module with `mod components;` in your `main.rs` and link the theme once in your root component with `document::Link { rel: "stylesheet", href: asset!("/assets/dx-components-theme.css") }`; `shadcn-dioxus init` does both for you.
+Either way the first add creates a `components` folder in your project (if it doesn't already exist), adds the component files to it, adds the `dioxus-primitives` dependency to your `Cargo.toml`, and copies the shared theme to `assets/dx-components-theme.css`. With `dx`, declare the module with `mod components;` in your `main.rs` and link the theme once in your root component with `document::Link { rel: "stylesheet", href: asset!("/assets/dx-components-theme.css") }`; `supra-ui init` does both for you.
 
 **Text inside components.** A component does not take its host's text styling: its root resets line height, weight, letter spacing and the other inherited text properties to the theme, and keeps only the font family, colour and direction of your page. The line height it resets to is `--dx-root-line-height` (default `normal`). If your app sets another body leading, as Tailwind's preflight does (`1.5`), set it once so text inside components matches the page around them:
 
@@ -113,7 +113,7 @@ Either way the first add creates a `components` folder in your project (if it do
 
 ## Motion
 
-Animation speed, reduced motion and motion nobody can see (loops pause, timers stop) are handled by the theme and a few hooks; the tokens, the hooks and how to write an animated component are in [`dev-docs/motion.md`](./dev-docs/motion.md), and on the site under [Docs, "Motion"](https://mentalgear.github.io/shadcn-dioxus/docs/#motion).
+Animation speed, reduced motion and motion nobody can see (loops pause, timers stop) are handled by the theme and a few hooks; the tokens, the hooks and how to write an animated component are in [`dev-docs/motion.md`](./dev-docs/motion.md), and on the site under [Docs, "Motion"](https://mentalgear.github.io/supra-ui/docs/#motion).
 
 ## Contributing
 
@@ -129,7 +129,7 @@ If you want to add a new component, you should:
 1. If there is any new interaction logic or accessibility features required, implement an unstyled component in the `dioxus-primitives` crate. When adding components to the primitives library, ensure:
     - It adheres to the [WAI-ARIA Authoring Practices for accessibility](https://www.w3.org/WAI/standards-guidelines/aria/).
     - All styling can be modified via props. Every element should spread attributes and children from the props
-2. In the `preview` crate, create a styled version of the component using shadcn styles. This will serve as an example of how to use the unstyled component and serve as the styled version `shadcn-dioxus add` copies into projects.
+2. In the `preview` crate, create a styled version of the component using shadcn styles. This will serve as an example of how to use the unstyled component and serve as the styled version `supra-ui add` copies into projects.
 3. Add tests in `playwright` to ensure the component behaves as expected.
 
 ### Testing changes

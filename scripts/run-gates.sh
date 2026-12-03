@@ -20,7 +20,7 @@
 #
 # A new gate: write the script's header (its first comment paragraph is the summary gates.md prints), add one
 # line to the gate list under its group, run `scripts/gates-doc.py --write`. Nothing else names a gate: not
-# CLAUDE.md, not lane-rules.md.
+# AGENTS.md, not lane-rules.md.
 #
 # The gate list is grouped by `# group: <title>` lines; the comment lines above an entry that is not a
 # scripts/check-*.sh describe it (gates.md prints them), a check script is described by its own header.

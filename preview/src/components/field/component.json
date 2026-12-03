@@ -6,12 +6,12 @@
   "cargoDependencies": [
     {
       "name": "dioxus-primitives",
-      "git": "https://github.com/MentalGear/shadcn-dioxus"
+      "git": "https://github.com/MentalGear/supra-ui"
     }
   ],
   "componentDependencies": [
-    { "name": "label", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "separator", "git": "https://github.com/MentalGear/shadcn-dioxus" }
+    { "name": "label", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "separator", "git": "https://github.com/MentalGear/supra-ui" }
   ],
   "globalAssets": ["../../../assets/dx-components-theme.css"]
 }

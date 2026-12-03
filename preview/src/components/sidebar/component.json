@@ -6,16 +6,16 @@
   "cargoDependencies": [
     {
       "name": "dioxus-primitives",
-      "git": "https://github.com/MentalGear/shadcn-dioxus"
+      "git": "https://github.com/MentalGear/supra-ui"
     }
   ],
   "componentDependencies": [
-    { "name": "button", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "icons", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "separator", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "sheet", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "skeleton", "git": "https://github.com/MentalGear/shadcn-dioxus" },
-    { "name": "tooltip", "git": "https://github.com/MentalGear/shadcn-dioxus" }
+    { "name": "button", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "icons", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "separator", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "sheet", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "skeleton", "git": "https://github.com/MentalGear/supra-ui" },
+    { "name": "tooltip", "git": "https://github.com/MentalGear/supra-ui" }
   ],
   "globalAssets": ["../../../assets/dx-components-theme.css"]
 }

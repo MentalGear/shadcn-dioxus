@@ -8,7 +8,7 @@
  * The test measures both on the same page in the same run, interleaved, and asserts the ratio, so a busy
  * box scales both sides and the relation holds (`frame-cost.ts`, row 402). The per-frame time is only
  * meaningful on a release build, so the test is skipped unless the build under test is a known release build
- * (CLAUDE.md: timing specs only on release; `PW_BUILD_PROFILE=release` or `SSG_SITE_DIR` names it).
+ * (AGENTS.md: timing specs only on release; `PW_BUILD_PROFILE=release` or `SSG_SITE_DIR` names it).
  */
 import { test, expect } from "./fixtures";
 import { BASE_URL, buildProfile } from "./base-url";

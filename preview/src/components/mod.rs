@@ -112,7 +112,7 @@ pub fn category_of(name: &str) -> ComponentCategory {
 pub enum Origin {
     /// A page of shadcn/ui's catalog.
     Shadcn,
-    /// A shadcn-dioxus addition that shadcn/ui does not have. Rendered
+    /// A supra-ui addition that shadcn/ui does not have. Rendered
     /// with an "Extra" badge (`ExtraBadge`, `site/component_page.rs`). The payload is WHY it
     /// is an extra: one short, user-facing sentence that says what the thing
     /// is and why it is here. It is part of the variant, so an extra without

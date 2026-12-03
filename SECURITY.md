@@ -5,7 +5,7 @@
 Please report a suspected vulnerability **privately**, not in a public issue or pull request.
 
 Use GitHub's private vulnerability reporting for this repository: open the
-[Security tab of MentalGear/shadcn-dioxus](https://github.com/MentalGear/shadcn-dioxus/security) and choose
+[Security tab of MentalGear/supra-ui](https://github.com/MentalGear/supra-ui/security) and choose
 **Report a vulnerability** (a private security advisory visible only to you and the maintainers). Include what is affected
 (a component, a primitive, the CLI, a dependency, the docs site), how to reproduce it, and the version or commit.
 
@@ -17,7 +17,7 @@ response time.
 
 ## Supported versions
 
-There is no tagged release yet (the crates are at `dioxus-primitives` 0.0.1 and `shadcn-dioxus` 0.1.0 and are installed
+There is no tagged release yet (the crates are at `dioxus-primitives` 0.0.1 and `supra-ui` 0.1.0 and are installed
 from git). Security fixes go to **`main`** only. Once a release is tagged, this section will name the latest release as
 supported.
 

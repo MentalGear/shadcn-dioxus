@@ -197,7 +197,7 @@ const runOf = (commit, store, opts) => plan(treeOf(commit), store, popts(opts)).
   eq("one read after a string that looks like a comment start counts too", runOf(variant({}), store, { env: { ...ENV, LS_STEP: "32" } }), SPECS);
   eq("an environment variable no file reads re-runs nothing", runOf(variant({}), store, { env: { ...ENV, SOME_OTHER: "1" } }), []);
   eq("the port and the site path are not part of the key", runOf(variant({}), store, { env: { ...ENV, PLAYWRIGHT_BASE_URL: "http://127.0.0.1:1", SSG_SITE_DIR: "/x" } }), []);
-  eq("the path of the base URL is in the key", runOf(variant({}), store, { env: { ...ENV, PLAYWRIGHT_BASE_URL: "http://127.0.0.1:4830/shadcn-dioxus" } }), SPECS);
+  eq("the path of the base URL is in the key", runOf(variant({}), store, { env: { ...ENV, PLAYWRIGHT_BASE_URL: "http://127.0.0.1:4830/supra-ui" } }), SPECS);
   eq("a base URL that differs by host and port only is not", runOf(variant({}), store, { env: { ...ENV, PLAYWRIGHT_BASE_URL: "http://127.0.0.1:4831" } }), []);
   eq("a record written with the timing pass off is not used when it is on", runOf(variant({}), store, { env: { ...ENV, TIMING_PASS: "on" } }), SPECS);
   eq("the build profile is part of the key", runOf(variant({}), store, { env: { ...ENV, PW_BUILD_PROFILE: "debug" } }), SPECS);

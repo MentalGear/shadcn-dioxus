@@ -13,7 +13,7 @@
 #
 # What a user's `dx components add <name>` puts in their Cargo.toml is `cargo add <crate>[@<version>]
 # [--features ..]` for every `cargoDependencies` entry of the component and of its `componentDependencies`
-# closure (dioxus-cli 0.7.9 `add_rust_dependencies`; `shadcn-dioxus add` the same). Our `Cargo.lock` never reaches
+# closure (dioxus-cli 0.7.9 `add_rust_dependencies`; `supra-ui add` the same). Our `Cargo.lock` never reaches
 # a user, so the version text in `component.json` is the ONLY thing tying what we tested to what ships. Without this
 # gate a declared `time` `0.3.44` can sit beside a lock (and so every test) at 0.3.47. dev-docs/backlog.md row 217,
 # dev-docs/research/dependency-audit-2026-10-14.md section A4. Rules over
