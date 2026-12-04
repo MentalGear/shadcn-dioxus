@@ -5,7 +5,7 @@ the page as stale and check `git log` and the flag files named here.** What each
 backlog row files, not here: this page says only what is deployed, what runs, what is next and what waits for the owner.
 
 Last updated: **2026-12-02**. Several sessions work in parallel; who holds what is on the `claims` branch (`CLAIMS.md`).
-Preview site: https://mentalgear.github.io/supra-ui/ serves the batch of 2026-12-01 (PR #207, deployed by PR #208 from `6e1372a`; row 545's
+Preview site: https://mentalgear.github.io/supra-ui/ is not deployed yet: the project moved from `shadcn-dioxus` on 2026-12-03, Pages is off on the new repository and `docs/` is still the build under the old base path, so the next `scripts/deploy-preview.sh` run on the moved tree publishes it. The old site https://mentalgear.github.io/shadcn-dioxus/ serves the batch of 2026-12-01 (PR #207, deployed by PR #208 from `6e1372a`; row 545's
 Lightbox opening in place and row 546's fly-in on View Transitions; release suite 4249 passed, 0 failed, 0 flaky, 19 skipped on the batch tree,
 the `@timing` cases deactivated per row 494). Check
 `git log origin/main -1` for the exact tip rather than trusting a SHA frozen here.
