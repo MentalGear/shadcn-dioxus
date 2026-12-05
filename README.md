@@ -1,6 +1,6 @@
 <div align="center">
   <h1>supra-ui</h1>
-  <p><strong>Accessible, customizable components for Dioxus.</strong></p>
+  <p><strong>Accessible, customizable components for Dioxus, consistent with shadcn and built on top of it.</strong></p>
 </div>
 
 <div align="center">
@@ -25,7 +25,13 @@
 
 <br/>
 
-supra-ui is a shadcn style component library for Dioxus built on top of the unstyled [Dioxus primitives](https://crates.io/crates/dioxus-primitives) library. The unstyled primitives serve as the foundation for building accessible and customizable UI components in Dioxus applications. The styled versions serve as a starting point to develop your own design system.
+supra-ui is a component library for Dioxus built on top of the unstyled [Dioxus primitives](https://crates.io/crates/dioxus-primitives) library. The unstyled primitives are the foundation for accessible, customizable UI components; the styled versions are a starting point for your own design system.
+
+**Relationship to shadcn.** supra-ui started as a port of [shadcn/ui](https://ui.shadcn.com) and is no longer aiming at pure shadcn parity. The aim is to stay *consistent* with shadcn and build on top of it:
+
+- **Consistent where shadcn has a pattern.** Component names, anatomy, props and default behaviour follow shadcn, and the theme tokens and defaults are shadcn Neutral, so what you know from shadcn carries over and a shadcn design translates directly.
+- **Built on top where it does not go far enough.** The library adds what an application needs beyond shadcn's set: components shadcn does not have (a `Lightbox`, `DataTable`, `VirtualList` and `VirtualGrid`, a `ColorPicker`, a chart set, a chat kit with `Message`, `Markdown` and `Questionnaire`, and more), shared motion and reduced-motion handling, and stricter accessibility and hydration checks.
+- **Where the two disagree, supra-ui keeps the better behaviour** and records the reason in [`dev-docs/decisions.md`](./dev-docs/decisions.md) instead of copying shadcn for its own sake.
 
 **Live preview:** browse the component gallery at [mentalgear.github.io/supra-ui](https://mentalgear.github.io/supra-ui/) — individual component pages live at `https://mentalgear.github.io/supra-ui/component/<name>/`.
 
